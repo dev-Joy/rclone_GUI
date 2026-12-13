@@ -1,7 +1,7 @@
 ---
 id: INT-010
 title: 파일 내용 비교 화면을 차이 탐색이 쉬운 좌우 비교 뷰어로 개선
-status: planned
+status: done
 priority: P2
 created: 2026-11-18
 updated: 2026-11-18
@@ -51,5 +51,14 @@ updated_at: 2026-11-18T16:33:52+09:00
 - [x] 색 표시 — 모든 차이를 빨간 계열 하나로 통일하는가(참고 화면), 추가·삭제·변경을 지금처럼 색으로 나누되 톤만 바꾸는가? 하단 줄 비교에서 줄 안의 다른 글자만 더 진하게 강조(문자 단위 diff)하는가? → 답변: 다른 줄은 빨간 계열 하나로 통일(빈 쪽은 빗금), 하단 줄 비교에서 다른 글자만 진하게 강조(문자 단위 diff를 shared 순수 함수로 새로 구현) (2026-11-18)
 - [x] 키보드 — 툴바 화살표 외에 다음·이전 차이 단축키(예: Alt+↓/Alt+↑ 또는 F8/Shift+F8)와 위·아래 화살표로 줄 선택 이동을 지원하는가? → 답변: Alt+↓ 다음 차이·Alt+↑ 이전 차이, ↑/↓로 선택 줄 이동(하단 비교 갱신) (2026-11-18)
 
+## 결과 (Outcome)
+- 2026-11-18 완료: 비교 모달을 창 크기로 키워 좌우 패널 머리글(상대 경로)·툴바(이전/다음 차이·"차이 n곳 중 k")·위치 막대(hunk 표시·클릭 이동)·하단 원본/대상 2줄 비교(문자 단위 강조)를 갖춘 뷰어로 재구성했다. 차이는 `--danger-weak` 한 색으로 통일하고 빈 칸은 diff 모드에서만 빗금 처리하며, Alt+↑/↓·↑/↓ 이동과 첫 hunk 자동 선택을 넣었다.
+- 읽기 전용 유지: main·preload·IPC·`package.json` diff 0줄, 편집·복사·저장 0건, 신규 의존성 0. check 86파일 1,481·format:check 398파일·test:int 79(+19 skip)·E2E 25(콘솔 오류 0)·build:win 0.1.84 통과, 정합성 1-pass FAIL 2건 수정 후 PASS_WITH_NOTES.
+- 상세: [result.md](result.md)
+
 ## 작업 (Tasks)
-- [ ] T-01 [P2] (착수 시 분해 예정)
+- [x] T-01 [P2] 준비 — A-1 결정(IPC 무변경, 패널 머리글은 상대 경로만 — `itfFileDiffData`에 루트 없음), 태스크 분해 (2026-11-18)
+- [x] T-02 [P2] shared `diffChars`(공통 앞뒤 절단 + 문자 LCS + `CHAR_DIFF_MAX_CHARS=2000` 상한 + 서로게이트 경계 보정) + 단위 테스트 (2026-11-18)
+- [x] T-03 [P2] hunk·위치 막대 모델(`typDiffViewMode`·`listHunks`·`hunkIndexOf`·`findNextHunk`·`findPrevHunk`·`toMarkerRatios`) + 단위 테스트 (2026-11-18)
+- [x] T-04 [P2] `ZBCModal size="full"` + `FileDiffModal` 재구성(툴바·머리글·위치 막대·선택 행·하단 2줄 비교·키보드), `useVirtualRows` `attachRef` 도입 (2026-11-18)
+- [x] T-05 [P2] E2E 갱신·마감(`compare-diff` 확장·`compare-virtual` 신규, CHANGELOG, build:win) (2026-11-18)

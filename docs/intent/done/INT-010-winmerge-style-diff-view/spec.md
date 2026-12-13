@@ -1,5 +1,5 @@
 # Spec: 파일 내용 비교 화면을 차이 탐색이 쉬운 좌우 비교 뷰어로 개선
-- Intent: [INT-010](intent.md) | Status: planned | 작성일: 2026-11-18
+- Intent: [INT-010](intent.md) | Status: active | 작성일: 2026-11-18
 - Intent updated_at: 2026-11-18T16:33:52+09:00
 
 ## 1. 개요

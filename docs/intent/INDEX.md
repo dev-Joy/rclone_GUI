@@ -1,17 +1,17 @@
 # Intent Index
-
 > 이 파일은 `docs/intent/` 폴더 스캔 결과로 재작성되는 대장입니다. 직접 편집하지 않습니다.
-> Last updated: 2026-11-18
+> Last updated: 2026-12-13
 
 ## 요약
-| 상태 | planned | active | hold | done | **합계** |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| 건수 | 1 | 1 | 0 | 8 | **10** |
+| 상태 | planned | active | hold | done | cancel | **합계** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| 건수 | 2 | 1 | 0 | 9 | 0 | **12** |
 
 ## Planned (미착수)
 | ID | 제목 | 우선순위 | 태스크 | 갱신 |
 | :--- | :--- | :--- | :--- | :--- |
-| INT-010 | 파일 내용 비교 화면을 차이 탐색이 쉬운 좌우 비교 뷰어로 개선 | P2 | 0/1 | 2026-11-18 |
+| INT-011 | rcloud 참고 UI 전면 리디자인 (표현 계층 현대화) | P2 | 0/6 | 2026-12-13 |
+| INT-20261213-214800 | sync 실행 시 대상 폴더 삭제 대상 미삭제 원인 규명 및 대응 | P2 | 0/1 | 2026-12-13 |
 
 ## Active (작업 중)
 | ID | 제목 | 우선순위 | 태스크 | 갱신 |
@@ -27,9 +27,14 @@
 | :--- | :--- | :--- | :--- |
 | INT-001 | rclone 기반 폴더 비교·동기화 데스크톱 앱 (rcloneGUI) | 2026-10-29 | Windows x64 NSIS 설치본 0.1.0 완성 — 단위 707·통합 36(+1 skip)·E2E 3, 설치 스모크 15/15, drive-app 89/89 통과 |
 | INT-002 | rcloneGUI 스케줄·SQLite·리모트/제외 패턴 UX 개선 | 2026-11-02 | 태스크 11/11(취소 2) — SQLite·제외 패턴·리모트 북마크·동기화 범위·매일/요일 예약·단계별 실행 화면, unit 977·통합 51(+7 skip)·E2E 10·설치 스모크 통과. 후속은 INT-003 |
+| INT-003 | OS 예약·헤드리스 실행·sync 오류 무시/백업 폴더·GCS 실측 후속 | 2026-11-02 | 태스크 4/4(취소 4) — Windows 작업 스케줄러 예약·헤드리스 실행, 백업 폴더 sync, 빈 폴더 불가 대상 안내, Google Drive 수용 테스트(T-04 대체). unit 1198·통합 71(+19 skip)·E2E 14·Drive 수용 14/14 통과 |
 | INT-005 | rclone이 외부에서 강제 종료됐을 때 이해할 수 있는 실패 안내 | 2026-11-03 | T-01~T-03 — 방식별 종료 코드 실측(Stop-Process/.NET=-1, taskkill=1, CIM Terminate=0, Ctrl+C=1+Signal), int32 표기·RCLONE_KILLED/CRASHED 분류·화면/이력/알림 문구. unit 1,312·통합 77(+19 skip)·E2E 15·build:win·drive-app 112 통과 |
 | INT-006 | 앱에서 rclone remote 추가·수정·삭제·재인증 | 2026-11-03 | T-01~T-06 완료 — providers 동적 폼·rcd 본문 비밀 값·OAuth 질문/취소/재인증·redacted 수정·참조 확인 삭제·REMOTE_NOT_FOUND, unit 76파일 1,274·통합 75(+19 skip)·E2E 15·build:win 통과(OAuth 실제 로그인 수동 확인 남음) |
 | INT-007 | 제외 패턴을 --filter-from 파일로 전달해 명령줄 전용 패턴 제한과 뒤 공백 버그 해소 | 2026-11-03 | T-01~T-05 완료 — 모든 패턴을 `- <패턴>` 필터 파일 하나로 전달(끝 공백 `[c]`·`snapshotHash` v2), 인자 전용 예산·`isFileSafePattern` 제거, 1.65.0/1.75.1 동작 확인. unit 1,289·통합 77(+19 skip)·E2E 15·build:win 통과 |
-| INT-003 | OS 예약·헤드리스 실행·sync 오류 무시/백업 폴더·GCS 실측 후속 | 2026-11-02 | 태스크 4/4(취소 4) — Windows 작업 스케줄러 예약·헤드리스 실행, 백업 폴더 sync, 빈 폴더 불가 대상 안내, Google Drive 수용 테스트(T-04 대체). unit 1198·통합 71(+19 skip)·E2E 14·Drive 수용 14/14 통과 |
 | INT-008 | 화면 모양과 구조를 1세대 구현(rcloud)과 같게 되돌리기 | 2026-11-17 | T-01~T-07 완료 — 테마·13px·공용 컴포넌트, 상단 막대+250px 목록+탭 구조·편집/설정 모달(Phase 1), 트리 보기·파일 줄 `경로 복사`(Phase 2), DB v3 작업 그룹(Phase 3). unit 1,375·format:check·E2E 21/21(콘솔 오류 0)·build:win·drive-app 113 통과, 안전 경로 diff 0줄 |
 | INT-009 | 비교 결과의 변경 파일 내용 차이(diff)를 동기화 전에 앱에서 보기 | 2026-11-18 | T-01~T-05 완료 — 파일 행 더블클릭·파일 줄 메뉴로 좌우 줄 단위 diff 모달(추가/삭제/변경·한쪽 미리보기·바이너리/2MB 상한·EUC-KR 안내), 캐시된 비교 항목만 `rclone cat`으로 읽는 `compare:fileDiff`, 의존성 추가 없음. check 86파일 1,459·format:check 397파일·test:int 16파일 79(+19 skip, 실제 rclone 2건 포함)·E2E 22(콘솔 오류 0)·build:win 0.1.81 통과, 안전 경로 diff 0줄 |
+| INT-010 | 파일 내용 비교 화면을 차이 탐색이 쉬운 좌우 비교 뷰어로 개선 | 2026-11-18 | T-01~T-05 완료 — 창 크기 좌우 비교 뷰어(머리글 상대 경로·툴바 이전/다음 차이·위치 막대·선택 행·하단 2줄 문자 강조·빈 칸 빗금·Alt+↑/↓), shared `diffChars`·hunk 모델·`useVirtualRows` `attachRef`. main·preload·IPC·package.json diff 0줄, 의존성 추가 없음. check 86파일 1,481·format:check 398파일·test:int 79(+19 skip)·E2E 25(콘솔 오류 0)·build:win 0.1.84 통과, 정합성 조건부-실행 1-pass FAIL 2건 수정 후 PASS_WITH_NOTES |
+
+## Cancelled (취소)
+| ID | 제목 | 취소일 | 취소 사유 |
+| :--- | :--- | :--- | :--- |
