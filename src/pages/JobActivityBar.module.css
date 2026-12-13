@@ -8,17 +8,17 @@
     .JobActivityBar {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
         padding: 6px 10px;
         border: 1px solid var(--border);
-        border-left: 4px solid var(--accent);
+        border-left: 3px solid var(--accent);
         border-radius: var(--radius);
-        background: var(--panel);
+        background: var(--accent-weak);
 
         .text {
             flex: 1 1 auto;
             min-width: 0;
-            font-size: 13px;
+            font-size: 12px;
         }
     }
 }

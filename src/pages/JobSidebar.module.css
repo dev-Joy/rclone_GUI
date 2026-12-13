@@ -19,7 +19,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            padding: 12px 14px 6px;
+            padding: 10px 12px 6px;
         }
 
         .title {
@@ -32,7 +32,7 @@
 
         .error {
             margin: 0;
-            padding: 0 14px;
+            padding: 0 12px;
             color: var(--danger);
             font-size: 12px;
         }
@@ -146,9 +146,9 @@
             gap: 8px;
             align-items: flex-start;
             width: 100%;
-            padding: 8px;
+            padding: 6px 8px;
             border: 0;
-            border-radius: 6px;
+            border-radius: var(--radius);
             background: none;
             color: var(--text);
             font: inherit;
@@ -240,13 +240,13 @@
             display: flex;
             flex: none;
             gap: 6px;
-            margin: 10px;
+            margin: 8px;
         }
 
         .empty {
-            margin: 0 14px;
+            margin: 0 12px;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
     }
 }

@@ -334,3 +334,12 @@
 - 검증(Windows PowerShell): `pnpm run check` exit 0(단위 86파일 1,481), `format:check` exit 0(398파일), `test:e2e` exit 0(25 passed·콘솔 오류 0), `test:int` exit 0(79 pass/19 skip), `build:win` exit 0(`rcloneGUI-Setup-0.1.84.exe`). 레이아웃 실측 dialog 1234.0×776.0(창 1266−32 × 824−48), 40행 픽스처 `scrollTop=338/max=338`
 - 정합성 게이트: 조건부-실행 1-pass → 1차 FAIL → 수정 → 재판정 PASS_WITH_NOTES(비차단: works 기록·생성형 인덱스·spec 인벤토리 문구)
 - 남은 것: `docs/code-asset-index/COMPONENTS.md` 재생성 시 신규 export 반영(생성형 스냅샷), spec §3 "size=wide 사용처" 문구 정정(JobEditor 포함)
+
+[TASK_036] : (2026-12-13) [INT-011 rcloud 참고 UI 전면 리디자인 — 표현 계층 현대화] (관련 Intent: INT-011, T-01~T-06)
+- 변경 범위(CSS 43개 파일, 표현 계층만 변경):
+  - 토큰(T-01, 1개): `src/components/themes/default.css` — 현행 토큰명(`--bg`/`--panel`/`--accent` 등)과 `data-theme` 수동 토글을 유지하면서 rcloud 상태색 팔레트(`same` 토큰 포함) 확장
+  - 공용 컴포넌트(T-02, 7개): `ZBCBadge.css`·`ZBCButton.css`·`ZBCInput.css`·`ZBCModal.css`(10px 반경)·`ZBCTabs.css`·`ZBCTextarea.css`·`ZBCToast.css` 톤·밀도 정렬
+  - 셸·비교·실행·이력·리모트·설정 화면(T-03~T-05, 35개 `src/pages/*.module.css`): `AppLayout`·`HomePage`·`TopBar`·`JobSidebar`·`JobWorkspace`·`CompareTable`(머리글 28px·행 30px 밀도)·`CompareToolbar`·`CompareView`·`RunView`·`RunStatsGrid`·`RunLogTail`·`HistoryView`·`HistoryDetail`·`OnboardingBanner`·`RcloneSetupPanel`·`Remote*` 7종·`SettingsPage` 및 모달/보조 패널 CSS Module의 여백·타이포·배너/알림 톤 통일
+- 불변 확인: 금지 경로(`src/main/`, `src/preload/`, `src/shared/`, `package.json`, `THIRD_PARTY_NOTICES.md`) 및 `.tsx` 소스 파일 변경 0건, 의존성·아이콘 추가 0건
+- 검증(T-06, Windows): `pnpm run check` 통과(단위 86파일 1,481), `pnpm run format:check` 통과(398파일), `pnpm run test:e2e` 통과(25건, renderer 콘솔 오류 0건), `pnpm run build:win` 성공(0.1.87)
+- 문서: `docs/CHANGELOG.md` 1줄 추가, `docs/works/WORKS.md` 요약 추가, `intent.md` T-01~T-06 완료 체크(`status: active`·`updated_at` 유지), `docs/intent/INDEX.md` 진행률 `6/6` 갱신

@@ -12,8 +12,8 @@
         .banner {
             display: flex;
             flex-direction: column;
-            gap: 8px;
-            margin-bottom: 12px;
+            gap: 6px;
+            margin-bottom: 10px;
 
             &:empty {
                 display: none;
@@ -22,24 +22,28 @@
 
         .notice {
             margin: 0;
-            padding: 8px 12px;
-            border: 1px solid var(--border);
-            border-left: 4px solid var(--warning);
+            padding: 6px 10px;
+            border: 1px solid var(--warning);
+            border-left: 3px solid var(--warning);
             border-radius: var(--radius);
-            background: var(--panel);
+            background: var(--warning-weak);
+            font-size: 12px;
         }
 
         .notice[data-level="error"] {
+            border-color: var(--danger);
             border-left-color: var(--danger);
+            background: var(--danger-weak);
         }
 
         .empty {
             display: flex;
             flex-direction: column;
             align-items: flex-start;
-            gap: 10px;
-            padding: 24px 0;
+            gap: 8px;
+            padding: 20px 0;
             color: var(--muted);
+            font-size: 12px;
 
             p {
                 margin: 0;

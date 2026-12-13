@@ -8,13 +8,13 @@
     .HistoryDetail {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
         min-width: min(720px, 80vw);
 
         .headline {
             margin: 0;
             padding-left: 8px;
-            border-left: 4px solid var(--accent);
+            border-left: 3px solid var(--accent);
             font-weight: 600;
         }
 
@@ -38,7 +38,7 @@
             grid-template-columns: max-content 1fr;
             gap: 4px 12px;
             margin: 0;
-            font-size: 13px;
+            font-size: 12px;
 
             dt {
                 color: var(--muted);
@@ -51,8 +51,11 @@
 
         .error {
             padding: 8px 10px;
+            border: 1px solid var(--danger);
+            border-left: 3px solid var(--danger);
             border-radius: var(--radius);
             background: var(--danger-weak);
+            font-size: 12px;
         }
 
         .errorMessage {
@@ -63,10 +66,11 @@
         .warning {
             margin: 0;
             padding: 6px 10px;
-            border-left: 4px solid var(--warning);
+            border: 1px solid var(--warning);
+            border-left: 3px solid var(--warning);
             border-radius: var(--radius);
             background: var(--warning-weak);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .detail {
@@ -79,7 +83,7 @@
         .muted {
             margin: 0;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
     }
 }

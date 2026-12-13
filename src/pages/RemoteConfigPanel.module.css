@@ -8,7 +8,7 @@
     .RemoteConfigPanel {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
 
         .header {
             display: flex;
@@ -29,19 +29,19 @@
         .muted {
             margin: 0;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .error {
             margin: 0;
             color: var(--danger);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .warning {
             margin: 0;
-            color: var(--warning, #a66a00);
-            font-size: 13px;
+            color: var(--warning);
+            font-size: 12px;
         }
 
         .list {
@@ -96,16 +96,21 @@
 
         .testResult {
             margin: 0;
-            padding: 6px 8px;
+            padding: 6px 10px;
             border: 1px solid var(--border);
+            border-left: 3px solid var(--border);
             border-radius: var(--radius);
             font-size: 12px;
 
             &[data-state="ok"] {
                 border-color: var(--success);
+                border-left-color: var(--success);
+                background: var(--success-weak);
             }
 
             &[data-state="error"] {
+                border-color: var(--danger);
+                border-left-color: var(--danger);
                 background: var(--danger-weak);
             }
         }

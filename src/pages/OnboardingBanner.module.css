@@ -9,14 +9,16 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
-        padding: 10px 14px;
+        padding: 8px 12px;
         border: 1px solid var(--border);
-        border-left: 4px solid var(--accent);
+        border-left: 3px solid var(--accent);
         border-radius: var(--radius);
-        background: var(--panel);
+        background: var(--accent-weak);
 
         &[data-level="error"] {
+            border-color: var(--danger);
             border-left-color: var(--danger);
+            background: var(--danger-weak);
         }
 
         .title {
@@ -27,30 +29,37 @@
         .detail {
             margin: 0;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .actions {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 6px;
         }
 
         .button {
-            padding: 4px 10px;
+            padding: 3px 10px;
             border: 1px solid var(--border);
             border-radius: var(--radius);
-            background: transparent;
+            background: var(--panel);
             color: var(--text);
+            font: inherit;
+            font-size: 12px;
             cursor: pointer;
 
             &:hover:not(:disabled) {
                 border-color: var(--accent);
             }
 
+            &:focus-visible {
+                outline: 2px solid var(--focus);
+                outline-offset: 1px;
+            }
+
             &:disabled {
                 cursor: default;
-                opacity: 0.6;
+                opacity: 0.55;
             }
         }
     }

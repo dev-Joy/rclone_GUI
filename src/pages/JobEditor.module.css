@@ -13,14 +13,14 @@
         .form {
             display: flex;
             flex-direction: column;
-            gap: 16px;
-            padding: 12px 0 16px;
+            gap: 12px;
+            padding: 8px 0 12px;
         }
 
         .section {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
             min-width: 0;
         }
 
@@ -34,13 +34,15 @@
         .notice {
             display: block;
             margin: 0;
-            padding: 8px 12px;
-            border: 1px solid var(--border);
-            border-left: 4px solid var(--warning);
+            padding: 6px 10px;
+            border: 1px solid var(--warning);
+            border-left: 3px solid var(--warning);
             border-radius: var(--radius);
             background: var(--warning-weak);
+            font-size: 12px;
 
             &[data-level="error"] {
+                border-color: var(--danger);
                 border-left-color: var(--danger);
                 background: var(--danger-weak);
             }
@@ -136,7 +138,7 @@
             align-items: center;
             justify-content: flex-end;
             gap: 8px;
-            padding: 10px 0;
+            padding: 8px 0;
             border-top: 1px solid var(--border);
             background: var(--panel);
         }
@@ -145,7 +147,7 @@
             flex: 1 1 auto;
             min-width: 0;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
     }
 }

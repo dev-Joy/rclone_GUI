@@ -29,6 +29,7 @@
         .empty {
             margin: 0;
             color: var(--muted);
+            font-size: 12px;
         }
 
         .lines {
@@ -41,6 +42,7 @@
             background: var(--panel);
             font-family: var(--font-mono);
             font-size: 12px;
+            line-height: 1.45;
             list-style: none;
         }
 

@@ -46,19 +46,19 @@
         .status {
             margin: 0;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .error {
             margin: 0;
             color: var(--danger);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .warning {
             margin: 0;
             color: var(--warning);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .list {
@@ -78,12 +78,13 @@
 
         .entry {
             width: 100%;
-            padding: 6px 8px;
+            padding: 5px 8px;
             border: 1px solid transparent;
             border-radius: var(--radius);
             background: none;
             color: inherit;
             font: inherit;
+            font-size: 12px;
             text-align: left;
             overflow-wrap: anywhere;
             cursor: pointer;

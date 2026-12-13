@@ -8,7 +8,7 @@
     .HistoryView {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
         min-width: 0;
         padding-top: 4px;
 
@@ -29,11 +29,13 @@
         .error {
             margin: 0;
             color: var(--danger);
+            font-size: 12px;
         }
 
         .empty {
             margin: 0;
             color: var(--muted);
+            font-size: 12px;
         }
 
         .tableWrap {
@@ -46,11 +48,12 @@
         .table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 13px;
+            font-size: 12px;
 
             th,
             td {
-                padding: 6px 10px;
+                height: 30px;
+                padding: 0 8px;
                 border-bottom: 1px solid var(--border);
                 text-align: left;
                 white-space: nowrap;
@@ -59,8 +62,10 @@
             th {
                 position: sticky;
                 top: 0;
-                background: var(--panel);
+                height: 28px;
+                background: var(--bg);
                 color: var(--muted);
+                font-size: 12px;
                 font-weight: 600;
             }
         }

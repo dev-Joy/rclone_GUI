@@ -2,6 +2,12 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.88] - 2026-12-13
+
+### Changed
+
+- rcloud 시각 언어(상태색 `same` 토큰, 모달 10px 반경, 표 머리글 28px·행 30px 밀도, 배너·알림·리모트·설정 여백 및 톤)로 전체 화면 표현 계층 43개 CSS 파일 정렬 (기능·E2E 100% 보존)
+
 ## [0.1.87] - 2026-12-13
 
 ### Added

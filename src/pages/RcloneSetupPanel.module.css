@@ -6,21 +6,22 @@
 
 @layer pages {
     .RcloneSetupPanel {
-        padding: 12px 16px;
+        padding: 10px 12px;
         border: 1px solid var(--border);
         border-radius: var(--radius);
         background: var(--panel);
 
         .title {
             margin: 0 0 8px;
-            font-size: 15px;
+            font-size: 14px;
         }
 
         .table {
             display: grid;
             grid-template-columns: max-content minmax(0, 1fr);
-            gap: 4px 16px;
+            gap: 4px 12px;
             margin: 0;
+            font-size: 12px;
 
             dt {
                 color: var(--muted);
@@ -52,37 +53,44 @@
             margin: 8px 0 0;
             padding-left: 18px;
             color: var(--warning);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .pathError {
             margin: 8px 0 0;
             color: var(--danger);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .actions {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 10px;
+            gap: 6px;
+            margin-top: 8px;
         }
 
         .button {
-            padding: 4px 10px;
+            padding: 3px 10px;
             border: 1px solid var(--border);
             border-radius: var(--radius);
             background: transparent;
             color: var(--text);
+            font: inherit;
+            font-size: 12px;
             cursor: pointer;
 
             &:hover:not(:disabled) {
                 border-color: var(--accent);
             }
 
+            &:focus-visible {
+                outline: 2px solid var(--focus);
+                outline-offset: 1px;
+            }
+
             &:disabled {
                 cursor: default;
-                opacity: 0.6;
+                opacity: 0.55;
             }
         }
     }

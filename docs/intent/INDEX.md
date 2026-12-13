@@ -5,12 +5,11 @@
 ## 요약
 | 상태 | planned | active | hold | done | cancel | **합계** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 건수 | 2 | 1 | 0 | 9 | 0 | **12** |
+| 건수 | 1 | 1 | 0 | 10 | 0 | **12** |
 
 ## Planned (미착수)
 | ID | 제목 | 우선순위 | 태스크 | 갱신 |
 | :--- | :--- | :--- | :--- | :--- |
-| INT-011 | rcloud 참고 UI 전면 리디자인 (표현 계층 현대화) | P2 | 0/6 | 2026-12-13 |
 | INT-20261213-214800 | sync 실행 시 대상 폴더 삭제 대상 미삭제 원인 규명 및 대응 | P2 | 0/1 | 2026-12-13 |
 
 ## Active (작업 중)
@@ -34,7 +33,8 @@
 | INT-008 | 화면 모양과 구조를 1세대 구현(rcloud)과 같게 되돌리기 | 2026-11-17 | T-01~T-07 완료 — 테마·13px·공용 컴포넌트, 상단 막대+250px 목록+탭 구조·편집/설정 모달(Phase 1), 트리 보기·파일 줄 `경로 복사`(Phase 2), DB v3 작업 그룹(Phase 3). unit 1,375·format:check·E2E 21/21(콘솔 오류 0)·build:win·drive-app 113 통과, 안전 경로 diff 0줄 |
 | INT-009 | 비교 결과의 변경 파일 내용 차이(diff)를 동기화 전에 앱에서 보기 | 2026-11-18 | T-01~T-05 완료 — 파일 행 더블클릭·파일 줄 메뉴로 좌우 줄 단위 diff 모달(추가/삭제/변경·한쪽 미리보기·바이너리/2MB 상한·EUC-KR 안내), 캐시된 비교 항목만 `rclone cat`으로 읽는 `compare:fileDiff`, 의존성 추가 없음. check 86파일 1,459·format:check 397파일·test:int 16파일 79(+19 skip, 실제 rclone 2건 포함)·E2E 22(콘솔 오류 0)·build:win 0.1.81 통과, 안전 경로 diff 0줄 |
 | INT-010 | 파일 내용 비교 화면을 차이 탐색이 쉬운 좌우 비교 뷰어로 개선 | 2026-11-18 | T-01~T-05 완료 — 창 크기 좌우 비교 뷰어(머리글 상대 경로·툴바 이전/다음 차이·위치 막대·선택 행·하단 2줄 문자 강조·빈 칸 빗금·Alt+↑/↓), shared `diffChars`·hunk 모델·`useVirtualRows` `attachRef`. main·preload·IPC·package.json diff 0줄, 의존성 추가 없음. check 86파일 1,481·format:check 398파일·test:int 79(+19 skip)·E2E 25(콘솔 오류 0)·build:win 0.1.84 통과, 정합성 조건부-실행 1-pass FAIL 2건 수정 후 PASS_WITH_NOTES |
+| INT-011 | rcloud 참고 UI 전면 리디자인 (표현 계층 현대화) | 2026-12-13 | T-01~T-06 완료 — 총 43개 CSS 파일(`default.css` 1·`ZBC*.css` 7·`src/pages/*.module.css` 35) 표현 계층 일괄 정렬, 금지 경로 변경 0건. check 86파일 1,481·format:check 398파일·test:e2e 25건(콘솔 오류 0)·build:win 0.1.87 통과, Tier 3 2-pass 정합성 검증 20/20·SSOT 13/13·결함 0건(`PASS_WITH_NOTES`) |
 
 ## Cancelled (취소)
-| ID | 제목 | 취소일 | 취소 사유 |
+| ID | 제목 | 취소 사유 | 취소일 |
 | :--- | :--- | :--- | :--- |

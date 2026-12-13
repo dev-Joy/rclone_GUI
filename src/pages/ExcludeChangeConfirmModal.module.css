@@ -20,14 +20,17 @@
             border-radius: var(--radius);
             background: var(--bg);
             font-family: var(--font-mono);
+            font-size: 12px;
             word-break: break-all;
         }
 
         .message {
             padding: 6px 10px;
-            border-left: 4px solid var(--warning);
+            border: 1px solid var(--warning);
+            border-left: 3px solid var(--warning);
             border-radius: var(--radius);
             background: var(--warning-weak);
+            font-size: 12px;
         }
 
         .users {
@@ -50,7 +53,8 @@
             }
 
             li[data-auto] {
-                border-left: 4px solid var(--danger);
+                border: 1px solid var(--danger);
+                border-left: 3px solid var(--danger);
                 background: var(--danger-weak);
             }
         }
@@ -61,12 +65,12 @@
 
         .auto {
             color: var(--danger);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .note {
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
     }
 }

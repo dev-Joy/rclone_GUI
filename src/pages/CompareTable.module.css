@@ -25,7 +25,7 @@
             min-width: 920px;
             border-collapse: collapse;
             table-layout: fixed;
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .colStatus {
@@ -60,9 +60,11 @@
             position: sticky;
             z-index: 1;
             top: 0;
+            height: 28px;
             background: var(--bg);
             color: var(--muted);
             font-size: 12px;
+            font-weight: 600;
         }
 
         .spacer td {
@@ -118,8 +120,9 @@
 
         .empty {
             margin: 0;
-            padding: 16px;
+            padding: 12px;
             color: var(--muted);
+            font-size: 12px;
         }
     }
 }

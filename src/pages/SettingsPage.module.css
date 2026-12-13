@@ -8,18 +8,18 @@
     .SettingsPage {
         display: flex;
         flex-direction: column;
-        gap: 16px;
+        gap: 12px;
         padding-bottom: 0;
 
         .pageTitle {
             margin: 0;
-            font-size: 18px;
+            font-size: 16px;
         }
 
         .section {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
         }
 
         .sectionTitle {
@@ -38,7 +38,7 @@
         .grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-            gap: 10px 16px;
+            gap: 8px 12px;
         }
 
         .details {
@@ -53,14 +53,15 @@
         }
 
         .detailsBody {
-            padding: 4px 12px 12px;
+            padding: 4px 10px 10px;
         }
 
         .about {
             display: grid;
             grid-template-columns: max-content minmax(0, 1fr);
-            gap: 4px 16px;
+            gap: 4px 12px;
             margin: 0;
+            font-size: 12px;
 
             dt {
                 color: var(--muted);
@@ -81,7 +82,7 @@
         .muted {
             margin: 0;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .footer {
@@ -91,7 +92,7 @@
             align-items: center;
             justify-content: flex-end;
             gap: 8px;
-            padding: 10px 0;
+            padding: 8px 0;
             border-top: 1px solid var(--border);
             background: var(--panel);
         }
@@ -99,7 +100,7 @@
         .footerText {
             flex: 1 1 auto;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
     }
 }

@@ -8,7 +8,7 @@
     .RemoteBookmarksPanel {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
 
         .header {
             display: flex;
@@ -28,13 +28,13 @@
         .hint {
             margin: 0;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .error {
             margin: 0;
             color: var(--danger);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .list {
@@ -94,12 +94,16 @@
         .testResult {
             margin: 0;
             padding: 6px 10px;
-            border-left: 4px solid var(--success);
+            border: 1px solid var(--success);
+            border-left: 3px solid var(--success);
             border-radius: var(--radius);
-            background: var(--bg);
+            background: var(--success-weak);
+            font-size: 12px;
 
             &[data-state="error"] {
+                border-color: var(--danger);
                 border-left-color: var(--danger);
+                background: var(--danger-weak);
             }
 
             p {
@@ -120,13 +124,13 @@
 
         .testWarning {
             color: var(--warning);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .testError {
             margin: 0;
             color: var(--danger);
-            font-size: 13px;
+            font-size: 12px;
         }
     }
 }

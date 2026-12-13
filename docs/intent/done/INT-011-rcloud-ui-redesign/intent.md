@@ -1,11 +1,11 @@
 ---
 id: INT-011
 title: rcloud 참고 UI 전면 리디자인 (표현 계층 현대화)
-status: planned
+status: done
 priority: P2
 created: 2026-12-13
 updated: 2026-12-13
-updated_at: 2026-12-13T20:45:02+09:00
+updated_at: 2026-12-13T22:07:59+09:00
 ---
 
 # Intent: rcloud 참고 UI 전면 리디자인 (표현 계층 현대화)
@@ -48,15 +48,20 @@ updated_at: 2026-12-13T20:45:02+09:00
 - 인계 지시: Spec/Plan Gate(`z_skill_intent_to_specplan`) 통과 후 표현 계층만 수정, 기능 회귀 0 목표.
 
 ## 미해결 질문 (Open questions)
-- [ ] 토큰 네임스페이스: rcloud 값만 이식하고 현행 `--bg/--panel/--accent` 이름을 유지할지, `--zbc-*` 체계로 전면 치환할지 (권장: 값만 이식 — CSS Module 전체 치환은 회귀 위험 대비 이득 낮음)
-- [ ] 레이아웃 골격: 현행 슬롯 `AppLayout` 유지 + rcloud 밀도(250px·28/30px·6~8px 여백) 이식 vs rcloud flex 2열 구조로 교체 (권장: 현행 유지 + 밀도 이식)
-- [ ] rcloud 전용 요소 `ZBCTreeTable`(폴더 트리 표) 도입 여부 — `ZBCDot`은 이미 도입됨(`src/components/ZBCDot.css`) (권장: 트리 표는 별도 후속)
-- [ ] 다크 모드: 현행 `data-theme` 수동 토글 유지 vs rcloud처럼 `prefers-color-scheme` 전용 (권장: 수동 토글 유지)
+- [x] 토큰 네임스페이스: rcloud 값만 이식하고 현행 `--bg/--panel/--accent` 이름을 유지할지, `--zbc-*` 체계로 전면 치환할지 (권장: 값만 이식 — CSS Module 전체 치환은 회귀 위험 대비 이득 낮음) → 답변: 값만 이식 (현행 --bg/--panel/--accent 유지 + 상태쌍 추가) (2026-12-13)
+- [x] 레이아웃 골격: 현행 슬롯 `AppLayout` 유지 + rcloud 밀도(250px·28/30px·6~8px 여백) 이식 vs rcloud flex 2열 구조로 교체 (권장: 현행 유지 + 밀도 이식) → 답변: 현행 슬롯 AppLayout 유지 + rcloud 밀도 이식 (2026-12-13)
+- [x] rcloud 전용 요소 `ZBCTreeTable`(폴더 트리 표) 도입 여부 — `ZBCDot`은 이미 도입됨(`src/components/ZBCDot.css`) (권장: 트리 표는 별도 후속) → 답변: 이번 범위에서 제외 (별도 후속) (2026-12-13)
+- [x] 다크 모드: 현행 `data-theme` 수동 토글 유지 vs rcloud처럼 `prefers-color-scheme` 전용 (권장: 수동 토글 유지) → 답변: 현행 data-theme 수동 토글 유지 (2026-12-13)
 
 ## 작업 (Tasks)
-- [ ] T-01 [P2] 토큰·상태색 팔레트 확장 (`src/components/themes/default.css`)
-- [ ] T-02 [P2] 공용 컴포넌트 톤·밀도 정렬 (`src/components/*.css`, 신규 요소 미확정분 제외)
-- [ ] T-03 [P2] 셸·상단바·사이드바 밀도 정렬 (`src/pages/AppLayout.*`, `HomePage.*`, `TopBar.*`)
-- [ ] T-04 [P2] 비교·실행·이력 화면 표현 정렬 (`CompareView`/`CompareTable`/`RunView`/`HistoryView` 계열)
-- [ ] T-05 [P2] 리모트·설정 화면 표현 정렬 (`RcloneSetupPanel`·`RemoteConfigPanel`·`SettingsPage`)
-- [ ] T-06 [P2] 검증: `pnpm run check`·`format:check`·`test:e2e`(콘솔 오류 0)·`build:win`
+- [x] T-01 [P2] 토큰·상태색 팔레트 확장 (`src/components/themes/default.css`) (2026-12-13)
+- [x] T-02 [P2] 공용 컴포넌트 톤·밀도 정렬 (`src/components/*.css`, 신규 요소 미확정분 제외) (2026-12-13)
+- [x] T-03 [P2] 셸·상단바·사이드바 밀도 정렬 (`src/pages/AppLayout.*`, `HomePage.*`, `TopBar.*`) (2026-12-13)
+- [x] T-04 [P2] 비교·실행·이력 화면 표현 정렬 (`CompareView`/`CompareTable`/`RunView`/`HistoryView` 계열) (2026-12-13)
+- [x] T-05 [P2] 리모트·설정 화면 표현 정렬 (`RcloneSetupPanel`·`RemoteConfigPanel`·`SettingsPage`) (2026-12-13)
+- [x] T-06 [P2] 검증: `pnpm run check`·`format:check`·`test:e2e`(콘솔 오류 0)·`build:win` (2026-12-13)
+
+## 결과
+- 2026-12-13 완료: rcloud 시각 언어에 맞춰 총 43개 CSS 파일(`default.css` 1·`ZBC*.css` 7·`src/pages/*.module.css` 35)의 표현 계층을 일괄 정렬하고 금지 경로 변경 0건으로 기능·IPC·E2E 셀렉터를 100% 보존했다.
+- Windows PowerShell 전수 검증(`check` 86파일 1,481·`format:check` 398파일·`test:e2e` 25건 콘솔 오류 0·`build:win` 0.1.87)과 Tier 3 2-pass 정합성 검증(20/20·SSOT 13/13·결함 0건, `PASS_WITH_NOTES`)을 통과했다.
+- 상세: [result.md](result.md)

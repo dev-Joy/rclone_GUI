@@ -8,13 +8,13 @@
     .empty {
         margin: 0;
         color: var(--muted);
-        font-size: 13px;
+        font-size: 12px;
     }
 
     .RemoteConfigForm {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
 
         .advanced {
             border: 1px solid var(--border);
@@ -25,13 +25,13 @@
         .summary {
             cursor: pointer;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .advancedBody {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
             padding-top: 10px;
         }
     }
