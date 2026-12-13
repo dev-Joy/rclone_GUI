@@ -7,6 +7,7 @@
 @layer pages {
     .FileDiffModal {
         display: flex;
+        flex: 1 1 auto;
         flex-direction: column;
         gap: 8px;
         min-width: min(720px, 80vw);
@@ -75,8 +76,10 @@
         }
 
         .rows {
+            flex: 1 1 auto;
+            min-height: 0;
+            max-height: none;
             overflow: auto;
-            max-height: min(60vh, 520px);
             border: 1px solid var(--border);
             border-radius: var(--radius);
             background: var(--panel);
@@ -94,6 +97,11 @@
                 width: max-content;
                 min-width: 100%;
                 height: 22px;
+            }
+
+            .row[data-selected="true"] {
+                outline: 1px solid var(--accent);
+                outline-offset: -1px;
             }
 
             .lineNo {
@@ -114,17 +122,140 @@
                 white-space: pre;
             }
 
-            .cell[data-tone="changed"] {
-                background: var(--warning-weak);
-            }
-
-            .cell[data-tone="delete"] {
+            /* 다른 줄(changed·delete·insert)은 빨간 계열 하나로 표시한다(INT-010 FR-4) */
+            .cell[data-tone="changed"],
+            .cell[data-tone="delete"],
+            .cell[data-tone="insert"] {
                 background: var(--danger-weak);
             }
+        }
 
-            .cell[data-tone="insert"] {
-                background: var(--success-weak);
+        /* 한쪽에만 있는 줄의 빈 칸은 diff에서만 빗금으로 표시한다(INT-009 비-diff 분기는 그대로) */
+        &[data-mode="diff"] .rows .cell[data-tone="empty"] {
+            background: repeating-linear-gradient(
+                135deg,
+                var(--panel-2) 0 4px,
+                transparent 4px 8px
+            );
+        }
+
+        .toolbar {
+            display: flex;
+            flex: none;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .toolbarStatus {
+            margin-left: 4px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .headerPath {
+            flex: 1 1 0;
+            min-width: 0;
+            align-self: center;
+            overflow: hidden;
+            color: var(--muted);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* 위치 막대 + 좌우 줄 영역. 남는 높이를 모두 쓴다 */
+        .body {
+            display: flex;
+            flex: 1 1 auto;
+            gap: 8px;
+            min-height: 0;
+
+            /* diff에서는 행을 눌러 고를 수 있다 */
+            .row {
+                cursor: pointer;
             }
+        }
+
+        .marker {
+            position: relative;
+            flex: none;
+            align-self: stretch;
+            width: 10px;
+            padding: 0;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--panel-2);
+            cursor: pointer;
+
+            &:focus-visible {
+                outline: 2px solid var(--focus);
+                outline-offset: 1px;
+            }
+        }
+
+        .markerHunk {
+            position: absolute;
+            right: 0;
+            left: 0;
+            min-height: 2px;
+            background: var(--danger);
+        }
+
+        .markerView {
+            position: absolute;
+            right: 0;
+            left: 0;
+            min-height: 2px;
+            background: var(--accent-weak);
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        /* 선택한 줄의 원본·대상을 위아래로 보여 주는 고정 높이 영역 */
+        .footer {
+            flex: none;
+            min-height: 56px;
+            padding: 4px 8px;
+            overflow: auto;
+            border-top: 1px solid var(--border);
+            background: var(--panel);
+            font-family: var(--font-mono);
+            font-size: 12px;
+        }
+
+        .footerEmpty {
+            margin: 0;
+            color: var(--muted);
+            line-height: 22px;
+        }
+
+        .footerLine {
+            display: flex;
+            gap: 8px;
+            min-width: max-content;
+            line-height: 22px;
+        }
+
+        .footerLineNo {
+            flex: none;
+            width: 48px;
+            color: var(--muted);
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            user-select: none;
+        }
+
+        .footerText {
+            white-space: pre;
+        }
+
+        /* 공백만 다른 구간도 보이도록 배경을 함께 준다 */
+        .charDiff {
+            background: var(--danger-weak);
+            color: var(--danger);
+            font-weight: 700;
         }
     }
 }

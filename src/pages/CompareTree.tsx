@@ -77,7 +77,7 @@ export default function CompareTree(props: itfCompareTreeProps) {
         [entries, rows, expanded],
     );
     /** 접힘·펼침은 훅의 resetKey에 넣지 않는다(접고 펼칠 때 스크롤을 맨 위로 되돌리지 않는다) */
-    const { ref, win } = useVirtualRows<HTMLElement>(treeRows.length, ROW_HEIGHT, 10, rows);
+    const { attachRef, win } = useVirtualRows<HTMLElement>(treeRows.length, ROW_HEIGHT, 10, rows);
 
     // ========== 내부 변수 (_V) ==========
     const visible = treeRows.slice(win.start, win.end);
@@ -88,7 +88,7 @@ export default function CompareTree(props: itfCompareTreeProps) {
     return (
         <div className={`${tableStyles.CompareTable} ${styles.CompareTree}`}>
             <section
-                ref={ref}
+                ref={attachRef}
                 className={tableStyles.scroll}
                 // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 스크롤 가능한 영역은 포커스할 수 있어야 한다
                 tabIndex={0}

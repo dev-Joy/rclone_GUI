@@ -6,14 +6,24 @@
  */
 
 // ========== External imports ==========
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 // ========== Internal imports ==========
 import { computeRowWindow, type itfRowWindow } from "@/lib/virtual-rows";
 
 export interface itfVirtualRows<T extends HTMLElement> {
+    /** 요소를 읽을 때 쓴다(스크롤 위치 옮기기 등). 붙이는 것은 attachRef가 맡는다 */
     ref: RefObject<T | null>;
+    /**
+     * 스크롤 컨테이너에 붙이는 callback ref. 요소가 실제 DOM에 붙은 뒤에만
+     * scroll 리스너·ResizeObserver를 걸기 위해 요소를 상태로 잡는다.
+     */
+    attachRef: (node: T | null) => void;
     win: itfRowWindow;
+    /** 현재 스크롤 위치(px). 위치 막대가 보이는 영역을 그릴 때 쓴다 */
+    scrollTop: number;
+    /** 보이는 영역 높이(px) */
+    viewportHeight: number;
 }
 
 export function useVirtualRows<T extends HTMLElement>(
@@ -23,42 +33,51 @@ export function useVirtualRows<T extends HTMLElement>(
     resetKey: unknown = null,
 ): itfVirtualRows<T> {
     const ref = useRef<T>(null);
+    /** ref.current는 렌더에 쓰지 않는다. 붙은 요소를 상태로 잡아야 effect가 다시 돈다 */
+    const [el, setEl] = useState<T | null>(null);
     const [view, setView] = useState({ top: 0, height: 0 });
 
+    const attachRef = useCallback((node: T | null) => {
+        ref.current = node;
+        setEl(node);
+    }, []);
+
+    // 로딩 상태로 먼저 마운트되는 화면(FileDiffBody)은 effect 시점에 ref.current가 비어 있다.
+    // 요소가 붙은 뒤(el)에 리스너를 걸고, 떼어질 때(el=null) 정리한다.
     useLayoutEffect(() => {
-        const el = ref.current;
-        if (!el) return;
+        const target = el;
+        if (!target) return;
         let frame = 0;
         const f_Update = () => {
             frame = 0;
-            setView({ top: el.scrollTop, height: el.clientHeight });
+            setView({ top: target.scrollTop, height: target.clientHeight });
         };
         const f_Schedule = () => {
             if (frame === 0) frame = requestAnimationFrame(f_Update);
         };
-        el.addEventListener("scroll", f_Schedule, { passive: true });
+        target.addEventListener("scroll", f_Schedule, { passive: true });
         const observer = new ResizeObserver(f_Schedule);
-        observer.observe(el);
+        observer.observe(target);
         f_Update();
         return () => {
-            el.removeEventListener("scroll", f_Schedule);
+            target.removeEventListener("scroll", f_Schedule);
             observer.disconnect();
             if (frame !== 0) cancelAnimationFrame(frame);
         };
-    }, []);
+    }, [el]);
 
     // 필터·정렬이 바뀌면(resetKey) 맨 위로
     const lastKey = useRef(resetKey);
     useLayoutEffect(() => {
         if (lastKey.current === resetKey) return;
         lastKey.current = resetKey;
-        const el = ref.current;
-        if (el && el.scrollTop !== 0) el.scrollTop = 0;
+        const element = ref.current;
+        if (element && element.scrollTop !== 0) element.scrollTop = 0;
     }, [resetKey]);
 
     const win = useMemo(
         () => computeRowWindow(view.top, view.height, rowHeight, count, overscan),
         [view.top, view.height, rowHeight, count, overscan],
     );
-    return { ref, win };
+    return { ref, attachRef, win, scrollTop: view.top, viewportHeight: view.height };
 }

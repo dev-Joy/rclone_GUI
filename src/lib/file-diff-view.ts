@@ -29,6 +29,8 @@ export interface itfDiffRow {
 }
 
 export interface itfDiffView {
+    /** 화면 분기. diff면 툴바·위치 막대·하단 비교를 그리고 나머지는 INT-009 표시를 그대로 쓴다 */
+    mode: typDiffViewMode;
     /** 분기 안내 문구(같은 내용·BOM/인코딩 차이·줄바꿈만 다름·상한 초과). 없으면 빈 문자열 */
     headline: string;
     /** "n줄 추가, m줄 삭제, k줄 변경". diff를 계산했을 때만 채운다 */
@@ -38,6 +40,21 @@ export interface itfDiffView {
     leftNotice: string;
     rightNotice: string;
     rows: readonly itfDiffRow[];
+}
+
+/** 비교 화면 분기(INT-010 FR-12). diff만 차이 이동·위치 막대를 쓴다 */
+export type typDiffViewMode = "diff" | "same" | "oneSide" | "tooMany";
+
+/** 이어진 다른 줄 묶음(hunk). 행 인덱스이고 end를 포함한다 */
+export interface itfDiffHunk {
+    start: number;
+    end: number;
+}
+
+/** 위치 막대에 그릴 표시 하나(0~1 비율) */
+export interface itfMarkerRatio {
+    top: number;
+    height: number;
 }
 
 // ========== 내부 상수 ==========
@@ -180,6 +197,7 @@ export function resolveDiffView(data: itfFileDiffData): itfDiffView {
         if (source.text === dest.text) {
             return {
                 ...base,
+                mode: "same",
                 headline: f_DifferenceText(
                     f_ArtifactParts(source.bom !== dest.bom, source.encoding !== dest.encoding),
                 ),
@@ -194,6 +212,7 @@ export function resolveDiffView(data: itfFileDiffData): itfDiffView {
         if (ops === null) {
             return {
                 ...base,
+                mode: "tooMany",
                 headline: TOO_MANY_TEXT,
                 counts: "",
                 rows: f_PairRows(f_CellsFromLines(a), f_CellsFromLines(b)),
@@ -212,15 +231,28 @@ export function resolveDiffView(data: itfFileDiffData): itfDiffView {
                 LINE_ENDING_PART,
                 ...f_ArtifactParts(source.bom !== dest.bom, source.encoding !== dest.encoding),
             ];
-            return { ...base, headline: f_DifferenceText(parts), counts: "", rows: [] };
+            return {
+                ...base,
+                mode: "same",
+                headline: f_DifferenceText(parts),
+                counts: "",
+                rows: [],
+            };
         }
         const side = toSideBySide(ops);
-        return { ...base, headline: "", counts: f_Counts(side), rows: f_SideRows(side, a, b) };
+        return {
+            ...base,
+            mode: "diff",
+            headline: "",
+            counts: f_Counts(side),
+            rows: f_SideRows(side, a, b),
+        };
     }
 
     // 한쪽이 텍스트가 아니거나 없다: 있는 쪽 원문만 각자 줄 번호로 보여 주고 diff는 계산하지 않는다
     return {
         ...base,
+        mode: "oneSide",
         headline: "",
         counts: "",
         rows: f_PairRows(
@@ -228,4 +260,73 @@ export function resolveDiffView(data: itfFileDiffData): itfDiffView {
             rightText === null ? [] : f_CellsFromLines(splitLines(rightText)),
         ),
     };
+}
+
+// ========== 차이 묶음 · 위치 막대 (INT-010 FR-5·FR-6·FR-11) ==========
+
+/** 그 행이 다른 줄인가. 한쪽이 빈칸(delete·insert)이어도 남은 쪽 tone으로 판정한다 */
+function f_IsChangedRow(row: itfDiffRow): boolean {
+    return (
+        (row.left !== null && row.left.tone !== "equal") ||
+        (row.right !== null && row.right.tone !== "equal")
+    );
+}
+
+/** 이어진 다른 줄을 한 묶음(hunk)으로 센다. 같은 줄이 나오면 끊는다 */
+export function listHunks(rows: readonly itfDiffRow[]): itfDiffHunk[] {
+    const hunks: itfDiffHunk[] = [];
+    let start: number | null = null;
+    for (let i = 0; i < rows.length; i++) {
+        if (f_IsChangedRow(rows[i]!)) {
+            if (start === null) start = i;
+            continue;
+        }
+        if (start !== null) {
+            hunks.push({ start, end: i - 1 });
+            start = null;
+        }
+    }
+    if (start !== null) hunks.push({ start, end: rows.length - 1 });
+    return hunks;
+}
+
+/** 그 행이 속한 hunk 번호. 선택이 없거나 hunk 사이(같은 줄)면 null */
+export function hunkIndexOf(hunks: readonly itfDiffHunk[], row: number | null): number | null {
+    if (row === null) return null;
+    for (let i = 0; i < hunks.length; i++) {
+        const hunk = hunks[i]!;
+        if (row >= hunk.start && row <= hunk.end) return i;
+    }
+    return null;
+}
+
+/** 선택 행 뒤의 첫 hunk 번호. 선택이 없으면 첫 hunk, 뒤에 없으면 null(순환하지 않는다) */
+export function findNextHunk(hunks: readonly itfDiffHunk[], fromRow: number | null): number | null {
+    if (hunks.length === 0) return null;
+    if (fromRow === null) return 0;
+    for (let i = 0; i < hunks.length; i++) {
+        if (hunks[i]!.start > fromRow) return i;
+    }
+    return null;
+}
+
+/** 선택 행 앞의 마지막 hunk 번호. 선택이 없거나 앞에 없으면 null(순환하지 않는다) */
+export function findPrevHunk(hunks: readonly itfDiffHunk[], fromRow: number | null): number | null {
+    if (fromRow === null) return null;
+    for (let i = hunks.length - 1; i >= 0; i--) {
+        if (hunks[i]!.end < fromRow) return i;
+    }
+    return null;
+}
+
+/** hunk 목록을 위치 막대 비율(0~1)로 바꾼다. 행 수가 0이면 빈 목록이다 */
+export function toMarkerRatios(hunks: readonly itfDiffHunk[], totalRows: number): itfMarkerRatio[] {
+    if (totalRows <= 0) return [];
+    const ratios: itfMarkerRatio[] = [];
+    for (const hunk of hunks) {
+        const top = Math.min(Math.max(hunk.start / totalRows, 0), 1);
+        const height = Math.min(Math.max((hunk.end - hunk.start + 1) / totalRows, 0), 1 - top);
+        ratios.push({ top, height });
+    }
+    return ratios;
 }

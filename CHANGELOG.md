@@ -2,6 +2,17 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.86] - 2026-12-13
+
+### Added
+
+- `diffChars` 문자 단위 비교 및 hunk/위치 막대 계산 로직과 단위·E2E 테스트(`compare-virtual.spec.ts` 등) 추가
+
+### Changed
+
+- 파일 내용 비교 모달을 창 크기 좌우 비교 뷰어로 개선(위치 막대, 이전/다음 차이 탐색·키보드 단축키, 하단 2줄 문자 단위 강조, 차이 색상 통일 및 빈 칸 빗금 표시)
+- `useVirtualRows`에 `attachRef`를 도입해 가상 목록 스크롤 리스너 부착 안정화
+
 ## [0.1.84] - 2026-11-18
 
 ### Changed

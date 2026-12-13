@@ -43,7 +43,7 @@ export default function CompareTable(props: itfCompareTableProps) {
     const { entries, rows, mode, sortKey, sortDir, onSort, onFileMenu, onFileDiff } = props;
 
     // ========== hook & state 변수 선언 ==========
-    const { ref, win } = useVirtualRows<HTMLElement>(rows.length, ROW_HEIGHT, 10, rows);
+    const { attachRef, win } = useVirtualRows<HTMLElement>(rows.length, ROW_HEIGHT, 10, rows);
 
     // ========== 내부 변수 (_V) ==========
     const visible = rows.slice(win.start, win.end);
@@ -51,7 +51,7 @@ export default function CompareTable(props: itfCompareTableProps) {
     return (
         <div className={styles.CompareTable}>
             <section
-                ref={ref}
+                ref={attachRef}
                 className={styles.scroll}
                 // 스크롤 영역을 키보드로 움직일 수 있게 한다(행은 가상 목록이라 포커스를 받을 요소가 적다)
                 // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 스크롤 가능한 영역은 포커스할 수 있어야 한다

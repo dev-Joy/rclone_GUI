@@ -2,7 +2,14 @@
 import { describe, expect, it } from "vitest";
 
 // ========== Internal imports ==========
-import { TEXT_DIFF_MAX_EDITS, diffLines, splitLines, toSideBySide } from "@/shared/text-diff";
+import {
+    CHAR_DIFF_MAX_CHARS,
+    TEXT_DIFF_MAX_EDITS,
+    diffChars,
+    diffLines,
+    splitLines,
+    toSideBySide,
+} from "@/shared/text-diff";
 import type { typDiffOp } from "@/shared/text-diff";
 
 /** 연산 목록을 읽기 쉬운 코드로: " 공통" / "-삭제" / "+추가", null이면 "<null>" */
@@ -158,5 +165,81 @@ describe("성능 (NFR-7, AC-5)", () => {
         expect(rows).toHaveLength(50_000);
         expect(rows.filter((r) => r.kind === "changed")).toHaveLength(1000);
         expect(elapsed).toBeLessThan(1000);
+    });
+});
+
+/** 구간 목록을 "같음"/"다름" 문자열로: "=abc", "!X" */
+function f_Spans(spans: readonly { text: string; same: boolean }[]): string[] {
+    return spans.map((span) => `${span.same ? "=" : "!"}${span.text}`);
+}
+
+describe("diffChars (INT-010 FR-10, AC-5)", () => {
+    it("같은 문자열은 같은 구간 하나다", () => {
+        const { left, right } = diffChars("abc", "abc");
+
+        expect(f_Spans(left)).toEqual(["=abc"]);
+        expect(f_Spans(right)).toEqual(["=abc"]);
+    });
+
+    it("가운데 한 글자만 다르면 그 글자만 다른 구간이다 (AC-5)", () => {
+        const { left, right } = diffChars("abcXdef", "abcYdef");
+
+        expect(f_Spans(left)).toEqual(["=abc", "!X", "=def"]);
+        expect(f_Spans(right)).toEqual(["=abc", "!Y", "=def"]);
+    });
+
+    it("한쪽이 빈 문자열이면 나머지 전체가 다른 구간이다", () => {
+        expect(f_Spans(diffChars("", "abc").left)).toEqual([]);
+        expect(f_Spans(diffChars("", "abc").right)).toEqual(["!abc"]);
+        expect(f_Spans(diffChars("가나", "").left)).toEqual(["!가나"]);
+        expect(f_Spans(diffChars("가나", "").right)).toEqual([]);
+    });
+
+    it("한글도 글자 단위로 나눈다", () => {
+        const { left, right } = diffChars("동기화 완료", "동기화 실패");
+
+        expect(f_Spans(left)).toEqual(["=동기화 ", "!완료"]);
+        expect(f_Spans(right)).toEqual(["=동기화 ", "!실패"]);
+    });
+
+    it("공백만 달라도 그 구간을 다른 구간으로 돌려준다", () => {
+        const { left, right } = diffChars("a b", "a  b");
+
+        expect(f_Spans(left)).toEqual(["=a b"]);
+        expect(f_Spans(right)).toEqual(["=a ", "! ", "=b"]);
+    });
+
+    it("서로게이트 쌍(이모지)을 가르지 않는다", () => {
+        const a = "a😀b";
+        const b = "a😁b";
+        const { left, right } = diffChars(a, b);
+
+        expect(left.map((span) => span.text).join("")).toBe(a);
+        expect(right.map((span) => span.text).join("")).toBe(b);
+        // 반쪽만 남은 구간이 없어야 한다(쌍 전체가 같은 구간에 있다)
+        const splitPairs = [...left, ...right].filter((span) => {
+            const code = span.text.charCodeAt(0);
+            return code >= 0xd800 && code <= 0xdbff && span.text.length < 2;
+        });
+        expect(splitPairs).toEqual([]);
+        expect(left.filter((span) => !span.same).map((span) => span.text)).toEqual(["😀"]);
+        expect(right.filter((span) => !span.same).map((span) => span.text)).toEqual(["😁"]);
+    });
+
+    it("가운데 길이 합이 상한을 넘으면 가운데 전체를 다른 구간 하나로 둔다", () => {
+        const a = "머리" + "가".repeat(10) + "꼬리";
+        const b = "머리" + "나".repeat(10) + "꼬리";
+        const { left, right } = diffChars(a, b, 5);
+
+        expect(f_Spans(left)).toEqual(["=머리", `!${"가".repeat(10)}`, "=꼬리"]);
+        expect(f_Spans(right)).toEqual(["=머리", `!${"나".repeat(10)}`, "=꼬리"]);
+    });
+
+    it("기본 상한은 2000자다", () => {
+        expect(CHAR_DIFF_MAX_CHARS).toBe(2000);
+        const a = "가".repeat(1001);
+        const b = "나".repeat(1001);
+        // 가운데 합 2002 > 2000 → LCS 없이 한 구간
+        expect(diffChars(a, b).left).toEqual([{ text: a, same: false }]);
     });
 });

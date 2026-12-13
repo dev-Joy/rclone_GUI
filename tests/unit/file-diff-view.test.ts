@@ -2,7 +2,16 @@
 import { describe, expect, it } from "vitest";
 
 // ========== Internal imports ==========
-import { resolveDiffView } from "@/lib/file-diff-view";
+import {
+    findNextHunk,
+    findPrevHunk,
+    hunkIndexOf,
+    listHunks,
+    resolveDiffView,
+    toMarkerRatios,
+    type itfDiffRow,
+    type typDiffTone,
+} from "@/lib/file-diff-view";
 import type { typRunMode } from "@/shared/schemas/common";
 import type { itfFileDiffData, typFileSideState } from "@/shared/types/file-diff";
 
@@ -156,5 +165,127 @@ describe("resolveDiffView — 한쪽 이유 문구 (FR-10·FR-9)", () => {
 
         expect(sync.leftNotice).toBe("원본에 없음 — 동기화(sync)하면 대상에서 삭제됨");
         expect(copy.leftNotice).toBe("원본에 없음 — copy는 대상에서 지우지 않음");
+    });
+});
+
+describe("resolveDiffView — mode (INT-010 FR-12)", () => {
+    it("텍스트가 같으면 same이다", () => {
+        expect(resolveDiffView(f_Data(f_Text(), f_Text())).mode).toBe("same");
+    });
+
+    it("줄 목록이 같고 바이트만 다르면 same이다", () => {
+        const view = resolveDiffView(f_Data(f_Text({ text: "a\nb" }), f_Text({ text: "a\r\nb" })));
+
+        expect(view.mode).toBe("same");
+    });
+
+    it("편집 거리 상한을 넘으면 tooMany다", () => {
+        const a = Array.from({ length: 2100 }, (_, i) => `a${i}`).join("\n");
+        const b = Array.from({ length: 2100 }, (_, i) => `b${i}`).join("\n");
+
+        expect(resolveDiffView(f_Data(f_Text({ text: a }), f_Text({ text: b }))).mode).toBe(
+            "tooMany",
+        );
+    });
+
+    it("줄 단위 diff가 계산되면 diff다", () => {
+        const view = resolveDiffView(f_Data(f_Text({ text: "a\nb" }), f_Text({ text: "a\nc" })));
+
+        expect(view.mode).toBe("diff");
+    });
+
+    it("한쪽이 텍스트가 아니면 oneSide다", () => {
+        const view = resolveDiffView(f_Data(f_Text(), { kind: "absent" }));
+
+        expect(view.mode).toBe("oneSide");
+    });
+});
+
+/** tone 하나짜리 행. 한쪽에만 있는 줄은 반대쪽이 빈칸이다 */
+function f_Row(tone: typDiffTone): itfDiffRow {
+    return {
+        left: tone === "insert" ? null : { lineNo: 1, text: "a", tone },
+        right: tone === "delete" ? null : { lineNo: 1, text: "b", tone },
+    };
+}
+
+function f_Rows(tones: readonly typDiffTone[]): itfDiffRow[] {
+    return tones.map((tone) => f_Row(tone));
+}
+
+describe("listHunks · hunkIndexOf (INT-010 FR-5, AC-7)", () => {
+    it("이어진 다른 줄을 한 묶음으로 센다(끝 포함)", () => {
+        const rows = f_Rows(["equal", "changed", "delete", "equal", "insert"]);
+
+        expect(listHunks(rows)).toEqual([
+            { start: 1, end: 2 },
+            { start: 4, end: 4 },
+        ]);
+    });
+
+    it("같은 줄만 있으면 묶음이 없다", () => {
+        expect(listHunks(f_Rows(["equal", "equal"]))).toEqual([]);
+        expect(listHunks([])).toEqual([]);
+    });
+
+    it("맨 끝의 다른 줄도 묶음이다", () => {
+        expect(listHunks(f_Rows(["equal", "insert"]))).toEqual([{ start: 1, end: 1 }]);
+    });
+
+    it("그 행이 속한 묶음 번호를 돌려주고, 묶음 사이·선택 없음은 null이다", () => {
+        const hunks = [
+            { start: 1, end: 2 },
+            { start: 4, end: 4 },
+        ];
+
+        expect(hunkIndexOf(hunks, 1)).toBe(0);
+        expect(hunkIndexOf(hunks, 2)).toBe(0);
+        expect(hunkIndexOf(hunks, 3)).toBeNull();
+        expect(hunkIndexOf(hunks, 4)).toBe(1);
+        expect(hunkIndexOf(hunks, null)).toBeNull();
+    });
+});
+
+describe("findNextHunk · findPrevHunk (INT-010 FR-6, AC-7)", () => {
+    const hunks = [
+        { start: 1, end: 2 },
+        { start: 4, end: 4 },
+    ];
+
+    it("다음은 선택 뒤 첫 묶음이고, 선택이 없으면 첫 묶음이다", () => {
+        expect(findNextHunk(hunks, null)).toBe(0);
+        expect(findNextHunk(hunks, 0)).toBe(0);
+        expect(findNextHunk(hunks, 2)).toBe(1);
+        expect(findNextHunk(hunks, 4)).toBeNull();
+        expect(findNextHunk([], null)).toBeNull();
+    });
+
+    it("이전은 선택 앞 마지막 묶음이고, 선택이 없으면 없다(순환하지 않는다)", () => {
+        expect(findPrevHunk(hunks, null)).toBeNull();
+        expect(findPrevHunk(hunks, 0)).toBeNull();
+        expect(findPrevHunk(hunks, 1)).toBeNull();
+        expect(findPrevHunk(hunks, 4)).toBe(0);
+        expect(findPrevHunk(hunks, 5)).toBe(1);
+        expect(findPrevHunk(hunks, 6)).toBe(1);
+        expect(findPrevHunk([], 5)).toBeNull();
+    });
+});
+
+describe("toMarkerRatios (INT-010 FR-11, AC-6)", () => {
+    it("묶음 위치·높이를 0~1 비율로 돌려준다", () => {
+        expect(toMarkerRatios([{ start: 1, end: 2 }], 4)).toEqual([{ top: 0.25, height: 0.5 }]);
+    });
+
+    it("비율은 항상 0~1 안이다", () => {
+        for (const marker of toMarkerRatios([{ start: 0, end: 9 }], 10)) {
+            expect(marker.top).toBeGreaterThanOrEqual(0);
+            expect(marker.height).toBeGreaterThan(0);
+            expect(marker.top + marker.height).toBeLessThanOrEqual(1);
+        }
+    });
+
+    it("묶음이 없거나 행 수가 0이면 빈 목록이다", () => {
+        expect(toMarkerRatios([], 10)).toEqual([]);
+        expect(toMarkerRatios([{ start: 0, end: 0 }], 0)).toEqual([]);
     });
 });

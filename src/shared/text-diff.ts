@@ -4,6 +4,7 @@
  *   줄 문자열은 정수로 바꿔(인터닝) 비교한다.
  * - Myers 편집 거리 D가 상한(TEXT_DIFF_MAX_EDITS)을 넘으면 null을 돌려주고 화면은 원문만 보인다.
  * - 좌우 2열 표시용 행은 toSideBySide가 만든다. delete/insert 묶음은 순서대로 짝지어 changed로 접는다.
+ * - 문자 단위 diff(diffChars)는 선택한 한 줄의 다른 글자 구간을 강조할 때 쓴다(INT-010).
  * Node·DOM 의존 없음.
  *
  * @author dev-Joy 2026-11-17
@@ -26,6 +27,15 @@ export interface itfSideBySideRow {
     left: number | null;
     /** 오른쪽(대상) 줄 인덱스. 없으면 null */
     right: number | null;
+}
+
+/** 문자 단위 diff 상한(양쪽 가운데 글자 수 합). 넘으면 가운데 전체를 다른 구간으로 처리한다(INT-010 FR-10) */
+export const CHAR_DIFF_MAX_CHARS = 2000;
+
+/** 문자 diff 한 구간. same이면 양쪽이 같은 글자, 아니면 다른 글자다 */
+export interface itfCharSpan {
+    text: string;
+    same: boolean;
 }
 
 /**
@@ -226,4 +236,168 @@ export function toSideBySide(ops: readonly typDiffOp[]): itfSideBySideRow[] {
     }
     if (deleted.length > 0 || inserted.length > 0) f_Flush();
     return rows;
+}
+
+// ========== 문자 단위 diff (INT-010) ==========
+
+/** 서로게이트 쌍의 앞 반쪽(high surrogate) */
+function f_IsHigh(code: number): boolean {
+    return code >= 0xd800 && code <= 0xdbff;
+}
+
+/** 서로게이트 쌍의 뒤 반쪽(low surrogate) */
+function f_IsLow(code: number): boolean {
+    return code >= 0xdc00 && code <= 0xdfff;
+}
+
+/** 구간 하나를 붙인다. 같은 same 값이 이어지면 마지막 구간에 합친다 */
+function f_AppendSpan(spans: itfCharSpan[], text: string, same: boolean): void {
+    if (text === "") return;
+    const last = spans.at(-1);
+    if (last !== undefined && last.same === same) last.text += text;
+    else spans.push({ text, same });
+}
+
+/**
+ * 서로게이트 쌍을 가르는 구간 경계를 고친다. 두 반쪽을 다른 구간에 넣으면 화면에 깨진 글자가
+ * 나오므로, 쌍 전체가 다른(diff) 구간에 남도록 반쪽 하나를 옮긴다. 같은 문자가 다시 이어지면 합친다.
+ */
+function f_JoinPairs(spans: itfCharSpan[]): void {
+    for (let i = 0; i < spans.length - 1; i++) {
+        const cur = spans[i]!;
+        const next = spans[i + 1]!;
+        const curLast = cur.text.charCodeAt(cur.text.length - 1);
+        const nextFirst = next.text.charCodeAt(0);
+        if (!f_IsHigh(curLast) || !f_IsLow(nextFirst)) continue;
+        if (cur.same && !next.same) {
+            next.text = cur.text.slice(-1) + next.text;
+            cur.text = cur.text.slice(0, -1);
+        } else if (!cur.same && next.same) {
+            cur.text += next.text.slice(0, 1);
+            next.text = next.text.slice(1);
+        }
+        if (cur.text === "") {
+            spans.splice(i, 1);
+            i--;
+            continue;
+        }
+        if (next.text === "") {
+            spans.splice(i + 1, 1);
+            i--;
+            continue;
+        }
+        // 합쳐진 반쪽이 앞 구간과 같은 종류가 되었으면 다시 합친다
+        const prev = spans[i - 1];
+        if (prev !== undefined && prev.same === cur.same) {
+            prev.text += cur.text;
+            spans.splice(i, 1);
+            i--;
+        }
+    }
+}
+
+/** 가운데 두 문자열의 문자 LCS. 같은 글자 구간과 다른 글자 구간을 양쪽에 나눠 담는다 */
+function f_LcsSpans(a: string, b: string): { left: itfCharSpan[]; right: itfCharSpan[] } {
+    const n = a.length;
+    const m = b.length;
+    const width = m + 1;
+    const dp = new Int32Array((n + 1) * width);
+    for (let i = 1; i <= n; i++) {
+        const row = i * width;
+        const prevRow = row - width;
+        for (let j = 1; j <= m; j++) {
+            dp[row + j] =
+                a[i - 1] === b[j - 1]
+                    ? dp[prevRow + j - 1]! + 1
+                    : Math.max(dp[prevRow + j]!, dp[row + j - 1]!);
+        }
+    }
+
+    const leftChars: Array<{ text: string; same: boolean }> = [];
+    const rightChars: Array<{ text: string; same: boolean }> = [];
+    let i = n;
+    let j = m;
+    while (i > 0 && j > 0) {
+        if (a[i - 1] === b[j - 1]) {
+            leftChars.push({ text: a[i - 1]!, same: true });
+            rightChars.push({ text: b[j - 1]!, same: true });
+            i--;
+            j--;
+        } else if (dp[(i - 1) * width + j]! >= dp[i * width + j - 1]!) {
+            leftChars.push({ text: a[i - 1]!, same: false });
+            i--;
+        } else {
+            rightChars.push({ text: b[j - 1]!, same: false });
+            j--;
+        }
+    }
+    while (i > 0) leftChars.push({ text: a[--i]!, same: false });
+    while (j > 0) rightChars.push({ text: b[--j]!, same: false });
+    leftChars.reverse();
+    rightChars.reverse();
+
+    const left: itfCharSpan[] = [];
+    const right: itfCharSpan[] = [];
+    for (const c of leftChars) f_AppendSpan(left, c.text, c.same);
+    for (const c of rightChars) f_AppendSpan(right, c.text, c.same);
+    return { left, right };
+}
+
+/**
+ * 두 문자열의 문자 단위 diff(INT-010 FR-10). 공통 앞·뒤를 잘라낸 다음 가운데를 문자 LCS로 비교하고,
+ * 결과를 같은 구간·다른 구간 목록으로 돌려준다. 두 목록을 이어 붙이면 각각 원래 문자열이 된다.
+ * 가운데 길이 합이 maxChars를 넘으면 가운데 전체를 다른 구간 하나로 처리한다(상한 초과).
+ * 서로게이트 쌍은 가르지 않는다.
+ */
+export function diffChars(
+    a: string,
+    b: string,
+    maxChars: number = CHAR_DIFF_MAX_CHARS,
+): { left: itfCharSpan[]; right: itfCharSpan[] } {
+    const na = a.length;
+    const nb = b.length;
+
+    let prefix = 0;
+    while (prefix < na && prefix < nb && a[prefix] === b[prefix]) prefix++;
+    // 쌍의 앞 반쪽에서 끊겼으면 한 칸 물려 쌍을 가운데로 넘긴다
+    if (prefix > 0 && prefix < na && prefix < nb && f_IsHigh(a.charCodeAt(prefix - 1))) prefix--;
+
+    let suffix = 0;
+    while (
+        suffix < na - prefix &&
+        suffix < nb - prefix &&
+        a[na - 1 - suffix] === b[nb - 1 - suffix]
+    ) {
+        suffix++;
+    }
+    // 쌍의 뒤 반쪽에서 끊겼으면 한 칸 물린다
+    if (suffix > 0 && f_IsLow(a.charCodeAt(na - suffix))) suffix--;
+    else if (suffix > 0 && f_IsLow(b.charCodeAt(nb - suffix))) suffix--;
+
+    const headA = a.slice(0, prefix);
+    const headB = b.slice(0, prefix);
+    const midA = a.slice(prefix, na - suffix);
+    const midB = b.slice(prefix, nb - suffix);
+    const tailA = suffix > 0 ? a.slice(na - suffix) : "";
+    const tailB = suffix > 0 ? b.slice(nb - suffix) : "";
+
+    const left: itfCharSpan[] = [];
+    const right: itfCharSpan[] = [];
+    f_AppendSpan(left, headA, true);
+    f_AppendSpan(right, headB, true);
+
+    if (midA.length + midB.length > maxChars) {
+        f_AppendSpan(left, midA, false);
+        f_AppendSpan(right, midB, false);
+    } else if (midA !== "" || midB !== "") {
+        const middle = f_LcsSpans(midA, midB);
+        for (const span of middle.left) f_AppendSpan(left, span.text, span.same);
+        for (const span of middle.right) f_AppendSpan(right, span.text, span.same);
+    }
+
+    f_AppendSpan(left, tailA, true);
+    f_AppendSpan(right, tailB, true);
+    f_JoinPairs(left);
+    f_JoinPairs(right);
+    return { left, right };
 }

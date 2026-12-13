@@ -27,8 +27,8 @@ export interface itfZBCModalProps {
     footer?: ReactNode;
     /** 바깥(backdrop) 클릭으로 닫을지. 저장 안 한 변경 확인처럼 실수로 닫히면 안 되는 곳은 false */
     closeOnBackdrop?: boolean;
-    /** wide: 넓은 표·목록을 담는 모달 (760px) */
-    size?: "default" | "wide";
+    /** wide: 넓은 표·목록을 담는 모달 (760px). full: 창 크기에 맞춘 모달(비교 뷰어) */
+    size?: "default" | "wide" | "full";
 }
 
 const propsDefault = {
