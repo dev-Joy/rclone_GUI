@@ -60,6 +60,22 @@ export const zRunStats = z.object({
 });
 export type typRunStats = z.infer<typeof zRunStats>;
 
+export const zDeleteSkipReason = z.enum([
+    "io_errors_files",
+    "io_errors_dirs",
+    "max_delete_exceeded",
+    "canceled",
+    "plan_mismatch",
+]);
+export type typDeleteSkipReason = z.infer<typeof zDeleteSkipReason>;
+
+export const zDeleteDiagnostic = z.object({
+    reasons: z.array(zDeleteSkipReason).min(1),
+    skippedFilesByIoError: z.boolean(),
+    skippedDirsByIoError: z.boolean(),
+});
+export type typDeleteDiagnostic = z.infer<typeof zDeleteDiagnostic>;
+
 export const zRunRecord = z.object({
     id: z.uuid(),
     jobId: z.uuid(),
@@ -89,6 +105,11 @@ export const zRunRecord = z.object({
      * 백업 폴더가 없거나 dry-run이면 없다. 이 필드가 생기기 전의 기록에도 없다.
      */
     backupDir: z.string().nullable().optional(),
+    /**
+     * 실제 sync에서 삭제 생략·중단·미달이 감지된 원인 진단(INT-20261213-214800).
+     * 정상 완료·copy·dry-run·이 필드가 생기기 전의 기록에는 없다.
+     */
+    deleteDiagnostic: zDeleteDiagnostic.optional(),
 });
 export type typRunRecord = z.infer<typeof zRunRecord>;
 

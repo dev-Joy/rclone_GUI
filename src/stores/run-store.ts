@@ -16,6 +16,7 @@ import { create } from "zustand";
 // ========== Internal imports ==========
 import { getApi, unwrap } from "@/lib/api";
 import { appendTail, runStatusText } from "@/lib/run-view";
+import { describeDeleteDiagnostic } from "@/shared/delete-residual";
 import { ERROR_MESSAGES } from "@/shared/errors";
 import { mayLeavePartial, PARTIAL_LEFT_NOTICE } from "@/shared/partial-files";
 import { expectedDeleteDirs, expectedDeletes } from "@/shared/run-plan";
@@ -96,6 +97,8 @@ function f_FinishToast(rec: typRunRecord): void {
     f_ResultToast(rec);
     // 전송 중 멈췄으면 .partial 안내를 결과 토스트 뒤에 따로 띄운다
     if (mayLeavePartial(rec)) useToastStore.getState().push("warning", PARTIAL_LEFT_NOTICE);
+    const deleteNotice = describeDeleteDiagnostic(rec);
+    if (deleteNotice) useToastStore.getState().push("warning", deleteNotice.shortNotice);
 }
 
 function f_ResultToast(rec: typRunRecord): void {

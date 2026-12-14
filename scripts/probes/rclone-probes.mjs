@@ -7,7 +7,7 @@
  *
  * 실행: node scripts/probes/rclone-probes.mjs [rclone.exe 경로] [--only=이름,이름]   (Windows node)
  *       --only를 주면 그 이름의 실험만 실행·저장한다(다른 fixture는 그대로 둔다).
- *       묶음 이름(copy-cancel-large, excl, scope, features, backup, filter)을 주면 그 묶음의 뒤따르는 실험도 함께 실행한다.
+ *       묶음 이름(copy-cancel-large, excl, scope, features, backup, filter, stale-delete)을 주면 그 묶음의 뒤따르는 실험도 함께 실행한다.
  *       backup-s3는 rclone serve s3를 띄우므로 --only=backup-s3로 줄 때만 실행한다.
  *       RCLONEGUI_PROBE_OTHER_DRIVE(예: D:\\)가 있으면 backup 묶음이 그 드라이브에 임시 폴더를 만들어 다른 드라이브 백업도 확인한다.
  *
@@ -1186,6 +1186,159 @@ try {
         fDump("filter-empty-arg-dump", ["--exclude", ""]);
         fLs("filter-empty-file", ["--filter-from", f_FilterFile("f9", "")]);
         fLs("filter-malformed-empty-line", ["--filter-from", f_FilterFile("f10", "- \n")]);
+    }
+
+    // INT-20261213-214800 T-01: sync 시 대상 삭제 대상 잔류 원인 비교 프로브 (안전 규칙 유지 vs 프로브 한정 미적용)
+    if (f_Selected("stale-delete")) {
+        const g = "stale-delete";
+        const f_ShowRemain = (label, dir) => {
+            console.log(
+                `  [${label}] 잔류 파일=${JSON.stringify(f_ListFiles(dir))} 잔류 폴더=${JSON.stringify(f_ListDirs(dir))}`,
+            );
+        };
+        const f_StaleSync = (name, srcDir, dstDir, extra) =>
+            f_Probe(
+                name,
+                ["sync", ask, ...common, ...tx, ...mw, ...extra, ...log, "--", srcDir, dstDir],
+                g,
+            );
+
+        // S1: 제외 패턴(- *.tmp) 적용 시 --delete-excluded 유무 비교
+        {
+            const s1Src = join(work, "stale-excl-src");
+            const s1Dst = join(work, "stale-excl-dst");
+            const s1Filter = join(work, "stale-excl-filter.txt");
+            writeFileSync(s1Filter, "- *.tmp\n");
+            f_SetFile(join(s1Src, "keep.txt"), "keep", OLD);
+            const f_ResetS1 = () => {
+                rmSync(s1Dst, { recursive: true, force: true });
+                f_SetFile(join(s1Dst, "keep.txt"), "keep", OLD);
+                f_SetFile(join(s1Dst, "ignored.tmp"), "ignored", OLD);
+                f_SetFile(join(s1Dst, "extra.txt"), "extra", OLD);
+            };
+            f_ResetS1();
+            f_StaleSync("stale-excl-safe", s1Src, s1Dst, [
+                "--filter-from",
+                s1Filter,
+                "--max-delete",
+                "1",
+            ]);
+            f_ShowRemain("S1 safe", s1Dst);
+            f_ResetS1();
+            f_StaleSync("stale-excl-unsafe", s1Src, s1Dst, [
+                "--filter-from",
+                s1Filter,
+                "--delete-excluded",
+                "--max-delete",
+                "2",
+            ]);
+            f_ShowRemain("S1 unsafe", s1Dst);
+        }
+
+        // S2: 원본 파일(clash) vs 대상 디렉터리(clash/inner.txt) IO 오류 시 --ignore-errors 유무 비교
+        {
+            const s2Src = join(work, "stale-ioerr-src");
+            const s2Dst = join(work, "stale-ioerr-dst");
+            f_SetFile(join(s2Src, "keep.txt"), "keep", OLD);
+            f_SetFile(join(s2Src, "clash"), "file-clash", OLD);
+            const f_ResetS2 = () => {
+                rmSync(s2Dst, { recursive: true, force: true });
+                f_SetFile(join(s2Dst, "keep.txt"), "keep", OLD);
+                f_SetFile(join(s2Dst, "clash", "inner.txt"), "dir-clash", OLD);
+                f_SetFile(join(s2Dst, "extra.txt"), "extra", OLD);
+                f_SetFile(join(s2Dst, "old-dir", "stale.txt"), "stale", OLD);
+            };
+            f_ResetS2();
+            f_StaleSync("stale-ioerr-safe", s2Src, s2Dst, ["--max-delete", "2"]);
+            f_ShowRemain("S2 safe", s2Dst);
+            f_ResetS2();
+            f_StaleSync("stale-ioerr-unsafe", s2Src, s2Dst, [
+                "--ignore-errors",
+                "--max-delete",
+                "2",
+            ]);
+            f_ShowRemain("S2 unsafe", s2Dst);
+        }
+
+        // S3: 삭제 파일 2개 + 빈 폴더 2개에서 --max-delete 1 (exit 7) vs --max-delete -1 비교
+        {
+            const s3Src = join(work, "stale-maxdel-src");
+            const s3Dst = join(work, "stale-maxdel-dst");
+            f_SetFile(join(s3Src, "keep.txt"), "keep", OLD);
+            const f_ResetS3 = () => {
+                rmSync(s3Dst, { recursive: true, force: true });
+                f_SetFile(join(s3Dst, "keep.txt"), "keep", OLD);
+                f_SetFile(join(s3Dst, "extra1.txt"), "extra1", OLD);
+                f_SetFile(join(s3Dst, "extra2.txt"), "extra2", OLD);
+                mkdirSync(join(s3Dst, "empty1"), { recursive: true });
+                mkdirSync(join(s3Dst, "empty2"), { recursive: true });
+            };
+            f_ResetS3();
+            f_StaleSync("stale-maxdel-safe", s3Src, s3Dst, [
+                "--create-empty-src-dirs",
+                "--max-delete",
+                "1",
+            ]);
+            f_ShowRemain("S3 safe", s3Dst);
+            f_ResetS3();
+            f_StaleSync("stale-maxdel-unsafe", s3Src, s3Dst, [
+                "--create-empty-src-dirs",
+                "--max-delete",
+                "-1",
+            ]);
+            f_ShowRemain("S3 unsafe", s3Dst);
+        }
+
+        // S4: --create-empty-src-dirs 미지정(scope: "files") vs 지정(scope: "all") 빈 폴더 잔류 비교
+        {
+            const s4Src = join(work, "stale-scope-src");
+            const s4Dst = join(work, "stale-scope-dst");
+            f_SetFile(join(s4Src, "keep.txt"), "keep", OLD);
+            const f_ResetS4 = () => {
+                rmSync(s4Dst, { recursive: true, force: true });
+                f_SetFile(join(s4Dst, "keep.txt"), "keep", OLD);
+                mkdirSync(join(s4Dst, "empty-dst"), { recursive: true });
+                mkdirSync(join(s4Dst, "nested", "empty-leaf"), { recursive: true });
+            };
+            f_ResetS4();
+            f_StaleSync("stale-scope-files", s4Src, s4Dst, ["--max-delete", "0"]);
+            f_ShowRemain("S4 files", s4Dst);
+            f_ResetS4();
+            f_StaleSync("stale-scope-all", s4Src, s4Dst, [
+                "--create-empty-src-dirs",
+                "--max-delete",
+                "0",
+            ]);
+            f_ShowRemain("S4 all", s4Dst);
+        }
+
+        // S5: 전송 중 중단 시 기본 --delete-after 동작으로 대상 삭제 미도달 확인
+        {
+            const s5Src = join(work, "stale-cancel-src");
+            const s5Dst = join(work, "stale-cancel-dst");
+            f_SetFile(join(s5Src, "keep.txt"), "keep", OLD);
+            writeFileSync(join(s5Src, "big.bin"), Buffer.alloc(16 * 1024 * 1024, 5));
+            f_SetFile(join(s5Dst, "keep.txt"), "keep", OLD);
+            f_SetFile(join(s5Dst, "extra.txt"), "extra", OLD);
+            f_SetFile(join(s5Dst, "old-dir", "stale.txt"), "stale", OLD);
+            await f_ProbeKillOnTransfer("stale-cancel-after", [
+                "sync",
+                ask,
+                ...common,
+                ...tx,
+                ...mw,
+                "--bwlimit",
+                "4M",
+                "--max-delete",
+                "2",
+                ...log,
+                "--",
+                s5Src,
+                s5Dst,
+            ]);
+            await new Promise((r) => setTimeout(r, 500));
+            f_ShowRemain("S5 cancel-after", s5Dst);
+        }
     }
 } finally {
     rmSync(work, { recursive: true, force: true });

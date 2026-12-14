@@ -11,8 +11,13 @@
 // ========== Internal imports ==========
 import { parseLogLine, type itfParsedLogLine } from "@/main/parsers/log-parser";
 import { classifyAbnormalExit, formatExitCode, toInt32ExitCode } from "@/shared/exit-code";
-import type { typAppErrorPayload, typRunStatus } from "@/shared/schemas/common";
-import type { typRunStats } from "@/shared/schemas/run";
+import type { typAppErrorPayload, typRunMode, typRunStatus } from "@/shared/schemas/common";
+import type {
+    typDeleteDiagnostic,
+    typDeleteSkipReason,
+    typRunPlan,
+    typRunStats,
+} from "@/shared/schemas/run";
 import { DRY_RUN_SAMPLE_LIMIT, type itfDryRunSummary } from "@/shared/types/run";
 
 export interface itfDryRunCollector {
@@ -89,11 +94,22 @@ export interface itfRunOutcomeInput {
     hint: string | null;
     /** rclone stderr 끝부분(process.ts의 stderrTail). Go 충돌·신호 표지 확인용 */
     stderrTail: string;
+    /** 작업 모드(실제 sync 진단용) */
+    mode?: typRunMode;
+    /** 미리보기 여부(true면 삭제 잔류 진단 미생성) */
+    dryRun?: boolean;
+    /** 비교 계획(삭제 예정 수 대비 실제 삭제 수 비교용) */
+    plan?: typRunPlan | null;
+    /** 로그에서 IO 오류로 파일 삭제 생략이 감지되었는지 */
+    skippedDeleteFiles?: boolean;
+    /** 로그에서 IO 오류로 폴더 삭제 생략이 감지되었는지 */
+    skippedDeleteDirs?: boolean;
 }
 
 export interface itfRunOutcome {
     status: typRunStatus;
     error: typAppErrorPayload | null;
+    deleteDiagnostic?: typDeleteDiagnostic;
 }
 
 function f_Error(
@@ -158,6 +174,47 @@ function f_CrashedMessage(code: string, hint: string | null): string {
     );
 }
 
+/** 실제 sync의 삭제 생략·중단·미달 진단을 산출한다. copy·dryRun·정상 완료(오류/생략 없음)는 undefined */
+function f_BuildDeleteDiagnostic(
+    input: itfRunOutcomeInput,
+    status: typRunStatus,
+    exitCode: number | null,
+): typDeleteDiagnostic | undefined {
+    if (input.dryRun === true || input.mode !== "sync") return undefined;
+    const skippedFiles = input.skippedDeleteFiles === true;
+    const skippedDirs = input.skippedDeleteDirs === true;
+    const reasons: typDeleteSkipReason[] = [];
+    if (skippedFiles) reasons.push("io_errors_files");
+    if (skippedDirs) reasons.push("io_errors_dirs");
+    if (exitCode === 7) reasons.push("max_delete_exceeded");
+    const plan = input.plan ?? null;
+    const hasPlannedDeletes = plan !== null && (plan.deleteFiles > 0 || plan.deleteDirs > 0);
+    if (status === "canceled" && hasPlannedDeletes) reasons.push("canceled");
+    if (
+        hasPlannedDeletes &&
+        input.stats !== null &&
+        (input.stats.deletes < plan.deleteFiles || input.stats.deletedDirs < plan.deleteDirs) &&
+        (status !== "success" || skippedFiles || skippedDirs)
+    ) {
+        reasons.push("plan_mismatch");
+    }
+    if (reasons.length === 0) return undefined;
+    return {
+        reasons,
+        skippedFilesByIoError: skippedFiles,
+        skippedDirsByIoError: skippedDirs,
+    };
+}
+
+function f_AttachDiagnostic(
+    outcome: itfRunOutcome,
+    input: itfRunOutcomeInput,
+    exitCode: number | null,
+): itfRunOutcome {
+    const deleteDiagnostic = f_BuildDeleteDiagnostic(input, outcome.status, exitCode);
+    return deleteDiagnostic ? { ...outcome, deleteDiagnostic } : outcome;
+}
+
 /**
  * 종료 결과 → 상태. 취소 > exit 3 > exit 7 > exit 0(오류 수로 success/partial) > Go 충돌 표지 >
  * exit 1 + 신호 표지 > 외부 종료 집합 > NTSTATUS 충돌 > 그 밖의 실패 (INT-005 FR-7, §6.4)
@@ -165,86 +222,88 @@ function f_CrashedMessage(code: string, hint: string | null): string {
 export function decideRunOutcome(input: itfRunOutcomeInput): itfRunOutcome {
     const { stats, errorLines, hint } = input;
     const exitCode = toInt32ExitCode(input.exitCode);
+    const f_Done = (outcome: itfRunOutcome): itfRunOutcome =>
+        f_AttachDiagnostic(outcome, input, exitCode);
     if (input.canceled) {
-        return {
+        return f_Done({
             status: "canceled",
             error: {
                 code: "CANCELED",
                 message: "실행을 중지했습니다. 이미 복사된 파일은 대상에 남습니다.",
             },
-        };
+        });
     }
     if (exitCode === 3) {
-        return {
+        return f_Done({
             status: "failed",
             error: f_Error(
                 "PATH_NOT_FOUND",
                 "원본 또는 대상 폴더를 찾지 못했습니다. 경로를 확인하세요.",
                 errorLines,
             ),
-        };
+        });
     }
     if (exitCode === 7) {
-        return {
+        return f_Done({
             status: "failed",
             error: f_Error(
                 "MAX_DELETE_EXCEEDED",
                 "삭제 안전 한도를 넘어 중단했습니다. 일부 파일은 이미 반영되었을 수 있습니다.",
                 errorLines,
             ),
-        };
+        });
     }
     if (exitCode === 0) {
         const errors = stats?.errors ?? 0;
         if (errors > 0) {
-            return {
+            return f_Done({
                 status: "partial",
                 error: f_Error(
                     "RCLONE_FAILED",
                     `오류 ${errors}건이 있었습니다. 로그를 확인하세요.`,
                     errorLines,
                 ),
-            };
+            });
         }
-        return { status: "success", error: null };
+        return f_Done({ status: "success", error: null });
     }
     const shown = formatExitCode(exitCode);
     // Go 충돌 표지는 종료 코드와 상관없이 충돌로 본다(주로 exit 2)
     if (f_HasGoCrashMarker(input.stderrTail)) {
-        return {
+        return f_Done({
             status: "failed",
             error: f_Error("RCLONE_CRASHED", f_CrashedMessage(shown, hint), errorLines),
-        };
+        });
     }
     // 중단 신호는 rclone이 직접 남긴 기록이므로 오류 줄과 상관없이 외부 종료로 본다(FR-3a)
     if (exitCode === 1 && f_HasSignalMarker(input.stderrTail)) {
-        return {
+        return f_Done({
             status: "failed",
             error: f_Error("RCLONE_KILLED", f_SignalMessage(shown, hint), errorLines),
-        };
+        });
     }
     const abnormal = classifyAbnormalExit(exitCode);
     // 오류 줄이 있으면 원인을 단정하지 않고 일반 실패로 둔다(FR-6)
     if (abnormal === "killed" && errorLines.length === 0) {
-        return {
+        return f_Done({
             status: "failed",
             error: f_Error("RCLONE_KILLED", f_KilledMessage(shown, hint), errorLines),
-        };
+        });
     }
     if (abnormal === "crash") {
-        return {
+        return f_Done({
             status: "failed",
             error: f_Error("RCLONE_CRASHED", f_CrashedMessage(shown, hint), errorLines),
-        };
+        });
     }
-    return {
+    return f_Done({
         status: "failed",
         error: f_Error(
             "RCLONE_FAILED",
             `rclone이 오류로 끝났습니다(exit ${shown}).${hint ? ` ${hint}` : ""}`,
             errorLines,
         ),
-    };
+    });
 }
 
 export interface itfTasklistRow {

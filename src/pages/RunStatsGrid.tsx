@@ -48,6 +48,7 @@ export default function RunStatsGrid(props: itfRunStatsGridProps) {
         ],
         ["확인한 파일", `${f_Count(stats.checks)} / ${f_Count(stats.totalChecks)}`],
         ["삭제", f_Count(stats.deletes)],
+        ["삭제 폴더", f_Count(stats.deletedDirs)],
         ["오류", f_Count(stats.errors)],
         ["속도", stats.speedBps === null ? "-" : `${formatBytes(stats.speedBps)}/s`],
         ["남은 시간", etaText(stats, live)],

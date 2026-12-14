@@ -399,6 +399,130 @@ describe("decideRunOutcome 외부 종료·충돌 (INT-005)", () => {
     });
 });
 
+describe("decideRunOutcome 삭제 잔류 진단 (INT-20261213-214800)", () => {
+    const base: itfRunOutcomeInput = {
+        canceled: false,
+        exitCode: 0,
+        stats: null,
+        errorLines: [],
+        hint: null,
+        stderrTail: "",
+        mode: "sync",
+        dryRun: false,
+    };
+    const planWithDeletes: typRunPlan = {
+        sourceFiles: 2,
+        destFiles: 4,
+        createFiles: 0,
+        updateFiles: 0,
+        deleteFiles: 2,
+        transferBytes: 0,
+        deleteBytes: 100,
+        conflictFiles: 0,
+        caseOnlyFiles: 0,
+        createDirs: 0,
+        deleteDirs: 1,
+    };
+
+    it("IO 오류 삭제 생략(파일·폴더) 감지 시 partial·failed 모두 deleteDiagnostic을 기록한다", () => {
+        const partial = decideRunOutcome({
+            ...base,
+            exitCode: 0,
+            stats: normalizeStats({ errors: 1, deletes: 0, deletedDirs: 0 })!,
+            plan: planWithDeletes,
+            skippedDeleteFiles: true,
+            skippedDeleteDirs: true,
+        });
+        expect(partial.status).toBe("partial");
+        expect(partial.deleteDiagnostic).toEqual({
+            reasons: ["io_errors_files", "io_errors_dirs", "plan_mismatch"],
+            skippedFilesByIoError: true,
+            skippedDirsByIoError: true,
+        });
+
+        const failed = decideRunOutcome({
+            ...base,
+            exitCode: 1,
+            stats: normalizeStats({ errors: 1, deletes: 0, deletedDirs: 0 })!,
+            skippedDeleteFiles: true,
+        });
+        expect(failed.status).toBe("failed");
+        expect(failed.deleteDiagnostic).toEqual({
+            reasons: ["io_errors_files"],
+            skippedFilesByIoError: true,
+            skippedDirsByIoError: false,
+        });
+    });
+
+    it("exit 7 (MAX_DELETE_EXCEEDED) 시 max_delete_exceeded 진단을 기록한다", () => {
+        const o = decideRunOutcome({
+            ...base,
+            exitCode: 7,
+            stats: normalizeStats({ errors: 1, deletes: 1, deletedDirs: 0 })!,
+            plan: planWithDeletes,
+            skippedDeleteDirs: true,
+        });
+        expect(o.status).toBe("failed");
+        expect(o.error?.code).toBe("MAX_DELETE_EXCEEDED");
+        expect(o.deleteDiagnostic?.reasons).toEqual([
+            "io_errors_dirs",
+            "max_delete_exceeded",
+            "plan_mismatch",
+        ]);
+    });
+
+    it("삭제 계획이 있는 sync가 취소되면 canceled 진단을 기록한다", () => {
+        const o = decideRunOutcome({
+            ...base,
+            canceled: true,
+            exitCode: 1,
+            plan: planWithDeletes,
+            stats: normalizeStats({ deletes: 0, deletedDirs: 0 })!,
+        });
+        expect(o.status).toBe("canceled");
+        expect(o.deleteDiagnostic?.reasons).toEqual(["canceled", "plan_mismatch"]);
+    });
+
+    it("정상 완료·copy·dryRun에서는 deleteDiagnostic을 생성하지 않는다(오탐 0건)", () => {
+        expect(
+            decideRunOutcome({
+                ...base,
+                exitCode: 0,
+                stats: normalizeStats({ errors: 0, deletes: 2, deletedDirs: 1 })!,
+                plan: planWithDeletes,
+            }).deleteDiagnostic,
+        ).toBeUndefined();
+
+        // 정상 success + 오류 0 + 삭제 생략 없음이면 plan 대비 실적 차이가 있어도 오탐하지 않는다
+        expect(
+            decideRunOutcome({
+                ...base,
+                exitCode: 0,
+                stats: normalizeStats({ errors: 0, deletes: 1, deletedDirs: 0 })!,
+                plan: planWithDeletes,
+            }).deleteDiagnostic,
+        ).toBeUndefined();
+
+        // copy / dryRun은 플래그가 있어도 무시
+        expect(
+            decideRunOutcome({
+                ...base,
+                mode: "copy",
+                exitCode: 7,
+                skippedDeleteFiles: true,
+            }).deleteDiagnostic,
+        ).toBeUndefined();
+        expect(
+            decideRunOutcome({
+                ...base,
+                dryRun: true,
+                exitCode: 7,
+                skippedDeleteFiles: true,
+            }).deleteDiagnostic,
+        ).toBeUndefined();
+    });
+});
+
 describe("parseTasklistCsv", () => {
     it("CSV 행을 읽는다(쉼표가 든 메모리 값 포함)", () => {
         const out = '"rclone.exe","1234","Console","1","12,345 K"\r\n';

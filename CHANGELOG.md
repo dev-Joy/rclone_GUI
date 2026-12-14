@@ -2,6 +2,14 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.89] - 2026-12-14
+
+### Added
+
+- sync 실행 중 IO 오류·삭제 한도 초과(`exit 7`)·전송 중단·계획 불일치 등으로 대상 파일·폴더 삭제가 생략·미완료된 경우 원인과 권장 대응을 실행 화면·이력 상세·완료 토스트·자동 실행 알림에 표시
+- 실행 통계(`RunStatsGrid`)에 삭제 폴더 수, 이력 상세(`HistoryDetail`)에 sync 계획 폴더 삭제 수 표시 추가
+- 삭제 잔류 원인 규명용 임시 폴더 2회 비교 프로브(`--only=stale-delete`) 및 단위·통합·E2E 테스트 추가
+
 ## [0.1.88] - 2026-12-13
 
 ### Changed

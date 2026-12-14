@@ -41,7 +41,7 @@ import { randomUUID } from "node:crypto";
 // ========== Internal imports ==========
 import { clsAppError } from "@/main/lib/app-error";
 import { redactSecrets, type clsLogger } from "@/main/lib/logger";
-import { parseLogLine } from "@/main/parsers/log-parser";
+import { detectDeleteSkip, parseLogLine } from "@/main/parsers/log-parser";
 import { hintForRcloneError } from "@/main/parsers/rclone-env-parser";
 import {
     createDryRunCollector,
@@ -93,7 +93,13 @@ import type {
     typRunTrigger,
 } from "@/shared/schemas/common";
 import type { typJob } from "@/shared/schemas/job";
-import type { typRunPlan, typRunRecord, typRunStats, typStartRunInput } from "@/shared/schemas/run";
+import type {
+    typDeleteDiagnostic,
+    typRunPlan,
+    typRunRecord,
+    typRunStats,
+    typStartRunInput,
+} from "@/shared/schemas/run";
 import type { typSettings } from "@/shared/schemas/settings";
 import type { itfCompareResult } from "@/shared/types/compare";
 import {
@@ -189,6 +195,10 @@ interface itfActiveRun {
     backupDir: string | null;
     /** rclone 단계(미리보기·사전 확인·실제 실행)마다 새로 만드는 남은 시간 계산 상태(INT-004 FR-9) */
     etaState: itfEtaState | null;
+    /** 실제 전송 로그에서 IO 오류로 파일 삭제 생략이 감지되었는지 */
+    skippedDeleteFiles: boolean;
+    /** 실제 전송 로그에서 IO 오류로 폴더 삭제 생략이 감지되었는지 */
+    skippedDeleteDirs: boolean;
 }
 
 /** 자동 실행 결과(스케줄러가 예약·알림에 쓴다). recorded가 false면 이력에 없다(noop 등) */
@@ -204,6 +214,8 @@ export interface itfAutoOutcome {
     recorded: boolean;
     /** 실제 전송 rclone을 시작했는지(멈췄으면 대상에 .partial이 남을 수 있음) */
     transferStarted: boolean;
+    /** 실제 sync 삭제 잔류 진단(감지 시에만) */
+    deleteDiagnostic?: typDeleteDiagnostic;
 }
 
 /** 자동 실행을 실제 전송 없이 끝내는 이유 */
@@ -591,6 +603,8 @@ export class clsRunService {
             cancelReason: null,
             backupDir: null,
             etaState: null,
+            skippedDeleteFiles: false,
+            skippedDeleteDirs: false,
         };
     }
 
@@ -740,6 +754,7 @@ export class clsRunService {
             finishedAt: rec.finishedAt ?? this.deps.now().toISOString(),
             recorded: true,
             transferStarted: rec.transferStarted === true,
+            ...(rec.deleteDiagnostic ? { deleteDiagnostic: rec.deleteDiagnostic } : {}),
         };
     }
 
@@ -883,6 +898,11 @@ export class clsRunService {
                 remoteNameOf(ctx.src) ?? remoteNameOf(ctx.dst),
             ),
             stderrTail: result.stderrTail,
+            mode: ctx.job.mode,
+            dryRun: active.record.dryRun,
+            plan: active.record.plan,
+            skippedDeleteFiles: active.skippedDeleteFiles,
+            skippedDeleteDirs: active.skippedDeleteDirs,
         });
     }
 
@@ -951,6 +971,8 @@ export class clsRunService {
         // 사전 확인과 실제 실행 사이에 취소했으면 시작하지 않는다
         if (active.snapshot.cancelRequested) return { result, outcome: canceledOutcome };
         active.errorLines = [];
+        active.skippedDeleteFiles = false;
+        active.skippedDeleteDirs = false;
         active.pid = null;
         return null;
     }
@@ -1051,6 +1073,9 @@ export class clsRunService {
         }
         active.collector?.push(p);
         if (p.message === "") return;
+        const skipKind = detectDeleteSkip(p);
+        if (skipKind === "files") active.skippedDeleteFiles = true;
+        else if (skipKind === "dirs") active.skippedDeleteDirs = true;
         const message = redactSecrets(p.message);
         if (p.level === "error") {
             active.errorLines.push(message);
@@ -1106,6 +1131,7 @@ export class clsRunService {
                 pid: active.pid,
                 error: outcome.error,
                 transferStarted: active.record.transferStarted === true,
+                ...(outcome.deleteDiagnostic ? { deleteDiagnostic: outcome.deleteDiagnostic } : {}),
             };
             record = { ...active.record, ...patch };
             try {

@@ -13,6 +13,7 @@ import { errorText, getApi, unwrap } from "@/lib/api";
 import { HISTORY_KIND_LABEL, historyKind } from "@/lib/history-view";
 import { shortenPath } from "@/lib/path-display";
 import { runStatusText } from "@/lib/run-view";
+import { describeDeleteDiagnostic } from "@/shared/delete-residual";
 import { formatExitCode } from "@/shared/exit-code";
 import { formatBytes, formatDuration, formatLocalDateTime } from "@/shared/format";
 import { mayLeavePartial, PARTIAL_LEFT_NOTICE } from "@/shared/partial-files";
@@ -34,6 +35,7 @@ export default function HistoryDetail() {
 
     // ========== 내부 변수 (_V) ==========
     const rec = selectedId === null ? null : (records.find((r) => r.id === selectedId) ?? null);
+    const deleteNotice = rec ? describeDeleteDiagnostic(rec) : null;
 
     // ========== 이벤트 핸들러 및 내부 함수 ==========
     const h_Close = () => void select(null);
@@ -81,8 +83,11 @@ export default function HistoryDetail() {
                                 <dt>비교 계획</dt>
                                 <dd>
                                     새 파일 {rec.plan.createFiles} · 변경 {rec.plan.updateFiles} ·
-                                    삭제 {rec.plan.deleteFiles} (복사{" "}
-                                    {formatBytes(rec.plan.transferBytes)})
+                                    삭제 {rec.plan.deleteFiles}
+                                    {rec.mode === "sync" && (
+                                        <> · 폴더 삭제 {rec.plan.deleteDirs}</>
+                                    )}{" "}
+                                    (복사 {formatBytes(rec.plan.transferBytes)})
                                 </dd>
                             </>
                         )}
@@ -116,6 +121,13 @@ export default function HistoryDetail() {
                         <p className={styles.warning} role="note">
                             {PARTIAL_LEFT_NOTICE}
                         </p>
+                    )}
+                    {deleteNotice && (
+                        <div className={styles.warning} role="note" id="history-delete-diagnostic">
+                            <p>{deleteNotice.title}</p>
+                            <p>{deleteNotice.detail}</p>
+                            <p>{deleteNotice.action}</p>
+                        </div>
                     )}
                     {rec.stats ? (
                         <RunStatsGrid stats={rec.stats} dryRun={rec.dryRun} />

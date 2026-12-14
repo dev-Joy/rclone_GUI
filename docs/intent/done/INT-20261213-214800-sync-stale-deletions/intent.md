@@ -1,10 +1,10 @@
 ---
 id: INT-20261213-214800
 title: sync 실행 시 대상 폴더 삭제 대상 미삭제 원인 규명 및 대응
-status: planned
+status: done
 priority: P2
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 updated_at: 2026-12-13T21:59:40+09:00
 ---
 
@@ -56,4 +56,14 @@ updated_at: 2026-12-13T21:59:40+09:00
 - [x] 비교 테스트 결과 기존 안전 규칙(--delete-excluded 차단 또는 백업 없는 --ignore-errors 차단)으로 인해 삭제 대상이 남는 케이스가 확인될 경우, 제품에서는 원인 안내만 제공할까요 아니면 명시적 확인 절차 후 옵션 허용까지 검토할까요? → 답변: 원인 안내·진단 강화만 우선 제공 (안전 규칙 유지, 위험 옵션 완화 필요 시 별도 합의로 분리) (2026-12-13)
 
 ## 작업 (Tasks)
-- [ ] T-01 [P2] (착수 시 분해 예정)
+- [x] T-01 [P1] 임시 폴더 2회 비교 프로브 실행·원인 규명 및 `rclone-notes.md` 기록
+- [x] T-02 [P1] 판정된 rcloneGUI 결함 수정 및 회귀 테스트(결함 확인 시) (depends: T-01)
+- [x] T-03 [P1] `zRunRecord` optional 진단 스키마 및 `delete-residual` 안내 헬퍼 구현 (depends: T-01)
+- [x] T-04 [P1] `log-parser`·`run-output`·`run-service`·`scheduler` 진단 연계 및 단위/통합 테스트 (depends: T-03)
+- [x] T-05 [P2] `RunView`·`RunStatsGrid`·`HistoryDetail`·`run-store` 안내 및 폴더 삭제 수 표시 보강 (depends: T-04)
+- [x] T-06 [P2] 전체 검증(`check`·`format:check`·`test:int`·`test:e2e`·`build:win`) 및 `CHANGELOG`/`works` 기록 (depends: T-05)
+
+## 결과
+- 2026-12-14 완료: S1~S5 9케이스 비교 프로브(`rclone-probes.mjs --only=stale-delete`, fixture 27개)와 코드 대조로 rcloneGUI 결함 없음·rclone 동작 특성을 규명(`rclone-notes.md` #64)하고, 안전 규칙 1~6(`command-builder.ts` diff 0줄)을 유지한 채 `zDeleteDiagnostic`·파서·실행/이력/토스트/자동 알림 진단 안내와 폴더 삭제 수 표시를 구현했다.
+- Windows PowerShell 전수 검증(`check` 88파일 1,496·`format:check` 402파일·`test:int` 79/19 skip·`test:e2e` 26 콘솔 오류 0·`build:win` 0.1.88) 및 Tier 3 2-pass 정합성 검증을 통과했다.
+- 상세: [result.md](result.md)

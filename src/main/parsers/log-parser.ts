@@ -163,6 +163,20 @@ function f_RawLine(line: string): itfParsedLogLine {
     };
 }
 
+export type typDeleteSkipLogKind = "files" | "dirs";
+
+/**
+ * rclone JSON 오류 로그의 IO 오류 삭제 생략("not deleting files/directories ...")을 O(1)로 감지한다.
+ * raw 줄이나 error 이외 레벨은 무시한다.
+ */
+export function detectDeleteSkip(line: itfParsedLogLine): typDeleteSkipLogKind | null {
+    if (line.raw || line.level !== "error") return null;
+    const msg = line.message.toLowerCase();
+    if (msg.includes("not deleting files")) return "files";
+    if (msg.includes("not deleting directories")) return "dirs";
+    return null;
+}
+
 export function parseLogLine(input: string): itfParsedLogLine {
     const line = input.replace(/\r$/, "");
     if (!line.trimStart().startsWith("{")) return f_RawLine(line);

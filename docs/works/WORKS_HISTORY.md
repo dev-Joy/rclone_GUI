@@ -343,3 +343,12 @@
 - 불변 확인: 금지 경로(`src/main/`, `src/preload/`, `src/shared/`, `package.json`, `THIRD_PARTY_NOTICES.md`) 및 `.tsx` 소스 파일 변경 0건, 의존성·아이콘 추가 0건
 - 검증(T-06, Windows): `pnpm run check` 통과(단위 86파일 1,481), `pnpm run format:check` 통과(398파일), `pnpm run test:e2e` 통과(25건, renderer 콘솔 오류 0건), `pnpm run build:win` 성공(0.1.87)
 - 문서: `docs/CHANGELOG.md` 1줄 추가, `docs/works/WORKS.md` 요약 추가, `intent.md` T-01~T-06 완료 체크(`status: active`·`updated_at` 유지), `docs/intent/INDEX.md` 진행률 `6/6` 갱신
+
+[TASK_037] : (2026-12-13) [INT-20261213-214800 sync 실행 시 대상 폴더 삭제 대상 미삭제 원인 규명 및 대응] (관련 Intent: INT-20261213-214800, T-01~T-06 완료)
+- T-01 프로브·원인 규명: `scripts/probes/rclone-probes.mjs`에 `--only=stale-delete` 5종 9케이스 비교 시나리오(S1 제외 패턴 `--delete-excluded` 유무, S2 IO 오류 `--ignore-errors` 유무, S3 `--max-delete 1` vs `-1`, S4 `scope: "files"` vs `"all"`, S5 전송 중 중단 `--delete-after`) 추가 및 Windows PowerShell 실측 완료(`tests/fixtures/rclone/stale-*.{exit,stderr,stdout}.txt` 27개 생성). 실측 결과와 기존 fixture 9건(`not deleting directories as there were IO errors`)·코드 대조 결과를 `docs/knowhow/rclone-notes.md` #64에 반영.
+- T-02 GUI 결함 판정: `command-builder.ts`·`compare-service.ts`·`diff-engine.ts`·`run-service.ts` 대조 결과 정상 sync의 명령 생성·비교·실행 결함 없음(모든 삭제 잔류는 rclone 자체 동작 및 안전 규칙 특성).
+- T-03 스키마·안내 헬퍼: `src/shared/schemas/run.ts`에 `zDeleteSkipReason`·`zDeleteDiagnostic`·`zRunRecord.deleteDiagnostic`(optional, DDL 무변경·하위 호환) 추가, 신규 `src/shared/delete-residual.ts`(`describeDeleteDiagnostic`) 및 `tests/unit/delete-residual.test.ts` 작성.
+- T-04 파서·서비스·스케줄러 연계: `log-parser.ts`(`detectDeleteSkip`), `run-output.ts`(`decideRunOutcome` `f_BuildDeleteDiagnostic`), `run-service.ts`(사전 확인 후 플래그 리셋·로그 감지·이력/이벤트/자동 결과 반영), `scheduler.ts`(`autoOutcomeNotice` 원인 안내 덧붙임), 단위 테스트(`log-parser.test.ts`·`run-output.test.ts`·`scheduler.test.ts`) 및 통합 테스트(`run.sync.test.ts`) 추가.
+- T-05 화면·스토어 보강: `RunView.tsx`(`#run-delete-diagnostic`), `RunStatsGrid.tsx`(`삭제 폴더` `stats.deletedDirs`), `HistoryDetail.tsx`(`plan.deleteDirs` 및 `#history-delete-diagnostic`), `run-store.ts`(`f_FinishToast` 경고 토스트) 보강, 신규 E2E 테스트 `tests/e2e/delete-diagnostic.spec.ts` 추가(사전 확인 끈 sync `--max-delete` 초과 시 실행·이력 화면 안내 및 폴더 삭제 수·콘솔 오류 0건 검증).
+- 안전 규칙: `AGENTS.md §1` 1~6 위반 0건(`BLOCKED_FLAGS`·`spawnTransfer`·`shell: false`·실제 경로/conf 비노출 불변).
+- Windows 검증: check(단위 88파일 1,496)·format:check(402파일)·test:int(79 pass/19 skip)·test:e2e(26건, 콘솔 오류 0)·build:win(0.1.88) 통과, 프로브 S1~S5 9케이스(fixture 27개) 실측, 안전 규칙 1~6(command-builder.ts diff 0줄) 유지.

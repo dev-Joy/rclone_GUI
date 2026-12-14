@@ -118,6 +118,7 @@ describe.skipIf(!HAS_RCLONE)("sync 실행 (실제 rclone, 임시 폴더)", () =>
         expect(record.status).toBe("failed");
         expect(record.exitCode).toBe(7);
         expect(record.error?.code).toBe("MAX_DELETE_EXCEEDED");
+        expect(record.deleteDiagnostic?.reasons).toContain("max_delete_exceeded");
         expect(record.preflight).toBeNull();
         const after = Object.keys(snapshotTree(dst));
         const removed = before.filter((p) => !after.includes(p));

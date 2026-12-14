@@ -15,6 +15,7 @@
 // ========== Internal imports ==========
 import { shortenPath } from "@/lib/path-display";
 import { runStatusText } from "@/lib/run-view";
+import { describeDeleteDiagnostic } from "@/shared/delete-residual";
 import { formatDuration, formatLocalDateTime } from "@/shared/format";
 import { mayLeavePartial, PARTIAL_LEFT_NOTICE } from "@/shared/partial-files";
 import { matchPlanWithDryRun } from "@/shared/run-plan";
@@ -70,6 +71,7 @@ export default function RunView(props: itfRunViewProps) {
         last && last.record.jobId === job.id && last.record.dryRun === preview ? last : null;
     const shownError =
         error && error.jobId === job.id && error.dryRun === preview ? error.payload : null;
+    const deleteNotice = shownLast ? describeDeleteDiagnostic(shownLast.record) : null;
 
     // 미리보기 영역은 보일 것이 없으면 그리지 않는다
     if (preview && !mine && !shownLast && !shownError) return null;
@@ -165,6 +167,13 @@ export default function RunView(props: itfRunViewProps) {
                             <p className={styles.warning} role="note">
                                 {PARTIAL_LEFT_NOTICE}
                             </p>
+                        )}
+                        {deleteNotice && (
+                            <div className={styles.warning} role="note" id="run-delete-diagnostic">
+                                <p>{deleteNotice.title}</p>
+                                <p>{deleteNotice.detail}</p>
+                                <p>{deleteNotice.action}</p>
+                            </div>
                         )}
                     </div>
                     {shownLast.dryRunSummary && (

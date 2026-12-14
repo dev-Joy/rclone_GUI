@@ -21,6 +21,7 @@ import { clsAppError } from "@/main/lib/app-error";
 import type { clsLogger } from "@/main/lib/logger";
 import type { clsRunService, itfAutoOutcome } from "@/main/services/run-service";
 import type { clsJobStore, itfJobBookkeeping } from "@/main/store/job-store";
+import { describeDeleteDiagnostic } from "@/shared/delete-residual";
 import { ERROR_MESSAGES } from "@/shared/errors";
 import { mayLeavePartial, PARTIAL_LEFT_NOTICE_SHORT } from "@/shared/partial-files";
 import {
@@ -87,6 +88,12 @@ export function autoOutcomeNotice(o: itfAutoOutcome): itfAppNotify | null {
     })
         ? ` ${PARTIAL_LEFT_NOTICE_SHORT}`
         : "";
+    const deleteDiag = describeDeleteDiagnostic({
+        mode: "sync",
+        dryRun: false,
+        deleteDiagnostic: o.deleteDiagnostic,
+    });
+    const deleteNote = deleteDiag ? ` ${deleteDiag.shortNotice}` : "";
     switch (o.status) {
         case "success": {
             const copied = f_Count(o.stats?.transfers);
@@ -98,12 +105,12 @@ export function autoOutcomeNotice(o: itfAutoOutcome): itfAppNotify | null {
         case "partial":
             return {
                 level: "warning",
-                message: `${name} 자동 실행 일부 실패: 오류 ${f_Count(o.stats?.errors)}개. 이력에서 로그를 확인하세요.`,
+                message: `${name} 자동 실행 일부 실패: 오류 ${f_Count(o.stats?.errors)}개. 이력에서 로그를 확인하세요.${deleteNote}`,
             };
         case "failed":
             return {
                 level: "error",
-                message: `${name} 자동 실행 실패: ${o.error ? ERROR_MESSAGES[o.error.code] : ERROR_MESSAGES.INTERNAL} 이력에서 자세히 확인하세요.${partial}`,
+                message: `${name} 자동 실행 실패: ${o.error ? ERROR_MESSAGES[o.error.code] : ERROR_MESSAGES.INTERNAL} 이력에서 자세히 확인하세요.${partial}${deleteNote}`,
             };
         case "blocked":
             // 게이트 문구는 수만 담는다(경로 없음)
@@ -113,8 +120,8 @@ export function autoOutcomeNotice(o: itfAutoOutcome): itfAppNotify | null {
             };
         case "canceled":
             return {
-                level: partial ? "warning" : "info",
-                message: `${name} 자동 실행을 중지했습니다.${partial}`,
+                level: partial || deleteNote ? "warning" : "info",
+                message: `${name} 자동 실행을 중지했습니다.${partial}${deleteNote}`,
             };
         default:
             return null;

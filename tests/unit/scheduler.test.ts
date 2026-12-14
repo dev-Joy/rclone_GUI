@@ -559,4 +559,58 @@ describe("clsScheduler 알림", () => {
         }
         expect(autoOutcomeNotice({ ...base, transferStarted: false })?.level).toBe("info");
     });
+
+    it("autoOutcomeNotice: deleteDiagnostic이 있으면 partial·failed·canceled 알림에 핵심 원인을 덧붙인다", () => {
+        const base: itfAutoOutcome = {
+            runId: "r",
+            jobId: "j",
+            jobName: "동기화작업",
+            status: "partial",
+            error: { code: "RCLONE_FAILED", message: "C:\\secret" },
+            plan: null,
+            stats: { errors: 1 } as itfAutoOutcome["stats"],
+            finishedAt: iso(0),
+            recorded: true,
+            transferStarted: true,
+            deleteDiagnostic: {
+                reasons: ["io_errors_files", "io_errors_dirs"],
+                skippedFilesByIoError: true,
+                skippedDirsByIoError: true,
+            },
+        };
+        const partial = autoOutcomeNotice(base);
+        expect(partial?.level).toBe("warning");
+        expect(partial?.message).toContain("IO 오류로 대상 파일·폴더 삭제가 생략");
+        expect(partial?.message).not.toContain("secret");
+
+        const failed = autoOutcomeNotice({
+            ...base,
+            status: "failed",
+            error: { code: "MAX_DELETE_EXCEEDED", message: "C:\\secret" },
+            deleteDiagnostic: {
+                reasons: ["max_delete_exceeded"],
+                skippedFilesByIoError: false,
+                skippedDirsByIoError: false,
+            },
+        });
+        expect(failed?.level).toBe("error");
+        expect(failed?.message).toContain(
+            "삭제 안전 한도를 넘어 대상 폴더에 삭제 대상이 남았을 수 있습니다.",
+        );
+
+        const canceled = autoOutcomeNotice({
+            ...base,
+            status: "canceled",
+            transferStarted: false,
+            deleteDiagnostic: {
+                reasons: ["canceled"],
+                skippedFilesByIoError: false,
+                skippedDirsByIoError: false,
+            },
+        });
+        expect(canceled?.level).toBe("warning");
+        expect(canceled?.message).toContain(
+            "삭제 단계 전에 중지되어 대상에 삭제 대상이 남았을 수 있습니다.",
+        );
+    });
 });
