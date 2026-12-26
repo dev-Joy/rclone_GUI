@@ -7,10 +7,15 @@
  */
 
 // ========== External imports ==========
-import { useEffect, useRef } from "react";
+import { type FocusEvent, useEffect, useRef } from "react";
 
 // ========== Internal imports ==========
-import type { itfToast, typToastLevel } from "@/stores/toast-store";
+import {
+    createToastTimerController,
+    type itfToast,
+    type itfToastTimerController,
+    type typToastLevel,
+} from "@/stores/toast-store";
 
 // ========== Props & Types ==========
 export interface itfZBCToastProps {
@@ -38,9 +43,30 @@ export default function ZBCToast(props: itfZBCToastProps) {
 
     // ========== hook & state 변수 선언 ==========
     const ref = useRef<HTMLOutputElement>(null);
+    const onDismissRef = useRef(onDismiss);
+    const controllerRef = useRef<itfToastTimerController | null>(null);
     const visible = toasts.length > 0;
 
     // ========== Effect (부수 효과) ==========
+    useEffect(() => {
+        onDismissRef.current = onDismiss;
+    }, [onDismiss]);
+
+    useEffect(() => {
+        const controller = createToastTimerController({
+            onExpire: (id) => onDismissRef.current(id),
+        });
+        controllerRef.current = controller;
+        return () => {
+            controller.dispose();
+            if (controllerRef.current === controller) controllerRef.current = null;
+        };
+    }, []);
+
+    useEffect(() => {
+        controllerRef.current?.sync(toasts);
+    }, [toasts]);
+
     useEffect(() => {
         const el = ref.current;
         if (!el || !SUPPORTS_POPOVER || !visible) return;
@@ -73,12 +99,28 @@ export default function ZBCToast(props: itfZBCToastProps) {
 
     // ========== 이벤트 핸들러 및 내부 함수 ==========
     const h_Dismiss = (id: number) => () => onDismiss(id);
+    const h_MouseEnter = (id: number) => () => controllerRef.current?.pause(id, "hover");
+    const h_MouseLeave = (id: number) => () => controllerRef.current?.resume(id, "hover");
+    const h_Focus = (id: number) => () => controllerRef.current?.pause(id, "focus");
+    const h_Blur = (id: number) => (e: FocusEvent<HTMLDivElement>) => {
+        const next = e.relatedTarget;
+        if (next instanceof Node && e.currentTarget.contains(next)) return;
+        controllerRef.current?.resume(id, "focus");
+    };
 
     if (!visible) return null;
     return (
         <output ref={ref} popover="manual" className="zbc zbcToast" aria-live="polite">
             {toasts.map((t) => (
-                <div key={t.id} className="zbcToastItem" data-level={t.level}>
+                <div
+                    key={t.id}
+                    className="zbcToastItem"
+                    data-level={t.level}
+                    onMouseEnter={h_MouseEnter(t.id)}
+                    onMouseLeave={h_MouseLeave(t.id)}
+                    onFocus={h_Focus(t.id)}
+                    onBlur={h_Blur(t.id)}
+                >
                     <span className="zbcToastLabel">{LEVEL_LABEL[t.level]}</span>
                     <span className="zbcToastMessage">{t.message}</span>
                     <button

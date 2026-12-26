@@ -169,9 +169,19 @@ export async function closeSettings(page: Page): Promise<void> {
  * 알림은 모달을 닫은 뒤에 정리한다.
  */
 export async function dismissToasts(page: Page): Promise<void> {
-    if ((await page.locator("dialog[open]").count()) > 0) return;
+    const dialog = page.locator("dialog[open]");
+    if ((await dialog.count()) > 0) return;
     const close = page.getByRole("button", { name: "알림 닫기" });
-    while ((await close.count()) > 0) await close.first().click();
+    for (let i = 0; i < 20; i++) {
+        if ((await dialog.count()) > 0) return;
+        if ((await close.count()) === 0) return;
+        try {
+            await close.first().click({ timeout: 1_000 });
+        } catch {
+            // 클릭 직전 자동 닫힘으로 닫기 단추가 사라진 경우는 정상 종료로 본다
+            if ((await close.count()) === 0) return;
+        }
+    }
 }
 
 /** 작업 목록(왼쪽)에서 새 작업을 열고 이름·원본·대상(주면 모드·범위도)을 채워 저장한다 */

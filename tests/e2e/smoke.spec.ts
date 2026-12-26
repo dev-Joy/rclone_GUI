@@ -208,3 +208,26 @@ test("복제는 값을 채운 편집 모달을 열고, 저장하면 새 작업�
         await harness.close();
     }
 });
+
+test("완료 토스트는 수동으로 닫지 않아도 일정 시간 뒤 자동으로 사라진다", async () => {
+    const harness = await launchApp();
+    try {
+        const { page } = harness;
+        const autoSource = join(harness.paths.root, "source");
+        const autoDestination = join(harness.paths.root, "destination");
+        mkdirSync(autoSource, { recursive: true });
+        mkdirSync(autoDestination, { recursive: true });
+        await waitForApp(page);
+        await createJob(page, {
+            name: "E2E 토스트 자동 닫힘",
+            source: autoSource,
+            destination: autoDestination,
+        });
+        await page.mouse.move(0, 0);
+        await expect(page.getByText("작업을 저장했습니다.")).toHaveCount(0, { timeout: 10_000 });
+
+        expectNoConsoleErrors(harness.consoleErrors);
+    } finally {
+        await harness.close();
+    }
+});

@@ -2,6 +2,17 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.91] - 2026-12-26
+
+### Added
+
+- 토스트 알림 심각도별 자동 닫힘 정책(`info`·`success` 4초, `warning` 8초, `error` 수동 닫기 유지) 및 순수 타이머 컨트롤러(`createToastTimerController`) 추가
+- `ZBCToast` 마운트 생명주기 연동, 포인터 호버·키보드 포커스 시 자동 닫힘 일시정지/재개, 단위 테스트(`toast-store.test.ts` 17건) 및 Electron E2E 자동 소멸 검증 추가
+
+### Fixed
+
+- E2E 하네스 `dismissToasts(page)`에서 토스트 자동 소멸과 닫기 클릭이 경합할 때 타임아웃이 발생하지 않도록 방어 로직 적용
+
 ## [0.1.89] - 2026-12-14
 
 ### Added

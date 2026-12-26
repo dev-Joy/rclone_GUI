@@ -1,10 +1,10 @@
 ---
 id: INT-20261225-220515
 title: 토스트 알림 자동 닫힘 지원
-status: planned
+status: done
 priority: P2
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 updated_at: 2026-12-25T22:12:08+09:00
 ---
 
@@ -40,4 +40,12 @@ updated_at: 2026-12-25T22:12:08+09:00
 - [x] 토스트 심각도별 자동 닫힘 정책을 어떻게 적용할까요? (권장: info·success 4초, warning 8초 뒤 자동 닫힘 및 error는 수동 닫기 유지 vs 모든 심각도 자동 닫힘) → 답변: info·success는 4초, warning은 8초 뒤 자동 닫힘 / error는 수동 닫기 유지 (2026-12-25)
 
 ## 작업 (Tasks)
-- [ ] T-01 [P2] (착수 시 분해 예정)
+- [x] T-01 [P2] toast-store.ts 심각도별 자동 닫힘 정책·순수 타이머 컨트롤러 및 toast-store.test.ts 단위 테스트 구현 (2026-12-26)
+- [x] T-02 [P2] ZBCToast.tsx 타이머 생명주기·호버/포커스 일시정지 연동 및 popover="manual"·접근성 유지 (depends: T-01) (2026-12-26)
+- [x] T-03 [P2] app-harness.ts dismissToasts 자동 닫힘 경합 방어 및 Electron E2E 자동 소멸 검증 (depends: T-02) (2026-12-26)
+- [x] T-04 [P2] 전체 검증(check·format:check·test:e2e·build:win) 및 CHANGELOG·docs/works/ 기록 (depends: T-03) (2026-12-26)
+
+## 결과
+- 2026-12-26 완료: `toast-store.ts` 심각도별 자동 닫힘 정책(`info`·`success` 4초, `warning` 8초, `error` 수동 유지) 및 순수 타이머 컨트롤러와 `ZBCToast.tsx` 호버/포커스 일시정지·언마운트 정리를 구현하고, `dismissToasts` E2E 경합 방어 및 단위 17건·E2E 자동 소멸 검증을 추가했다.
+- Windows PowerShell 전수 검증(`check` 89파일 1,513·`format:check` 403파일·`test:e2e` 27/27 콘솔 오류 0·`build:win` 0.1.89)과 정합성 검증 1-pass `PASS`(26/26 요구 ID·13/13 SSOT)를 통과했다.
+- 상세: [result.md](result.md)
