@@ -1,5 +1,5 @@
 /**
- * 작업 화면의 순수 로직: 안내 줄(previewNotice), 동기화 단추 문구(syncButtonText),
+ * 작업 화면의 순수 로직: 안내 줄(previewNotice), 실행 단추 문구(syncButtonText),
  * footer 계획 상태 문구(planFooterText), 실행 진행·결과 표시 우선 여부(runPanelShown),
  * 미리보기 신선도·상대 시각.
  * 실행 가능 여부는 여기서 판단하지 않는다(canStartCompare·canStartRun 결과를 받아 문구만 고른다).
@@ -10,7 +10,7 @@
 
 // ========== Internal imports ==========
 import { shortenPath } from "@/lib/path-display";
-import { realRunConfirmText, runStatusText } from "@/lib/run-view";
+import { MODE_VERB, realRunConfirmText, runStatusText } from "@/lib/run-view";
 import { formatBytes, formatDuration, formatLocalDateTime } from "@/shared/format";
 import { hasPlannedChanges, matchPlanWithDryRun, planFromCompare } from "@/shared/run-plan";
 import type { typRunMode } from "@/shared/schemas/common";
@@ -174,23 +174,25 @@ export function runBarText(i: itfRunBarInput): itfRunBarText {
 }
 
 /**
- * toolbar의 [동기화] 단추 문구와 비활성 여부.
+ * toolbar의 실행 단추(#job-sync) 문구와 비활성 여부.
  * 비교 결과 없음 → "동기화 — 먼저 [비교]를 누르세요"(꺼짐).
  * 바뀔 것 없음 → "동기화: 바뀔 것 없음". 그 밖 → "동기화: " + runBarText(i).headline
  *   (예: "동기화: 대상에 1개 복사, 1개 덮어씀, 1개 삭제").
+ * 복사 작업이면 "동기화" 대신 "복사"로 시작한다.
  * disabled는 realReady(canStartRun({dryRun:false}).ok)를 따른다.
  */
 export function syncButtonText(i: itfRunBarInput & { realReady: boolean }): {
     label: string;
     disabled: boolean;
 } {
+    const verb = MODE_VERB[i.job.mode];
     if (!i.compare) {
-        return { label: "동기화 — 먼저 [비교]를 누르세요", disabled: true };
+        return { label: `${verb} — 먼저 [비교]를 누르세요`, disabled: true };
     }
     const plan = planFromCompare(i.compare.summary, i.job.mode);
     const label = hasPlannedChanges(plan, i.compare.destCanHaveEmptyDirs)
-        ? `동기화: ${runBarText(i).headline}`
-        : "동기화: 바뀔 것 없음";
+        ? `${verb}: ${runBarText(i).headline}`
+        : `${verb}: 바뀔 것 없음`;
     return { label, disabled: !i.realReady };
 }
 
@@ -204,7 +206,7 @@ export interface itfPlanFooterInput {
 /**
  * footer의 계획 상태 한 줄. 비교 결과가 없으면 null.
  * `비교 완료 MM-DD HH:mm:ss · 걸린 시간` + (낡음이면 다시 비교 안내,
- * 아니면 `비교 완료 후 N분 유효` + "바뀔 것 없음" 또는 "이 비교 결과로 동기화할 수 있습니다").
+ * 아니면 `비교 완료 후 N분 유효` + "바뀔 것 없음" 또는 "이 비교 결과로 동기화(복사)할 수 있습니다").
  */
 export function planFooterText(i: itfPlanFooterInput): string | null {
     const c = i.compare;
@@ -215,7 +217,7 @@ export function planFooterText(i: itfPlanFooterInput): string | null {
     const validity = `비교 완료 후 ${i.maxAgeMinutes}분 유효`;
     const plan = planFromCompare(c.summary, c.mode);
     const state = hasPlannedChanges(plan, c.destCanHaveEmptyDirs)
-        ? "이 비교 결과로 동기화할 수 있습니다"
+        ? `이 비교 결과로 ${MODE_VERB[c.mode]}할 수 있습니다`
         : "바뀔 것 없음";
     return `${head} · ${validity} · ${state}`;
 }

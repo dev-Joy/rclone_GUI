@@ -3,7 +3,7 @@
  *
  * - 시작 전: 전역 활동 락 → 경로 형식·안전 검사(드라이브 상대 경로 포함) → rclone·설정 파일 → probe
  *   (lsjson은 파일 경로에 그 파일 1건을 돌려주므로 폴더인지 먼저 확인한다. 대상이 없으면 빈 목록).
- *   probe와 병렬로 대상의 빈 폴더 가능 여부를 본다(INT-003 FR-30, features 캐시·10초. '전체' 범위 remote만)
+ *   probe와 병렬로 대상의 빈 폴더 가능 여부를 본다(INT-003 FR-30, features 캐시·10초. '전체' 범위와 sync의 remote만)
  * - 목록: 원본·대상 lsjson을 병렬로 줄 단위로 읽는다(stdout을 모으지 않음). 한쪽이 실패하면 다른 쪽도 끝낸다.
  * - 결과는 작업별로 메모리에만 둔다. 실패·취소하면 그 작업의 이전 결과도 지운다(§7.4).
  * - 자동 실행용 compareForAuto는 실행 서비스가 잡은 락 안에서 부른다: 락·캐시·진행 이벤트가 없고
@@ -51,7 +51,8 @@ import type { clsJobStore } from "@/main/store/job-store";
 import { diffFileLists } from "@/shared/diff-engine";
 import type { itfPathProbe } from "@/shared/ipc-contract";
 import type { itfParsedPath } from "@/shared/path-utils";
-import type { typJob, typSyncScope } from "@/shared/schemas/job";
+import { compareListsDirs } from "@/shared/run-plan";
+import type { typJob } from "@/shared/schemas/job";
 import type { typSettings } from "@/shared/schemas/settings";
 import type {
     itfCompareActive,
@@ -153,15 +154,15 @@ export function checkDestProbe(p: itfParsedPath, probe: itfPathProbe): boolean {
     return false;
 }
 
-/** 대상의 빈 폴더 가능 여부. 로컬·UNC는 true, '전체' 범위의 remote만 조회, 파일만 범위의 remote는 null(D-3) */
+/** 대상의 빈 폴더 가능 여부. 로컬·UNC는 true, 폴더 목록을 읽는 remote만 조회, 파일만 범위 copy의 remote는 null(D-3) */
 async function f_DestEmptyDirs(
-    scope: typSyncScope,
+    listDirs: boolean,
     dst: itfParsedPath,
     configPath: string | null,
     features: Pick<clsRemoteService, "canHaveEmptyDirs">,
 ): Promise<boolean | null> {
     if (dst.kind !== "remote") return true;
-    if (scope !== "all") return null;
+    if (!listDirs) return null;
     return features.canHaveEmptyDirs(dst, configPath);
 }
 
@@ -368,13 +369,14 @@ export class clsCompareService {
         excludeArgs: itfExcludeArgs,
     ): Promise<{ result: itfCompareResult; settingsKey: string }> {
         const { src, dst, configPath, caseInsensitive } = ctx;
+        const listDirs = compareListsDirs(job);
         this.throwIfCanceled(active);
 
         // 3) 폴더 확인
         const [sp, dp, destCanHaveEmptyDirs] = await Promise.all([
             this.probeSide("원본", job.source, job.configPathOverride),
             this.probeSide("대상", job.destination, job.configPathOverride),
-            f_DestEmptyDirs(job.scope, dst, configPath, this.deps.features),
+            f_DestEmptyDirs(listDirs, dst, configPath, this.deps.features),
         ]);
         this.throwIfCanceled(active);
         checkSourceProbe(src, sp);
@@ -409,7 +411,13 @@ export class clsCompareService {
                 checkHashes: job.options.checkHashes,
                 modtimeToleranceMs: job.options.modtimeToleranceMs,
             },
-            job.scope === "all" ? { source: srcListing.dirs, dest: dstListing?.dirs ?? [] } : null,
+            listDirs ? { source: srcListing.dirs, dest: dstListing?.dirs ?? [] } : null,
+            {
+                // 파일만 범위는 --create-empty-src-dirs를 주지 않아 빈 폴더가 생기지 않는다
+                create: job.scope === "all",
+                // 빈 폴더를 못 만드는 대상(S3 등)의 폴더는 접두사라 rclone sync가 지울 폴더로 세지 않는다
+                delete: !(job.mode === "sync" && destCanHaveEmptyDirs === false),
+            },
         );
         if (!diff.ok) {
             const [a, b] = diff.paths;
@@ -576,7 +584,7 @@ export class clsCompareService {
             hashTypes: COMPARE_HASH_TYPES,
             skipLinks: job.options.skipLinks,
             fastList: job.options.fastList,
-            scope: job.scope,
+            scope: compareListsDirs(job) ? "all" : "files",
         });
         let r;
         try {

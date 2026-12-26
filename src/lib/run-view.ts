@@ -108,7 +108,7 @@ export function deleteSamples(result: itfCompareResult, limit = 20): itfDeleteSa
     return out;
 }
 
-/** 삭제 예정(대상에만 있음) 폴더 샘플. 경로 오름차순으로 최대 limit개 (전체 범위만) */
+/** 삭제 예정(대상에만 있음) 폴더 샘플. 경로 오름차순으로 최대 limit개 */
 export function deleteDirSamples(result: itfCompareResult, limit = 20): string[] {
     const out: string[] = [];
     for (const c of result.dirChanges) {
@@ -120,7 +120,7 @@ export function deleteDirSamples(result: itfCompareResult, limit = 20): string[]
 
 export interface itfDeleteConfirmInfo {
     deleteFiles: number;
-    /** 전체 범위 sync에서 지울 폴더 수(그 밖에는 0) */
+    /** sync에서 지울 폴더 수(그 밖에는 0) */
     deleteDirs: number;
     deleteBytes: number;
     destFiles: number;
@@ -175,7 +175,8 @@ export function appendTail(
     return next.length > max ? next.slice(next.length - max) : next;
 }
 
-const MODE_VERB: Record<typRunMode, string> = { copy: "복사", sync: "동기화" };
+/** 실행 방식 이름(단추·상태 문구) */
+export const MODE_VERB: Record<typRunMode, string> = { copy: "복사", sync: "동기화" };
 
 /** 실제 실행 버튼·확인 창 제목 */
 export const RUN_LABEL: Record<typRunMode, string> = { copy: "복사 실행", sync: "동기화 실행" };

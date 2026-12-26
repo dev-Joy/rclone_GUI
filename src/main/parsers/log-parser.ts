@@ -177,6 +177,15 @@ export function detectDeleteSkip(line: itfParsedLogLine): typDeleteSkipLogKind |
     return null;
 }
 
+/**
+ * 실제 실행에서 rclone이 지우려 한 폴더의 경로("Removing directory"). 아니면 null.
+ * 비어 있지 않아 못 지운 폴더도 같은 줄이 나오므로 지워졌다는 뜻은 아니다(rclone-notes #65).
+ */
+export function removedDirPath(line: itfParsedLogLine): string | null {
+    if (line.raw || line.level !== "info" || line.skipped !== null) return null;
+    return line.message === "Removing directory" && line.object ? line.object : null;
+}
+
 export function parseLogLine(input: string): itfParsedLogLine {
     const line = input.replace(/\r$/, "");
     if (!line.trimStart().startsWith("{")) return f_RawLine(line);

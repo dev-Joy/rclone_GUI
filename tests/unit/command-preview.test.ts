@@ -1,5 +1,5 @@
 /**
- * commandPreview(INT-008 FR-7): 표시용 비교·동기화 명령 문자열. 실행하지 않는다.
+ * commandPreview(INT-008 FR-7): 표시용 비교·실행(복사 또는 동기화) 명령 문자열. 실행하지 않는다.
  *
  * @author dev-Joy 2026-11-17
  */
@@ -36,7 +36,7 @@ function f_Settings(over: Partial<typSettings> = {}): typSettings {
 }
 
 describe("commandPreview", () => {
-    it("동기화 명령은 --dry-run 없이 copy/sync 실제 인자를 만든다", () => {
+    it("실행 명령은 --dry-run 없이 copy/sync 실제 인자를 만든다", () => {
         const job = f_Job({ mode: "sync" });
         const { sync } = commandPreview(job, f_Settings());
 
@@ -62,6 +62,15 @@ describe("commandPreview", () => {
         expect(lines[0]).toContain("lsjson --recursive");
         expect(lines[0]).toContain("C:\\tmp\\src");
         expect(lines[1]).toContain("D:\\tmp\\dst");
+    });
+
+    it("비교 명령: 파일만 범위라도 sync면 폴더를 나열하고(--files-only 없음), copy면 파일만", () => {
+        const sync = commandPreview(f_Job({ mode: "sync", scope: "files" }), f_Settings());
+        const copy = commandPreview(f_Job({ mode: "copy", scope: "files" }), f_Settings());
+
+        expect(sync.compare).not.toContain("--files-only");
+        expect(sync.sync).not.toContain("--create-empty-src-dirs");
+        for (const line of copy.compare.split("\n")) expect(line).toContain("--files-only");
     });
 
     it("설정 경로가 있으면 --config를 넣고, 실행 파일 경로는 설정 값을 쓴다", () => {

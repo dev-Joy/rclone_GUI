@@ -302,6 +302,32 @@ export function buildLsjsonArgs(input: itfLsjsonArgsInput): string[] {
     return f_Finish(args);
 }
 
+export type typLsjsonDirsArgsInput = Pick<
+    itfLsjsonArgsInput,
+    "path" | "configPath" | "excludes" | "skipLinks" | "fastList"
+>;
+
+/**
+ * 실행 뒤 남은 폴더 확인용 폴더 목록(읽기 전용):
+ * lsjson --recursive --dirs-only --no-mimetype --no-modtime --ask-password=false
+ *        [--skip-links] [--fast-list] [--config C] [--filter-from F] -- <path>
+ */
+export function buildLsjsonDirsArgs(input: typLsjsonDirsArgsInput): string[] {
+    const args = [
+        "lsjson",
+        "--recursive",
+        "--dirs-only",
+        "--no-mimetype",
+        "--no-modtime",
+        NO_ASK_PASSWORD,
+    ];
+    if (input.skipLinks) args.push("--skip-links");
+    if (input.fastList) args.push("--fast-list");
+    f_PushCommon(args, input.configPath, input.excludes);
+    args.push("--", input.path);
+    return f_Finish(args);
+}
+
 export interface itfCatArgsInput {
     /** 읽을 파일의 rclone 경로(루트 + 상대 경로) */
     path: string;

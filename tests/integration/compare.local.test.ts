@@ -121,7 +121,9 @@ function f_Service(opts: itfHarnessOptions = {}) {
         rcloneEnv,
         pathService,
         features: {
-            canHaveEmptyDirs: async () => {
+            // sync는 remote 대상(여기서는 로컬 폴더를 가리키는 alias)만 조회한다
+            canHaveEmptyDirs: async (dest) => {
+                if (dest.kind === "remote") return true;
                 throw new Error("로컬 대상은 빈 폴더 가능 여부를 조회하지 않는다");
             },
         },
@@ -181,7 +183,11 @@ describe.skipIf(!HAS_RCLONE)("비교 서비스 (실제 rclone, 임시 폴더)", 
             updateBytes: 14,
             deleteBytes: 8,
             transferBytes: 24,
+            // 파일만 범위 sync: 만들 폴더(sub/는 파일이 있음)는 없고 대상 전용 gone/은 지운다
+            createDirs: 0,
+            deleteDirs: 1,
         });
+        expect(r.dirChanges).toEqual([{ path: "gone", action: "delete" }]);
         const byPath = Object.fromEntries(r.entries.map((e) => [e.path, e.status]));
         expect(byPath).toEqual({
             "same.txt": "equal",

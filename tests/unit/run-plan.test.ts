@@ -182,7 +182,7 @@ describe("checkPreflight (사전 확인, S14)", () => {
             "폴더 삭제: 계획 4개, 사전 확인 3개",
             "폴더 삭제(통계): 계획 4개, 사전 확인 5개",
         ]);
-        // 파일만 범위(compareDirs 없음)는 폴더 수를 보지 않는다
+        // compareDirs가 없으면(파일만 범위의 copy) 폴더 수를 보지 않는다
         expect(checkPreflight(dirPlan, f_Dry({ removeDirs: 3 }), f_Stats()).ok).toBe(true);
     });
 });

@@ -61,7 +61,7 @@ export function createJobDraft(settings: typSettings): typJobDraft {
         source: "",
         destination: "",
         mode: "copy",
-        scope: "files",
+        scope: "all",
         excludes: [...excludes],
         excludePatternIds: [],
         options: { ...options },

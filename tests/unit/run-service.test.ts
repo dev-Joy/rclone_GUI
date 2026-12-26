@@ -132,6 +132,9 @@ function f_SyncCompare(over: Partial<itfCompareSummary> = {}): itfCompareResult 
     return f_Compare({ mode: "sync", summary: f_Summary({ destFiles: 100, ...over }) });
 }
 
+/** sync-dryrun·sync-real·backup-both-* fixture가 지우는 폴더 1개. 파일만 범위도 sync면 사전 확인에서 맞춰 본다 */
+const ONE_DIR = { deleteDirs: 1 };
+
 function f_StatsLine(stats: Record<string, unknown>): string {
     return JSON.stringify({ level: "info", msg: "", stats });
 }
@@ -185,6 +188,8 @@ interface itfHarnessOptions {
     features?: itfBackendFeatures;
     /** history.begin 실패 주입 */
     beginError?: Error;
+    /** 실제 sync 뒤 남은 폴더 확인(기본: 남은 폴더 0) */
+    countResidual?: itfRunServiceDeps["countResidual"];
 }
 
 let caseNo = 0;
@@ -323,6 +328,7 @@ function f_Harness(o: itfHarnessOptions = {}) {
         },
         logger: { info: (m) => logs.push(m), warn: (m) => logs.push(m) },
         run,
+        countResidual: o.countResidual ?? (async () => 0),
         now: () => new Date(T0),
         newId: () => {
             idSeq += 1;
@@ -794,16 +800,17 @@ function f_FilterFromArg(args: readonly string[]): string {
 
 describe("clsRunService 실제 sync (Phase 7)", () => {
     const SYNC_INPUT = { jobId: JOB_ID, dryRun: false, planToken: TOKEN, confirmedDeletes: 2 };
+    const ONE_DIR_INPUT = { ...SYNC_INPUT, confirmedDeleteDirs: 1 };
 
     it("제외 패턴 파일: 사전 확인·실제 실행이 같은 --filter-from 파일을 쓰고, 끝나면 지운다", async () => {
         const many = Array.from({ length: 70 }, (_v, i) => `p${i}/**`);
         const job = { ...f_SyncJob(), excludes: [...many, "#keep"] };
         const h = f_Harness({
             job,
-            compare: { ...f_SyncCompare(), excludeHash: f_ExcludeHash(job) },
+            compare: { ...f_SyncCompare(ONE_DIR), excludeHash: f_ExcludeHash(job) },
             scripts: [null, null],
         });
-        await h.svc.start(SYNC_INPUT);
+        await h.svc.start(ONE_DIR_INPUT);
         for (let i = 0; i < 200 && h.procs.length < 1; i += 1) {
             await new Promise((r) => setTimeout(r, 1));
         }
@@ -841,10 +848,10 @@ describe("clsRunService 실제 sync (Phase 7)", () => {
     it("사전 확인 일치 → spawn 2회(1차 --dry-run·--max-delete 없음, 2차 --max-delete 2), 단계 순서", async () => {
         const h = f_Harness({
             job: f_SyncJob(),
-            compare: f_SyncCompare(),
+            compare: f_SyncCompare(ONE_DIR),
             scripts: [{ lines: fixtureLines("sync-dryrun") }, { lines: fixtureLines("sync-real") }],
         });
-        const { runId } = await h.svc.start(SYNC_INPUT);
+        const { runId } = await h.svc.start(ONE_DIR_INPUT);
         const rec = await f_Done(h);
         expect(h.procs).toHaveLength(2);
         expect(h.procs[0]!.args).toContain("--dry-run");
@@ -1187,7 +1194,7 @@ describe("clsRunService 자동 실행 (Phase 8)", () => {
     it("삭제 허용 + 한도 이하 + 사전 확인 켜짐 → 사전 확인 dry-run 후 --max-delete 2", async () => {
         const h = f_Harness({
             job: f_AutoJob({ mode: "sync", allowDeletes: true }),
-            compare: f_SyncCompare(),
+            compare: f_SyncCompare(ONE_DIR),
             scripts: [{ lines: fixtureLines("sync-dryrun") }, { lines: fixtureLines("sync-real") }],
         });
         const o = await f_Auto(h);
@@ -1407,6 +1414,180 @@ describe("clsRunService 동기화 범위 (INT-002 T-05)", () => {
         expect(o.status).toBe("blocked");
         expect(o.error?.message).toContain("파일 0개, 폴더 2개");
         expect(h.procs).toEqual([]);
+    });
+
+    describe("파일만 범위 sync의 폴더 삭제 (INT-20261225-220518)", () => {
+        /** scope-sync-all-dirsonly-dryrun 출력과 같은 계획: 새 파일 1, 파일 삭제 0, 폴더 삭제 3 */
+        const DIRS_ONLY = { createFiles: 1, updateFiles: 0, deleteFiles: 0, deleteDirs: 3 };
+        const DIRS_ONLY_SCRIPTS = [
+            { lines: fixtureLines("scope-sync-all-dirsonly-dryrun") },
+            { lines: fixtureLines("scope-sync-all-dirsonly-maxdelete0") },
+        ];
+        const DIRS_ONLY_INPUT = { ...ALL_SYNC_INPUT, confirmedDeletes: 0, confirmedDeleteDirs: 3 };
+
+        it("수동: 폴더만 지워도 사전 확인을 거쳐 실행하고 --max-delete는 0", async () => {
+            const h = f_Harness({
+                job: f_SyncJob(),
+                compare: f_SyncCompare(DIRS_ONLY),
+                scripts: DIRS_ONLY_SCRIPTS,
+            });
+            await h.svc.start(DIRS_ONLY_INPUT);
+            expect((await f_Done(h)).status).toBe("success");
+            expect(h.procs).toHaveLength(2);
+            expect(h.procs[0]!.args).toContain("--dry-run");
+            for (const p of h.procs) expect(p.args).not.toContain("--create-empty-src-dirs");
+            const md = h.procs[1]!.args.indexOf("--max-delete");
+            expect(h.procs[1]!.args[md + 1]).toBe("0");
+        });
+
+        it("수동: 확인한 폴더 삭제 수가 없으면 SAFETY_BLOCKED, 프로세스 없음", async () => {
+            const h = f_Harness({ job: f_SyncJob(), compare: f_SyncCompare(DIRS_ONLY) });
+            const e = await f_Err(
+                h.svc.start({ ...DIRS_ONLY_INPUT, confirmedDeleteDirs: undefined }),
+            );
+            expect(e.code).toBe("SAFETY_BLOCKED");
+            expect(h.procs).toEqual([]);
+        });
+
+        it("수동: 사전 확인의 폴더 삭제 수가 계획과 다르면 PLAN_DRIFT, 실제 실행 없음", async () => {
+            const h = f_Harness({
+                job: f_SyncJob(),
+                compare: f_SyncCompare({ ...DIRS_ONLY, deleteDirs: 2 }),
+                scripts: DIRS_ONLY_SCRIPTS,
+            });
+            await h.svc.start({ ...DIRS_ONLY_INPUT, confirmedDeleteDirs: 2 });
+            const rec = await f_Done(h);
+            expect(h.procs).toHaveLength(1);
+            expect(rec.error?.code).toBe("PLAN_DRIFT");
+            expect(rec.error?.detail).toContain("폴더 삭제: 계획 2개, 사전 확인 3개");
+        });
+
+        it("자동: allowDeletes가 꺼져 있으면 blocked, 켜져 있으면 실행", async () => {
+            const off = f_Harness({
+                job: f_AutoJob({ mode: "sync" }),
+                compare: f_SyncCompare(DIRS_ONLY),
+            });
+            const blocked = await f_Auto(off);
+            expect(blocked.status).toBe("blocked");
+            expect(blocked.error?.message).toContain("파일 0개, 폴더 3개");
+            expect(off.procs).toEqual([]);
+
+            const on = f_Harness({
+                job: f_AutoJob({ mode: "sync", allowDeletes: true }),
+                compare: f_SyncCompare(DIRS_ONLY),
+                scripts: DIRS_ONLY_SCRIPTS,
+            });
+            expect((await f_Auto(on)).status).toBe("success");
+            expect(on.procs).toHaveLength(2);
+        });
+
+        describe("남은 폴더 확인", () => {
+            type typCount = NonNullable<itfRunServiceDeps["countResidual"]>;
+
+            function f_Residual(countResidual: typCount, over: Partial<itfHarnessOptions> = {}) {
+                return f_Harness({
+                    job: f_SyncJob(),
+                    compare: f_SyncCompare(DIRS_ONLY),
+                    scripts: DIRS_ONLY_SCRIPTS,
+                    countResidual,
+                    ...over,
+                });
+            }
+
+            it("남았으면 success를 유지하고 진단을 남긴다. 락·제외 파일이 살아 있는 동안 확인한다", async () => {
+                const seen: Array<{ busy: boolean; filter: boolean; attempted: number }> = [];
+                const h = f_Residual(async (i) => {
+                    const at = i.args.indexOf("--filter-from");
+                    seen.push({
+                        busy: h.activity.current() !== null,
+                        filter: at >= 0 && existsSync(i.args[at + 1]!),
+                        attempted: i.attempted.size,
+                    });
+                    expect(i.args[0]).toBe("lsjson");
+                    expect(i.args.at(-1)).toBe(DST);
+                    return 2;
+                });
+                await h.svc.start(DIRS_ONLY_INPUT);
+                const rec = await f_Done(h);
+                // 사전 확인 dry-run의 경로는 세지 않는다
+                expect(seen).toEqual([{ busy: true, filter: true, attempted: 3 }]);
+                expect(rec).toMatchObject({ status: "success", error: null });
+                expect(rec.deleteDiagnostic).toMatchObject({
+                    reasons: ["dir_not_empty"],
+                    residualDirs: 2,
+                    hasExcludes: true,
+                    skipLinks: f_SyncJob().options.skipLinks,
+                });
+                expect(readdirSync(h.excludeFileDir)).toEqual([]);
+                expect(h.activity.current()).toBeNull();
+            });
+
+            it("남은 폴더가 없으면 진단이 없다", async () => {
+                const h = f_Residual(async () => 0);
+                await h.svc.start(DIRS_ONLY_INPUT);
+                const rec = await f_Done(h);
+                expect(rec.status).toBe("success");
+                expect(rec.deleteDiagnostic).toBeUndefined();
+            });
+
+            it("확인에 실패하면(null·예외) 진단 없이 success, 경로 없는 경고만 남긴다", async () => {
+                for (const count of [
+                    async () => null,
+                    async () => {
+                        throw new Error(DST);
+                    },
+                ] satisfies typCount[]) {
+                    const h = f_Residual(count);
+                    await h.svc.start(DIRS_ONLY_INPUT);
+                    const rec = await f_Done(h);
+                    expect(rec.status).toBe("success");
+                    expect(rec.deleteDiagnostic).toBeUndefined();
+                    expect(h.logs.some((l) => l.startsWith("남은 폴더 확인 실패"))).toBe(true);
+                    expect(h.logs.join("\n")).not.toContain(DST);
+                }
+            });
+
+            it("확인 중 취소해도 끝난 전송은 success, 진단·경고 없음", async () => {
+                const h = f_Residual(async (i) => {
+                    h.svc.cancel(h.begun[0]!.id);
+                    return i.signal.aborted ? null : 1;
+                });
+                await h.svc.start(DIRS_ONLY_INPUT);
+                const rec = await f_Done(h);
+                expect(rec).toMatchObject({ status: "success", error: null });
+                expect(rec.deleteDiagnostic).toBeUndefined();
+                expect(h.logs.some((l) => l.startsWith("남은 폴더 확인 실패"))).toBe(false);
+            });
+
+            it("실패한 sync와 미리보기는 확인하지 않는다", async () => {
+                let calls = 0;
+                const f_CountCall: typCount = async () => {
+                    calls += 1;
+                    return 1;
+                };
+                const failed = f_Residual(f_CountCall, {
+                    scripts: [
+                        DIRS_ONLY_SCRIPTS[0]!,
+                        { ...DIRS_ONLY_SCRIPTS[1]!, over: { exitCode: 1 } },
+                    ],
+                });
+                await failed.svc.start(DIRS_ONLY_INPUT);
+                expect((await f_Done(failed)).status).toBe("failed");
+                const dry = f_Residual(f_CountCall);
+                await dry.svc.start({ jobId: JOB_ID, dryRun: true });
+                expect((await f_Done(dry)).status).toBe("success");
+                expect(calls).toBe(0);
+            });
+
+            it("자동 실행 결과에도 진단이 실린다", async () => {
+                const h = f_Residual(async () => 1, {
+                    job: f_AutoJob({ mode: "sync", allowDeletes: true }),
+                });
+                const o = await f_Auto(h);
+                expect(o.status).toBe("success");
+                expect(o.deleteDiagnostic?.reasons).toEqual(["dir_not_empty"]);
+            });
+        });
     });
 
     it("자동: autoMaxDeletes는 파일 + 폴더를 합산한다", async () => {
@@ -1668,13 +1849,13 @@ describe("clsRunService 백업 폴더 (INT-003 T-03)", () => {
     it("사전 확인·실제 실행이 같은 --backup-dir(기준\\YYYY-MM-DD_HHmmss_<id8>)를 쓰고 이력·로그 파일에 남긴다", async () => {
         const h = f_Harness({
             job: f_BackupJob(),
-            compare: f_SyncCompare(),
+            compare: f_SyncCompare(ONE_DIR),
             scripts: [
                 { lines: fixtureLines("backup-both-dryrun") },
                 { lines: fixtureLines("backup-both-real") },
             ],
         });
-        await h.svc.start(SYNC_INPUT);
+        await h.svc.start({ ...SYNC_INPUT, confirmedDeleteDirs: 1 });
         const rec = await f_Done(h);
         expect(rec.status).toBe("success");
         expect(h.procs).toHaveLength(2);
@@ -1765,7 +1946,7 @@ describe("clsRunService 백업 폴더 (INT-003 T-03)", () => {
         };
         const h = f_Harness({
             job,
-            compare: f_SyncCompare(),
+            compare: f_SyncCompare(ONE_DIR),
             scripts: [
                 { lines: fixtureLines("backup-both-dryrun") },
                 { lines: fixtureLines("backup-both-real") },
@@ -1811,6 +1992,7 @@ describe("clsRunService 남은 시간(INT-004)", () => {
             transfers: 4,
             totalTransfers: 100,
             deletes: 2,
+            deletedDirs: 1,
             elapsedTime: 100,
         });
         const realStats = f_StatsLine({
@@ -1823,13 +2005,13 @@ describe("clsRunService 남은 시간(INT-004)", () => {
         });
         const h = f_Harness({
             job: f_SyncJob(),
-            compare: f_SyncCompare(),
+            compare: f_SyncCompare(ONE_DIR),
             scripts: [
                 { lines: [...fixtureLines("sync-dryrun"), preflightStats] },
                 { lines: [realStats] },
             ],
         });
-        const { runId } = await h.svc.start(RUN_INPUT);
+        const { runId } = await h.svc.start({ ...RUN_INPUT, confirmedDeleteDirs: 1 });
         const rec = await f_Done(h);
         expect(rec.preflight?.etaPending).toBe(false);
         expect(rec.preflight?.etaSeconds).toBeGreaterThan(0);

@@ -3,7 +3,7 @@
 - 생성일시: 2026-11-18 16:39:43
 - 감지된 환경: React / TypeScript
 - 스캔 대상 디렉터리: `src/components`, `src/lib`, `src/main/lib`, `src/main/services`, `src/shared`, `src/shared/schemas`, `src/shared/types`
-- 총 인덱싱 자산: 503 건
+- 총 인덱싱 자산: 507 건
 
 > 이 카탈로그는 AI 에이전트와 개발자가 기존 공통 자산을 재사용하고 중복 구현을 방지하기 위한 인덱스입니다.
 > 신규 컴포넌트/함수/훅 작성 전 반드시 아래 목록을 대조하고 적극 재사용하십시오.
@@ -48,7 +48,7 @@
 | `canStartCompare` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | canStartCompare(...) - 비교 버튼 가능 여부와 이유. 저장 안 됨 → 미저장 변경 → 경로 오류(드라이브 상대 포함) → 진행 중 |
 | `compareChips` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | compareChips(s: itfCompareSummary, mode: typRunMode) - 칩 5개와 개수. 라벨은 rcloud와 같다: 추가·변경·삭제(sync)·대상만(copy)·오류·같음. 색은 상태 계열(추가 성공·변경 경고·삭제/오류 위험·같음 중립)이고, 끈 칩은 화면에서 중립으로 그린다. |
 | `compareStaleReason` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | compareStaleReason(...) - 화면 배너용. 작업 rev가 바뀌었으면 "작업 설정이 바뀌었습니다. 다시 비교하세요.", 나이가 넘었으면 "비교한 지 N분 지났습니다. 실행 전 다시 비교하세요.", 아니면 null. |
-| `dirSummaryText` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | dirSummaryText(...) - 전체 범위의 폴더 변화 한 줄. 예: "빈 폴더 3개 생성, 폴더 2개 삭제", copy: "빈 폴더 3개 생성, 대상에만 있는 폴더 2개(유지)". 둘 다 0이면 null. |
+| `dirSummaryText` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | dirSummaryText(...) - 전체 범위·sync의 폴더 변화 한 줄. 예: "빈 폴더 3개 생성, 폴더 2개 삭제", copy: "빈 폴더 3개 생성, 대상에만 있는 폴더 2개(유지)". 둘 다 0이면 null. |
 | `emptyDirsUnsupportedText` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | emptyDirsUnsupportedText(...) - 빈 폴더를 만들 수 없는 대상의 폴더 생성 안내(INT-003 FR-31). false이고 createDirs > 0일 때만, 아니면 null |
 | `reasonText` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | reasonText(reasons: readonly typModifiedReason[]) - 변경 사유 문구. 예: ["size", "mtime"] → "크기, 수정시간" |
 | `selectRowIndexes` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | selectRowIndexes(...) - 칩 필터·검색(부분 일치, 대소문자 무시·NFC)·정렬 결과를 entries 인덱스 배열로 돌려준다(객체 복사 없음). entries는 경로 키 오름차순이므로 보조 키(경로 오름차순)는 인덱스 순서로 대신한다. |
@@ -89,12 +89,12 @@
 | `missingRemoteNames` | [`src/lib/job-list-view.ts`](../../src/lib/job-list-view.ts) | missingRemoteNames(...) - 기본 conf를 쓰는 작업이 가리키는 remote 중 목록에 없는 이름(FR-25). remotes가 null이면(아직 못 읽음) 표시하지 않는다. 작업별 conf를 쓰는 작업도 확인하지 않는다. |
 | `scheduleSummary` | [`src/lib/job-list-view.ts`](../../src/lib/job-list-view.ts) | scheduleSummary(job: Pick<typJob, "autoSync">) - 자동 실행 요약. 꺼져 있으면 null, 켜져 있으면 "30분마다 · 다음 11-02 10:30", "매일 09:00 · 다음 …", "매주 월·수 09:00 · 다음 …". |
 | `freshPreview` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | freshPreview(...) - 지금 비교 결과 뒤에 끝난 이 작업의 미리보기(없으면 null). startedAt >= compare.createdAt |
-| `planFooterText` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | planFooterText(...) - footer의 계획 상태 한 줄. 비교 결과가 없으면 null. `비교 MM-DD HH:mm:ss · 걸린 시간` + 계획 상태(낡음이면 다시 비교 안내, |
+| `planFooterText` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | planFooterText(...) - footer의 계획 상태 한 줄. 비교 결과가 없으면 null. `비교 완료 MM-DD HH:mm:ss · 걸린 시간` + (낡음이면 다시 비교 안내, 아니면 `비교 완료 후 N분 유효` + 계획 상태). |
 | `previewNotice` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | previewNotice(...) - 안내 줄의 미리보기 한 줄. 비교 결과가 없으면 null. 진행 중 → info "미리보기 중(파일은 바꾸지 않음)" |
 | `relativeTimeText` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | relativeTimeText(iso: string, nowMs: number) - "방금"(<1분) / "N분 전"(<60분) / formatLocalDateTime |
 | `runBarText` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | runBarText(i: itfRunBarInput) - 하단 실행 막대 문장. 비교 결과 있음 → headline = realRunConfirmText(" (총 …)" 없이), |
 | `runPanelShown` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | runPanelShown(...) - 오른쪽(탭 본문)에 실행 진행·결과를 보여야 하는지. 우선순위: 이 작업 실제 실행 진행 중 → true / 이 작업 비교 진행 중 → false / |
-| `syncButtonText` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | syncButtonText(i: itfRunBarInput & { realReady: boolean }) - toolbar의 [동기화] 단추 문구와 비활성 여부. 비교 결과 없음 → "동기화 — 먼저 [비교]를 누르세요"(꺼짐). |
+| `syncButtonText` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | syncButtonText(i: itfRunBarInput & { realReady: boolean }) - toolbar의 실행 단추(#job-sync) 문구와 비활성 여부. 비교 결과 없음 → "동기화 — 먼저 [비교]를 누르세요"(꺼짐). 복사 작업이면 "복사"로 시작한다. |
 | `pathKindBadge` | [`src/lib/path-display.ts`](../../src/lib/path-display.ts) | pathKindBadge(raw: string) - 입력 원문의 배지. 빈 값은 null, 형식 오류는 { text: "형식 오류", kind: null } |
 | `shortenPath` | [`src/lib/path-display.ts`](../../src/lib/path-display.ts) | shortenPath(path: string, max = 36) - 긴 경로를 가운데를 "…"로 줄여 앞뒤를 남긴다(작업 목록 표시용). max 이하면 그대로. 앞 ceil((max-1)/2)자, 뒤 floor((max-1)/2)자를 남긴다. |
 | `browserChild` | [`src/lib/remote-browser.ts`](../../src/lib/remote-browser.ts) | browserChild(...) - 현재 경로 아래 폴더 이름 하나를 덧붙인 경로. 이름이 안전하지 않거나 기준 밖이면 null |
@@ -105,7 +105,7 @@
 | `appendTail` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | appendTail(...) - 로그 tail 뒤에 줄을 붙이고 최근 max줄만 남긴다(새 배열) |
 | `canStartRun` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | canStartRun(input: itfCanStartRunInput) - 미리보기·실제 실행 버튼 가능 여부와 이유. 공통: 저장 안 됨 → 미저장 변경 → 경로 오류 → 비교 중 → 실행 중. |
 | `deleteConfirmInfo` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | deleteConfirmInfo(...) - 삭제 확인 모달에 보일 수와 대량 여부 (main 재검증과 같은 isLargeDelete) |
-| `deleteDirSamples` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | deleteDirSamples(result: itfCompareResult, limit = 20) - 삭제 예정(대상에만 있음) 폴더 샘플. 경로 오름차순으로 최대 limit개 (전체 범위만) |
+| `deleteDirSamples` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | deleteDirSamples(result: itfCompareResult, limit = 20) - 삭제 예정(대상에만 있음) 폴더 샘플. 경로 오름차순으로 최대 limit개 |
 | `deleteSamples` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | deleteSamples(result: itfCompareResult, limit = 20) - 삭제 예정(대상에만 있음) 파일 샘플. 비교 결과 순서(경로 오름차순)로 최대 limit개 |
 | `dryRunHeadline` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | dryRunHeadline(s: itfDryRunSummary) - dry-run 요약 한 줄. 예: "실행하면 대상에 3개 복사(24 B), 1개 수정시간만 맞춤, 2개 삭제" |
 | `etaText` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | etaText(stats: typRunStats \| null, live: boolean) - 남은 시간 칸 문구(INT-004 FR-10). 진행 중일 때만 "계산 중"·계산값을 보여 준다 |
@@ -129,7 +129,7 @@
 | `busyMessageFor` | [`src/main/services/activity-lock.ts`](../../src/main/services/activity-lock.ts) | busyMessageFor(...) - BUSY 안내 문구. 작업 이름을 찾지 못하면 "다른 작업을"으로 쓴다. 예: "‘백업’ 작업을 실행하는 중입니다. 끝나거나 취소한 뒤 다시 시도하세요." |
 | `buildBackupSubdir` | [`src/main/services/backup-dir.ts`](../../src/main/services/backup-dir.ts) | buildBackupSubdir(at: Date, jobId: string) - 실행별 하위 폴더 이름. 예: 2026-11-02_103000_1a2b3c4d |
 | `nextBackupTime` | [`src/main/services/backup-dir.ts`](../../src/main/services/backup-dir.ts) | nextBackupTime(now: Date, last: Date \| null) - 이번 실행의 백업 시각. last(같은 프로세스에서 마지막으로 쓴 시각)가 없거나 now가 초 단위로 더 늦으면 now, 아니면(같은 초·시계가 뒤로 감) last + 1초. 초 아래는 버린다. |
-| `commandPreview` | [`src/main/services/command-preview.ts`](../../src/main/services/command-preview.ts) | commandPreview(job: typJob, settings: typSettings) - 작업의 비교·동기화 명령을 만든다. 표시용이며 실행하지 않는다. @param job 저장된 작업 |
+| `commandPreview` | [`src/main/services/command-preview.ts`](../../src/main/services/command-preview.ts) | commandPreview(job: typJob, settings: typSettings) - 작업의 비교·실행(복사 또는 동기화) 명령을 만든다. 표시용이며 실행하지 않는다. @param job 저장된 작업 |
 | `checkDestProbe` | [`src/main/services/compare-service.ts`](../../src/main/services/compare-service.ts) | checkDestProbe(p: itfParsedPath, probe: itfPathProbe) - 대상 폴더 확인 결과 판정. 대상이 없으면 true(빈 목록으로 비교). 접근할 수 없거나 파일이면 막는다 |
 | `checkSourceProbe` | [`src/main/services/compare-service.ts`](../../src/main/services/compare-service.ts) | checkSourceProbe(p: itfParsedPath, probe: itfPathProbe) - 원본 폴더 확인 결과 판정(비교·OS 예약 경로 사전 확인 공용). 읽을 수 없거나 없거나 폴더가 아니면 던진다. 로컬·UNC는 폴더를 열어 본 경우만 통과(시간 초과·확인 대기 중이면 막는다). |
 | `resolveEffectiveExcludes` | [`src/main/services/effective-excludes.ts`](../../src/main/services/effective-excludes.ts) | resolveEffectiveExcludes(...) - 공통 함수/유틸리티 |
@@ -168,6 +168,7 @@
 | `computePlanToken` | [`src/main/services/plan-token.ts`](../../src/main/services/plan-token.ts) | computePlanToken(input: itfPlanTokenInput) - sha256(고정 순서 배열의 JSON) hex 앞 32자 |
 | `autoSyncCount` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | autoSyncCount(usage: itfRemoteUsage) - 삭제 확인 창의 버튼 문구에 쓰는 수 |
 | `mergeRemoteParameters` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | mergeRemoteParameters(...) - providers 정의에 맞춰 값·비밀을 합치고 모양을 검사한다. 문제가 있으면 VALIDATION |
+| `countResidualDirs` | [`src/main/services/residual-dirs.ts`](../../src/main/services/residual-dirs.ts) | countResidualDirs(input: itfCountResidualInput) - 지우려던 폴더 중 대상에 아직 있는 수(읽기 전용 lsjson). 확인하지 못했으면 null |
 | `etaTotals` | [`src/main/services/run-eta.ts`](../../src/main/services/run-eta.ts) | etaTotals(...) - FR-2: 계획과 rclone stats로 분모를 정한다. - 계획이 있으면 처음부터 확정으로 본다(비교와 실행 사이에 늘어난 값은 max로 따라간다). |
 | `nextEta` | [`src/main/services/run-eta.ts`](../../src/main/services/run-eta.ts) | nextEta(...) - FR-1~FR-8: 이번 stats와 이전 평활 상태로 다음 상태·표시값을 낸다. - `prev`가 null이면 이번 stats가 단계의 첫 줄이다(FR-9: 단계마다 새 상태). |
 | `rawEtaSeconds` | [`src/main/services/run-eta.ts`](../../src/main/services/run-eta.ts) | rawEtaSeconds(stats: typRunStats, totals: itfEtaTotals) - FR-3~FR-5, FR-7, FR-8: 원시 남은 시간(초). - 전체 파일·바이트가 모두 0이면 바꿀 것이 없으므로 null(화면 "-", FR-8). |
@@ -177,7 +178,7 @@
 | `autoOutcomeNotice` | [`src/main/services/scheduler.ts`](../../src/main/services/scheduler.ts) | autoOutcomeNotice(o: itfAutoOutcome) - 자동 실행 결과 알림 문구(작업 이름·수만). noop이면 null |
 | `createDefaultSettings` | [`src/shared/defaults.ts`](../../src/shared/defaults.ts) | createDefaultSettings() - 공통 함수/유틸리티 |
 | `createJobDraft` | [`src/shared/defaults.ts`](../../src/shared/defaults.ts) | createJobDraft(settings: typSettings) - 설정의 기본 옵션으로 빈 Job 초안을 만든다. 화면의 "새 작업"에서 쓴다. |
-| `diffFileLists` | [`src/shared/diff-engine.ts`](../../src/shared/diff-engine.ts) | diffFileLists(...) - dirs가 null이면 파일만 범위(폴더 수 0, dirChanges []). dirs가 있으면 원본 폴더가 대상 파일(또는 그 반대)과 겹치는 곳을 충돌로 더하고, |
+| `diffFileLists` | [`src/shared/diff-engine.ts`](../../src/shared/diff-engine.ts) | diffFileLists(...) - dirs가 null이면 폴더를 보지 않는다(폴더 수 0, dirChanges []). dirs가 있으면 원본 폴더가 대상 파일(또는 그 반대)과 겹치는 곳을 충돌로 더하고, |
 | `emptySummary` | [`src/shared/diff-engine.ts`](../../src/shared/diff-engine.ts) | emptySummary() - 공통 함수/유틸리티 |
 | `buildFilterFileContent` | [`src/shared/exclude-patterns.ts`](../../src/shared/exclude-patterns.ts) | buildFilterFileContent(patterns: readonly string[]) - 적용 순서 패턴 → 필터 파일 내용(LF, 마지막 LF). 패턴이 없으면 null (INT-007 FR-1·2) |
 | `excludesSaveIssue` | [`src/shared/exclude-patterns.ts`](../../src/shared/exclude-patterns.ts) | excludesSaveIssue(jobOnly: readonly string[], libraryCount: number) - 작업 저장 전 제외 패턴 합계 검사. 문제가 없으면 null (공용 + 작업 전용 > EXCLUDES_TOTAL_MAX) |
@@ -222,7 +223,8 @@
 | `isLargeDelete` | [`src/shared/run-gates.ts`](../../src/shared/run-gates.ts) | isLargeDelete(...) - 대량 삭제인지(S11). deleteFiles > 기준 개수 또는 대상 파일 수 대비 비율 > 기준 %. 대상 파일이 0개인데 삭제가 있으면(있을 수 없는 계획) 대량으로 본다. |
 | `needsPreflight` | [`src/shared/run-gates.ts`](../../src/shared/run-gates.ts) | needsPreflight(...) - 실제 sync 직전에 사전 확인 dry-run을 할지: sync + 삭제(파일 또는 폴더) 있음 + 작업 옵션 켜짐 |
 | `checkPreflight` | [`src/shared/run-plan.ts`](../../src/shared/run-plan.ts) | checkPreflight(...) - 실제 sync 직전 사전 확인(dry-run)이 계획과 같은지 (MVP_SPEC §8.4, S14). matchPlanWithDryRun + stats.deletes == 계획 삭제 수 + stats.errors == 0. stats가 없으면 불일치로 본다. |
-| `expectedDeleteDirs` | [`src/shared/run-plan.ts`](../../src/shared/run-plan.ts) | expectedDeleteDirs(summary: itfCompareSummary, mode: typRunMode) - 실행하면 대상에서 지울 폴더 수 (전체 범위 sync만, 확인한 수와 맞춰 본다) |
+| `compareListsDirs` | [`src/shared/run-plan.ts`](../../src/shared/run-plan.ts) | compareListsDirs(job: Pick<typJob, "mode" \| "scope">) - 비교에서 폴더 목록도 읽는지(전체 범위 또는 sync) |
+| `expectedDeleteDirs` | [`src/shared/run-plan.ts`](../../src/shared/run-plan.ts) | expectedDeleteDirs(summary: itfCompareSummary, mode: typRunMode) - 실행하면 대상에서 지울 폴더 수 (sync만, 확인한 수와 맞춰 본다) |
 | `expectedDeletes` | [`src/shared/run-plan.ts`](../../src/shared/run-plan.ts) | expectedDeletes(summary: itfCompareSummary, mode: typRunMode) - 실행하면 대상에서 지울 파일 수 (실제 실행 전 확인한 수와 맞춰 본다) |
 | `hasPlannedChanges` | [`src/shared/run-plan.ts`](../../src/shared/run-plan.ts) | hasPlannedChanges(...) - 실행하면 바뀌는 것이 있는지(자동 noop·수동 "바꿀 것 없음" 판정, INT-003 FR-33). 대상이 빈 폴더를 만들 수 없으면(false) 폴더 생성은 세지 않는다(실행해도 생기지 않아 매번 남음). |
 | `matchPlanWithDryRun` | [`src/shared/run-plan.ts`](../../src/shared/run-plan.ts) | matchPlanWithDryRun(plan: typRunPlan, dry: itfDryRunSummary) - 계획(비교)과 dry-run 결과가 같은 일을 하는지 |
@@ -377,6 +379,7 @@
 | `itfRemoteConfigServiceDeps` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | interface itfRemoteConfigServiceDeps - 인터페이스 정의 |
 | `itfRemoteOpsDeps` | [`src/main/services/remote-ops.ts`](../../src/main/services/remote-ops.ts) | interface itfRemoteOpsDeps - 인터페이스 정의 |
 | `itfRemoteServiceDeps` | [`src/main/services/remote-service.ts`](../../src/main/services/remote-service.ts) | interface itfRemoteServiceDeps - 인터페이스 정의 |
+| `itfCountResidualInput` | [`src/main/services/residual-dirs.ts`](../../src/main/services/residual-dirs.ts) | interface itfCountResidualInput - 인터페이스 정의 |
 | `itfEtaState` | [`src/main/services/run-eta.ts`](../../src/main/services/run-eta.ts) | interface itfEtaState - 인터페이스 정의 |
 | `itfEtaStep` | [`src/main/services/run-eta.ts`](../../src/main/services/run-eta.ts) | interface itfEtaStep - 인터페이스 정의 |
 | `itfEtaTotals` | [`src/main/services/run-eta.ts`](../../src/main/services/run-eta.ts) | interface itfEtaTotals - 인터페이스 정의 |
@@ -394,7 +397,8 @@
 | `itfSchedulerTimers` | [`src/main/services/scheduler.ts`](../../src/main/services/scheduler.ts) | interface itfSchedulerTimers - 인터페이스 정의 |
 | `itfWslDeps` | [`src/main/services/wsl.ts`](../../src/main/services/wsl.ts) | interface itfWslDeps - 인터페이스 정의 |
 | `itfDiffOptions` | [`src/shared/diff-engine.ts`](../../src/shared/diff-engine.ts) | interface itfDiffOptions - 인터페이스 정의 |
-| `itfDirLists` | [`src/shared/diff-engine.ts`](../../src/shared/diff-engine.ts) | interface itfDirLists - 전체 범위의 폴더 목록(lsjson IsDir 항목의 Path) |
+| `itfDirActions` | [`src/shared/diff-engine.ts`](../../src/shared/diff-engine.ts) | interface itfDirActions - 실행이 실제로 하는 폴더 변화만 센다(충돌·대소문자 검사에는 영향 없음) |
+| `itfDirLists` | [`src/shared/diff-engine.ts`](../../src/shared/diff-engine.ts) | interface itfDirLists - 전체 범위·sync의 폴더 목록(lsjson IsDir 항목의 Path) |
 | `typDiffResult` | [`src/shared/diff-engine.ts`](../../src/shared/diff-engine.ts) | type typDiffResult - 타입 별칭 정의 |
 | `typErrorCode` | [`src/shared/errors.ts`](../../src/shared/errors.ts) | type typErrorCode - 타입 별칭 정의 |
 | `typAbnormalExit` | [`src/shared/exit-code.ts`](../../src/shared/exit-code.ts) | type typAbnormalExit - 코드만 본 분류. 오류 줄·Go 충돌 표지는 decideRunOutcome이 함께 판단한다 |
@@ -497,7 +501,7 @@
 | `itfCompareSummary` | [`src/shared/types/compare.ts`](../../src/shared/types/compare.ts) | interface itfCompareSummary - 인터페이스 정의 |
 | `itfDiffEntry` | [`src/shared/types/compare.ts`](../../src/shared/types/compare.ts) | interface itfDiffEntry - 인터페이스 정의 |
 | `itfDiffSide` | [`src/shared/types/compare.ts`](../../src/shared/types/compare.ts) | interface itfDiffSide - 인터페이스 정의 |
-| `itfDirChange` | [`src/shared/types/compare.ts`](../../src/shared/types/compare.ts) | interface itfDirChange - 전체 범위의 폴더 변화(파일 5상태와 섞지 않는다, spec Q4) |
+| `itfDirChange` | [`src/shared/types/compare.ts`](../../src/shared/types/compare.ts) | interface itfDirChange - 전체 범위·sync의 폴더 변화(파일 5상태와 섞지 않는다, spec Q4) |
 | `itfFileMeta` | [`src/shared/types/compare.ts`](../../src/shared/types/compare.ts) | interface itfFileMeta - lsjson 한 항목에서 비교에 쓰는 값만 남긴 것 |
 | `typCompareEventPhase` | [`src/shared/types/compare.ts`](../../src/shared/types/compare.ts) | type typCompareEventPhase - 진행 이벤트 단계(종료 3종 포함) |
 | `typComparePhase` | [`src/shared/types/compare.ts`](../../src/shared/types/compare.ts) | type typComparePhase - 비교 진행 단계: 경로 확인 → 목록 읽기 → 차이 계산 |

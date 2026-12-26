@@ -306,6 +306,30 @@ export function decideRunOutcome(input: itfRunOutcomeInput): itfRunOutcome {
     });
 }
 
+export interface itfResidualDirsInput {
+    /** 지우려 했지만 대상에 남은 폴더 수 */
+    residualDirs: number;
+    hasExcludes: boolean;
+    skipLinks: boolean;
+}
+
+/** 성공한 sync에 남은 폴더가 있으면 dir_not_empty 진단을 붙인다. 상태는 바꾸지 않는다 */
+export function withResidualDirs(outcome: itfRunOutcome, i: itfResidualDirsInput): itfRunOutcome {
+    if (outcome.status !== "success" || i.residualDirs <= 0) return outcome;
+    const prev = outcome.deleteDiagnostic;
+    return {
+        ...outcome,
+        deleteDiagnostic: {
+            reasons: [...(prev?.reasons ?? []), "dir_not_empty"],
+            skippedFilesByIoError: prev?.skippedFilesByIoError ?? false,
+            skippedDirsByIoError: prev?.skippedDirsByIoError ?? false,
+            hasExcludes: i.hasExcludes,
+            skipLinks: i.skipLinks,
+            residualDirs: i.residualDirs,
+        },
+    };
+}
+
 export interface itfTasklistRow {
     imageName: string;
     pid: number;

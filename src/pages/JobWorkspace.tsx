@@ -1,5 +1,5 @@
 /**
- * 선택한 작업 화면: header(제목·mode·상태 배지, 편집·복제·삭제·⋯, 경로 줄) → toolbar(비교·동기화)
+ * 선택한 작업 화면: header(제목·mode·상태 배지, 편집·복제·삭제·⋯, 경로 줄) → toolbar(비교·복사 또는 동기화)
  * → 안내 줄(previewNotice·빈 폴더 불가 안내) → 실행 배너(#job-run-panel) → 밑줄 탭(파일 목록·기록) → footer(비교 시각·계획 상태).
  * 파일 목록(CompareView)과 실행 진행·결과(RunView kind="real")를 탭 본문에 두고, 실행 중에는 toolbar 아래
  * 실행 배너에 공통 중지(JobActivityBar)·진행률·남은 시간과 ‘진행 글 보기’를 둔다.
@@ -32,7 +32,7 @@ import {
 } from "@/lib/compare-view";
 import { isOsTaskMissing, missingRemoteNames } from "@/lib/job-list-view";
 import { planFooterText, previewNotice, runPanelShown, syncButtonText } from "@/lib/job-steps";
-import { activityStop, canStartRun, etaText, progressPercent } from "@/lib/run-view";
+import { activityStop, canStartRun, etaText, MODE_VERB, progressPercent } from "@/lib/run-view";
 import { useRunFlow } from "@/lib/use-run-flow";
 import { createDefaultSettings } from "@/shared/defaults";
 import { scheduleText } from "@/shared/schedule";
@@ -207,7 +207,7 @@ export default function JobWorkspace() {
         if (r.ok) pushToast("success", `‘${job.name}’ 작업을 지웠습니다.`);
         else pushToast("error", r.error.message);
     };
-    /** 터미널 명령 복사(비교·동기화). 실패는 notice로 알린다 */
+    /** 터미널 명령 복사(비교·실행). 실패는 notice로 알린다 */
     const f_CopyCommand = async (kind: "compare" | "sync") => {
         if (!job) return;
         try {
@@ -215,7 +215,9 @@ export default function JobWorkspace() {
             await unwrap(getApi().app.copyText(kind === "compare" ? cmds.compare : cmds.sync));
             pushToast(
                 "success",
-                kind === "compare" ? "비교 명령을 복사했습니다." : "동기화 명령을 복사했습니다.",
+                kind === "compare"
+                    ? "비교 명령을 복사했습니다."
+                    : `${MODE_VERB[job.mode]} 명령을 복사했습니다.`,
             );
         } catch (error) {
             pushToast("error", errorText(error));
@@ -268,7 +270,7 @@ export default function JobWorkspace() {
             title: dryReason ?? "rclone이 할 일을 미리 봅니다(파일은 바꾸지 않음).",
         },
         { label: "비교 명령 복사", onSelect: h_CopyCompare },
-        { label: "동기화 명령 복사", onSelect: h_CopySync },
+        { label: `${MODE_VERB[job?.mode ?? "sync"]} 명령 복사`, onSelect: h_CopySync },
     ];
 
     return (

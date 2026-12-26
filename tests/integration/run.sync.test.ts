@@ -31,7 +31,7 @@ afterAll(() => {
     rmSync(root, { recursive: true, force: true });
 });
 
-/** 원본: same·changed(새로움)·sub/new, 대상: same·changed·extra·gone/old (sync 삭제 2개) */
+/** 원본: same·changed(새로움)·sub/new, 대상: same·changed·extra·gone/old (sync 삭제 파일 2개·폴더 1개) */
 function f_Tree(name: string): { src: string; dst: string } {
     const src = join(root, name, "src");
     const dst = join(root, name, "dst");
@@ -50,12 +50,18 @@ describe.skipIf(!HAS_RCLONE)("sync 실행 (실제 rclone, 임시 폴더)", () =>
         const { src, dst } = f_Tree("a");
         const env = await makeEnv({ root, conf, source: src, destination: dst, mode: "sync" });
         const cmp = await env.compare.run(env.job.id);
-        expect(cmp.summary).toMatchObject({ createFiles: 1, updateFiles: 1, deleteFiles: 2 });
+        expect(cmp.summary).toMatchObject({
+            createFiles: 1,
+            updateFiles: 1,
+            deleteFiles: 2,
+            deleteDirs: 1,
+        });
         const { runId } = await env.runs.start({
             jobId: env.job.id,
             dryRun: false,
             planToken: cmp.planToken,
             confirmedDeletes: 2,
+            confirmedDeleteDirs: 1,
             confirmLargeDeletes: true,
         });
         const { record } = await env.waitFinished(runId);
@@ -80,6 +86,7 @@ describe.skipIf(!HAS_RCLONE)("sync 실행 (실제 rclone, 임시 폴더)", () =>
             dryRun: false,
             planToken: cmp.planToken,
             confirmedDeletes: 2,
+            confirmedDeleteDirs: 1,
             confirmLargeDeletes: true,
         });
         const { record } = await env.waitFinished(runId);
@@ -112,6 +119,7 @@ describe.skipIf(!HAS_RCLONE)("sync 실행 (실제 rclone, 임시 폴더)", () =>
             dryRun: false,
             planToken: cmp.planToken,
             confirmedDeletes: 2,
+            confirmedDeleteDirs: 1,
             confirmLargeDeletes: true,
         });
         const { record } = await env.waitFinished(runId);

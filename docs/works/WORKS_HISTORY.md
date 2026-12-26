@@ -372,3 +372,19 @@
 - 사용자 추가 요청(화면 문제 2건): 상세 모달 가로 넘침(내용 748/표시 559 → 743/743)과 이중 스크롤 해소(`size="wide"`, 최소 폭 제거, dialog 테두리만큼 본문 높이 보정). 자동 기록 목록의 걸린 시간·내용 열이 가로 스크롤 없이 보이게 함(1015/714 → 714/714, 고정 열 폭).
 - T-06 테스트·문서·검증: 신규 `tests/e2e/auto-history.spec.ts`(1280x800·960x640 넘침 단언 포함)·`tests/unit/renderer/auto-history-store.test.ts`, 기존 단위·통합 테스트 갱신, `MVP_SPEC.md`·`COMPONENTS.md`·`CHANGELOG.md` 동기화. Windows 검증(화면 수정 후): `check`(90파일 1,535)·`format:check`(409파일)·`test:e2e`(30, 콘솔 오류 0)·`build:win`(0.1.92) 통과. `test:int`(80 pass/19 skip, 외부 환경 미설정)는 화면 수정 전 실행이며 이후 main 코드 변경 없음.
 - 정합성(조건부-실행): 1차 FAIL(`MVP_SPEC.md`·`COMPONENTS.md`의 옛 `noop` 서술, 코드 결함 0) → 문서 수정 → 새 세션 재판정 PASS_WITH_NOTES. 후속 후보: 다른 긴 모달의 `ZBCModal` 테두리 2px 스크롤바 겹침, 작업 필터의 긴 이름 잘림, 고빈도 `noop`의 `historyLimit` 점유.
+
+[TASK_041] : (2026-12-26) [INT-20261225-220518 sync 시 대상 폴더의 삭제 대상 파일·폴더 잔류 해소] (관련 Intent: INT-20261225-220518)
+- Step 1 실측: `rclone-probes.mjs` `stale-delete`에 S6(`stale-notempty-{excl,junction}-{dryrun,real,debug}`)를 추가하고 `rclone-notes.md` #65에 기록. rclone은 비지 않은 폴더를 못 지워도 exit 0·`errors: 0`이고, `deletedDirs`는 지운 수가 아니라 시도한 수이며, 실패 사유는 `-vv` debug 줄에만 나온다.
+- 감지 방식 변경: 처음 정한 "`stats.deletedDirs` < 계획 폴더 수"·`-v` 로그 패턴으로는 남은 폴더를 찾을 수 없어, 실행 뒤 대상 폴더 목록 대조로 바꾸고 spec을 고쳤다. `-vv`는 로그가 크게 늘어 쓰지 않는다.
+- Step 2~3 비교·게이트: 새 작업 기본 `scope: "all"`(저장 스키마 기본 `files` 유지). `run-plan.ts` `compareListsDirs`로 sync는 `파일만` 범위여도 폴더 목록을 읽고, `diffFileLists` `dirActions`로 `createDirs`는 0, `deleteDirs`는 그대로 센다. 빈 폴더를 만들 수 없는 대상의 sync는 `deleteDirs` 0. 사전 확인도 폴더 삭제 수를 맞춰 본다.
+- Step 4 남은 폴더 안내: `removedDirPath`(로그) → `buildLsjsonDirsArgs`·신규 `residual-dirs.ts` `countResidualDirs`(읽기 전용, 실행 락 안) → `withResidualDirs`가 `success`를 유지한 채 `dir_not_empty` 진단(`residualDirs`·`hasExcludes`·`skipLinks`)을 붙인다. 확인 실패·취소는 진단만 생략. 실행 화면·이력·토스트·자동 실행 알림(`warning`)에 표시.
+- Step 5 복사 라벨: `MODE_VERB`를 재사용해 실행 단추·비교 완료 안내·`⋯` 메뉴·토스트·내용 비교 문구를 작업 방식에 맞췄다(`#job-sync` ID 유지).
+- Step 6~7 테스트·문서: 단위·통합·E2E 갱신과 `residual-dirs.test.ts` 신규, `compare-copy.spec.ts`에 copy·sync의 명령 복사 라벨·토스트 확인 추가. `CHANGELOG.md`·`MVP_SPEC.md`·`COMPONENTS.md` 동기화.
+- 동작 변화: 기존 `파일만` 자동 sync는 대상 전용 폴더가 있고 `allowDeletes`가 꺼져 있으면 실행 전체가 차단된다(전에는 허용 없이 폴더를 지움). 지울 수 없는 폴더는 매번 계획에 다시 잡혀 자동 실행마다 경고한다. `파일만` sync도 빈 폴더까지 이름 충돌(폴더↔파일, 대소문자만 다른 폴더)을 검사해 새로 차단될 수 있다.
+- 미확인: 심볼릭 링크는 만들 권한이 없어(EPERM) junction으로 대신 실측했고 같은 동작인지 확인하지 못했다. 빈 폴더를 만들 수 없는 remote(S3·GCS 등)의 sync 폴더 삭제 0 처리는 rclone 소스 읽기와 단위 테스트로만 확인했고 실제 remote로 실행하지 않았다.
+- 후속 후보: 지울 수 없는 폴더의 자동 실행 반복 경고, 남은 폴더 조회의 시간 한도 30분(`RCLONE_TIMEOUTS.compare`를 그대로 써서 목록이 느린 대상은 완료 표시와 실행 락 해제가 그만큼 늦어질 수 있음).
+- 독립 검증(Windows, Tier 3) Pass: `pnpm run check`(91파일 1,575)·`pnpm run format:check`·`pnpm run test:int`(84 pass/19 skip)·`pnpm run test:e2e`(31건)·`pnpm run build:win` 통과. 추가 실험으로 무작위 트리 60개에서 남은 폴더 감지 오탐·미탐 0.
+- 검증 뒤 보완: `CHANGELOG.md`에 `파일만` sync의 폴더 이름 충돌 차단을 추가하고, `empty-dirs.spec.ts`에 `파일만` sync 빈 폴더 삭제 E2E 1건을 추가했다(AC-02). 이 spec 2건(콘솔 오류 0)·`check`(91파일 1,575)·`format:check`(411파일) 통과. 추가 뒤 전체 `test:e2e`를 다시 실행해 32건 통과.
+- 문서 보완: `README.md`(새 작업 기본 범위, 모드별 단추 이름, `파일만` sync의 폴더 삭제 계획·확인, 빈 폴더 지원 조회, 남은 폴더 경고, 비교 유효 시간 30분)와 `MVP_SPEC.md`(copy 작업의 "복사" 표시, footer 문구, 남은 폴더 확인)를 코드에 맞췄다. 폴더 비교를 전체 범위 전용으로 적거나 copy 단추를 "동기화"로 적은 주석·테스트 이름·`COMPONENTS.md` 설명도 고쳤다(로직 변경 없음).
+- 정합성 검증: 1차·2차는 문서 불일치로 FAIL → 수정, 재판정에서 FR·AC 전부 PASS·문구 2건 지적 → 수정, 최종 확인 `PASS_WITH_NOTES`(차단 결함 0건, 비차단 N-1: `drive-app.mjs:700`의 개발용 출력 라벨 문구). 수정 요청 2회 사용. 마지막 주석 수정 뒤에는 `check`·`format:check`만 재실행. `smoke:installer`는 실행하지 않음.
+- 상태: done 전이 완료, 상세 `docs/intent/done/INT-20261225-220518-sync-residual-delete-fix/result.md`.

@@ -7,6 +7,7 @@ import {
     createDryRunCollector,
     decideRunOutcome,
     parseTasklistCsv,
+    withResidualDirs,
     type itfRunOutcomeInput,
 } from "@/main/parsers/run-output";
 import { checkPreflight } from "@/shared/run-plan";
@@ -520,6 +521,34 @@ describe("decideRunOutcome 삭제 잔류 진단 (INT-20261213-214800)", () => {
                 skippedDeleteFiles: true,
             }).deleteDiagnostic,
         ).toBeUndefined();
+    });
+});
+
+describe("withResidualDirs (INT-20261225-220518)", () => {
+    const ctx = { residualDirs: 2, hasExcludes: true, skipLinks: false };
+
+    it("성공 + 남은 폴더 → status는 success 그대로, dir_not_empty 진단", () => {
+        expect(withResidualDirs({ status: "success", error: null }, ctx)).toEqual({
+            status: "success",
+            error: null,
+            deleteDiagnostic: {
+                reasons: ["dir_not_empty"],
+                skippedFilesByIoError: false,
+                skippedDirsByIoError: false,
+                hasExcludes: true,
+                skipLinks: false,
+                residualDirs: 2,
+            },
+        });
+    });
+
+    it("남은 폴더가 없거나 성공이 아니면 결과를 그대로 돌려준다", () => {
+        const ok = { status: "success" as const, error: null };
+        expect(withResidualDirs(ok, { ...ctx, residualDirs: 0 })).toBe(ok);
+        for (const status of ["partial", "failed", "canceled"] as const) {
+            const o = { status, error: null };
+            expect(withResidualDirs(o, ctx)).toBe(o);
+        }
     });
 });
 

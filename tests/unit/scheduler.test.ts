@@ -560,6 +560,37 @@ describe("clsScheduler 알림", () => {
         expect(autoOutcomeNotice({ ...base, transferStarted: false })?.level).toBe("info");
     });
 
+    it("autoOutcomeNotice: 성공이어도 남은 폴더가 있으면 warning과 안내를 붙인다", () => {
+        const base: itfAutoOutcome = {
+            runId: "r",
+            jobId: "j",
+            jobName: "n",
+            status: "success",
+            error: null,
+            plan: null,
+            stats: { transfers: 1, deletes: 2 } as itfAutoOutcome["stats"],
+            finishedAt: iso(0),
+            recorded: true,
+            transferStarted: true,
+        };
+        expect(autoOutcomeNotice(base)).toEqual({
+            level: "success",
+            message: "‘n’ 자동 실행 완료: 복사 1개, 삭제 2개",
+        });
+        const left = autoOutcomeNotice({
+            ...base,
+            deleteDiagnostic: {
+                reasons: ["dir_not_empty"],
+                skippedFilesByIoError: false,
+                skippedDirsByIoError: false,
+                hasExcludes: true,
+                residualDirs: 1,
+            },
+        });
+        expect(left?.level).toBe("warning");
+        expect(left?.message).toContain("복사 1개, 삭제 2개. 비어 있지 않은 폴더 1개가");
+    });
+
     it("autoOutcomeNotice: deleteDiagnostic이 있으면 partial·failed·canceled 알림에 핵심 원인을 덧붙인다", () => {
         const base: itfAutoOutcome = {
             runId: "r",

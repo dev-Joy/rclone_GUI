@@ -6,7 +6,7 @@
  */
 
 // ========== Internal imports ==========
-import type { typDeleteSkipReason, typRunRecord } from "@/shared/schemas/run";
+import type { typDeleteDiagnostic, typDeleteSkipReason, typRunRecord } from "@/shared/schemas/run";
 
 // ========== Types 정의 ==========
 export interface itfDeleteDiagnosticNotice {
@@ -26,6 +26,7 @@ const REASON_LABEL: Record<typDeleteSkipReason, string> = {
     io_errors_dirs: "IO 오류로 인한 폴더 삭제 생략",
     canceled: "삭제 단계 완료 전 중지",
     plan_mismatch: "계획 대비 실제 삭제 수 미달",
+    dir_not_empty: "비어 있지 않은 폴더가 남음",
 };
 
 function f_PickPrimary(reasons: readonly typDeleteSkipReason[]): typDeleteSkipReason {
@@ -33,12 +34,22 @@ function f_PickPrimary(reasons: readonly typDeleteSkipReason[]): typDeleteSkipRe
     if (reasons.includes("io_errors_files")) return "io_errors_files";
     if (reasons.includes("io_errors_dirs")) return "io_errors_dirs";
     if (reasons.includes("canceled")) return "canceled";
+    if (reasons.includes("dir_not_empty")) return "dir_not_empty";
     return "plan_mismatch";
+}
+
+/** 폴더 안에 남은 항목. 어떤 설정 때문인지 모르면 null */
+function f_LeftoverText(diag: typDeleteDiagnostic): string | null {
+    const parts: string[] = [];
+    if (diag.hasExcludes) parts.push("제외 패턴에 맞는 파일");
+    if (diag.skipLinks) parts.push("건너뛴 심볼릭 링크");
+    return parts.length === 0 ? null : parts.join("이나 ");
 }
 
 function f_DescribePrimary(
     primary: typDeleteSkipReason,
     reasons: readonly typDeleteSkipReason[],
+    diag: typDeleteDiagnostic,
 ): itfDeleteDiagnosticNotice {
     switch (primary) {
         case "max_delete_exceeded":
@@ -66,6 +77,20 @@ function f_DescribePrimary(
                 action: "다시 비교해 남은 삭제 대상을 확인한 뒤 실행하세요.",
                 shortNotice: "삭제 단계 전에 중지되어 대상에 삭제 대상이 남았을 수 있습니다.",
             };
+        case "dir_not_empty": {
+            const count = diag.residualDirs ? ` ${diag.residualDirs}개` : "";
+            const left = f_LeftoverText(diag);
+            return {
+                title: `비어 있지 않은 폴더${count}가 지워지지 않고 대상 폴더에 남았습니다.`,
+                detail: left
+                    ? `rclone은 비어 있지 않은 폴더를 지우지 않습니다. 폴더 안에 남은 것은 ${left}일 수 있습니다.`
+                    : "rclone은 비어 있지 않은 폴더를 지우지 않습니다. 폴더 안에 동기화하지 않는 항목이 남아 있을 수 있습니다.",
+                action: "대상 폴더에서 남은 항목을 직접 확인해 지우거나 제외 패턴을 조정한 뒤 다시 비교하세요.",
+                shortNotice: left
+                    ? `비어 있지 않은 폴더${count}가 지워지지 않고 대상에 남았습니다(${left}일 수 있음). 대상 폴더를 확인하세요.`
+                    : `비어 있지 않은 폴더${count}가 지워지지 않고 대상에 남았습니다. 대상 폴더를 확인하세요.`,
+            };
+        }
         case "plan_mismatch":
             return {
                 title: "계획한 삭제 수보다 적게 삭제되어 대상 폴더에 항목이 남았을 수 있습니다.",
@@ -90,7 +115,7 @@ export function describeDeleteDiagnostic(
     if (!diag || diag.reasons.length === 0) return null;
     const unique = Array.from(new Set(diag.reasons));
     const primary = f_PickPrimary(unique);
-    const base = f_DescribePrimary(primary, unique);
+    const base = f_DescribePrimary(primary, unique, diag);
     const extraReasons = unique.filter((r) => {
         if (r === primary) return false;
         if (

@@ -65,6 +65,53 @@ describe("zRunRecord deleteDiagnostic 하위 호환성", () => {
     });
 });
 
+const f_Notice = (over: Partial<typDeleteDiagnostic>) =>
+    describeDeleteDiagnostic({
+        mode: "sync",
+        dryRun: false,
+        deleteDiagnostic: { ...f_Diag(["dir_not_empty"]), ...over },
+    })!;
+
+describe("describeDeleteDiagnostic dir_not_empty (INT-20261225-220518)", () => {
+    it("남은 수와 켜진 설정에 맞는 원인·대응을 적는다", () => {
+        const both = f_Notice({ hasExcludes: true, skipLinks: true, residualDirs: 3 });
+        expect(both.title).toContain("폴더 3개");
+        expect(both.detail).toContain("제외 패턴에 맞는 파일이나 건너뛴 심볼릭 링크");
+        expect(both.action).toContain("제외 패턴을 조정");
+        expect(both.shortNotice).toContain("폴더 3개");
+
+        const excludes = f_Notice({ hasExcludes: true, skipLinks: false, residualDirs: 1 });
+        expect(excludes.detail).toContain("제외 패턴");
+        expect(excludes.detail).not.toContain("링크");
+        const links = f_Notice({ hasExcludes: false, skipLinks: true, residualDirs: 1 });
+        expect(links.detail).toContain("링크");
+        expect(links.detail).not.toContain("제외 패턴");
+    });
+
+    it("설정 정보가 없으면 일반 안내를 쓴다", () => {
+        const n = f_Notice({});
+        expect(n.title).toContain("비어 있지 않은 폴더가");
+        expect(n.detail).toContain("동기화하지 않는 항목");
+    });
+
+    it("다른 치명 원인이 있으면 그쪽이 주원인이고 함께 감지된 원인에 적는다", () => {
+        const n = f_Notice({ reasons: ["dir_not_empty", "io_errors_dirs"] });
+        expect(n.title).toContain("IO 오류");
+        expect(n.detail).toContain("비어 있지 않은 폴더가 남음");
+        expect(f_Notice({ reasons: ["plan_mismatch", "dir_not_empty"] }).title).toContain(
+            "비어 있지 않은 폴더",
+        );
+    });
+
+    it("선택 필드가 있는 진단도, 없는 예전 진단도 파싱한다", () => {
+        const diag = { ...f_Diag(["dir_not_empty"]), hasExcludes: true, residualDirs: 1 };
+        expect(zDeleteDiagnostic.parse(diag)).toEqual(diag);
+        const old = f_Diag(["io_errors_dirs"]);
+        expect(zDeleteDiagnostic.parse(old)).toEqual(old);
+        expect(zDeleteDiagnostic.safeParse({ ...diag, residualDirs: -1 }).success).toBe(false);
+    });
+});
+
 describe("describeDeleteDiagnostic", () => {
     it("copy·dryRun·진단 없음에서는 null을 반환해 오탐을 차단한다", () => {
         const diag = f_Diag(["io_errors_files"]);

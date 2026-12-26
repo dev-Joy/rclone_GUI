@@ -99,10 +99,10 @@ INT-002(`docs/intent/done/INT-002-scheduler-sqlite-ux/`)로 바뀐 항목이다.
 | 제외 패턴 (§5.2) | 작업별 `excludes`(최대 100개, 각 512자) | 공용 라이브러리 + 작업 전용. 합계 500개. IPC `excludes:list/create/update/delete`, 수정·삭제는 사용 작업 확인(`CONFIRM_REQUIRED`). 패턴이 하나라도 있으면 실행마다 `--filter-from` 임시 파일 하나로 넘긴다(모든 줄 `- <패턴>`, 끝 공백 문자는 `[<문자>]`, UTF-8 BOM 없음·LF·`wx`, 실행 뒤·시작 시 정리, `%APPDATA%\rcloneGUI\exclude-files\`). 계획 토큰에 패턴·파일 내용 스냅샷 해시 |
 | 길이 한도 | - | 경로 4096자(spec Q1), 패턴 512자, 작업 전용 100개·합계 500개, 실행 전 명령 길이 검사(`WIN_CMDLINE_MAX`) |
 | 리모트 북마크 | - | `remotes` 테이블(remote 이름 + 기준 경로 + 별칭), IPC `remotes:list/create/update/delete/test`·`rclone:listDir`. 탐색 인자 `lsjson --max-depth 1 --dirs-only --ask-password=false`(허용 명령은 늘리지 않음). 탐색·테스트는 전역 1개, 같은 remote를 비교·실행 중이면 `BUSY`. rclone.conf는 쓰지 않음 |
-| 동기화 범위 (§8.1) | 파일만 | 작업 `scope`: `files`(기본, `lsjson --files-only`) / `all`(폴더 포함 목록, copy·sync·dry-run에 `--create-empty-src-dirs`). 비교 결과 `createDirs`·`deleteDirs`·`dirChanges`, 실행 입력 `confirmedDeleteDirs`, 계획 토큰 v3에 scope·폴더 수. `--max-delete`는 파일 삭제 수만(rclone이 폴더를 세지 않음), 폴더 삭제는 확인 수·사전 확인(`remove directory`·`deletedDirs`)으로 맞춤. 자동 실행의 삭제 조건은 파일+폴더 합산 |
+| 동기화 범위 (§8.1) | 파일만 | 작업 `scope`: `all`(새 작업 기본, 폴더 포함 목록, copy·sync·dry-run에 `--create-empty-src-dirs`) / `files`(copy는 `lsjson --files-only`, sync는 폴더도 읽어 대상에만 있는 폴더를 `deleteDirs`로 세고 `createDirs`는 0). `scope`가 없는 예전 저장 작업은 `files`로 읽는다(INT-20261225-220518). 비교 결과 `createDirs`·`deleteDirs`·`dirChanges`, 실행 입력 `confirmedDeleteDirs`, 계획 토큰 v3에 scope·폴더 수. `--max-delete`는 파일 삭제 수만(rclone이 폴더를 세지 않음), 폴더 삭제는 확인 수·사전 확인(`remove directory`·`deletedDirs`)으로 맞춤. 자동 실행의 삭제 조건은 파일+폴더 합산. 성공한 sync 뒤 지우려던 폴더가 대상에 남았는지 읽기 전용 `lsjson --dirs-only`로 확인하고, 남았으면 `success`를 유지한 채 `deleteDiagnostic`(`dir_not_empty`, `residualDirs`)으로 경고한다(INT-20261225-220518) |
 | 스케줄러 (§10) | 균등 interval | `autoSync.kind`: `interval`(분)·`daily`(HH:MM)·`weekly`(요일 마스크 + HH:MM), 로컬 시각·DST(`src/shared/schedule.ts`). 시작 즉시 `nextOccurrence`로 다음 예약 선기록, 끝나면 `nextAfterFinish`(daily·weekly 성공 시 1시간 안 정시 건너뜀). 놓친 예약은 시작·재개 60초 뒤 1회. 게이트·`startAuto`는 그대로 |
 | 종료·로그인 안내 | - | 트레이 `종료`에서만 다음 예약 경고(실행 중이면 기존 확인 창만), 자동 실행을 켤 때 로그인 시 시작이 꺼져 있으면 안내 |
-| 화면 (§13) | 비교·실행·이력 탭 | 상단 막대(브랜드·rclone 상태 알약·설정) + 왼쪽 250px 작업 목록 + 오른쪽 작업 화면. 작업 화면 = header(제목·mode·상태 배지, 편집·복제·삭제·⋯, 경로 줄) → toolbar(비교·동기화) → 안내 줄 → 실행 배너(`#job-run-panel`, `JobActivityBar`의 `중지`) → 밑줄 탭(파일 목록·기록) → footer. 단계 막대·계획 패널·하단 실행 막대(`JobWorkView`·`JobStepBar`·`ComparePlanPanel`·`JobRunBar`)는 INT-008 Phase 1에서 제거. 편집·설정은 모달(`ui-store` `editor`·`settingsOpen`), 복제·삭제는 header 단추, ⋯ 메뉴는 미리보기 실행·비교/동기화 명령 복사. 작업 목록에 원본→대상·예약·최근 실행·상태 문구(`ui.showJobStatusText`), 목록 `지금 실행`은 비교 → 확인 창(`use-run-flow`) |
+| 화면 (§13) | 비교·실행·이력 탭 | 상단 막대(브랜드·rclone 상태 알약·설정) + 왼쪽 250px 작업 목록 + 오른쪽 작업 화면. 작업 화면 = header(제목·mode·상태 배지, 편집·복제·삭제·⋯, 경로 줄) → toolbar(비교·동기화, copy 작업은 비교·복사) → 안내 줄 → 실행 배너(`#job-run-panel`, `JobActivityBar`의 `중지`) → 밑줄 탭(파일 목록·기록) → footer. 단계 막대·계획 패널·하단 실행 막대(`JobWorkView`·`JobStepBar`·`ComparePlanPanel`·`JobRunBar`)는 INT-008 Phase 1에서 제거. 편집·설정은 모달(`ui-store` `editor`·`settingsOpen`), 복제·삭제는 header 단추, ⋯ 메뉴는 미리보기 실행·비교/동기화(copy 작업은 복사) 명령 복사. 작업 목록에 원본→대상·예약·최근 실행·상태 문구(`ui.showJobStatusText`), 목록 `지금 실행`은 비교 → 확인 창(`use-run-flow`) |
 | 이력 (§11.1) | `history.json` | SQLite `run_records` |
 | cron (§2.2) | Post-MVP | 매일·요일 예약은 구현, cron 표현은 계속 미지원 |
 | 패키징 (§17) | - | NSIS 설치본 하나, portable exe 없음(실행 파일 위치가 바뀌면 로그인 항목·예약 경로가 깨짐) |
@@ -145,7 +145,7 @@ INT-003 T-05(spec §4.4 FR-30~FR-33, NFR-6, §6.3, §7 E-12·E-13, AC-13)로 바
 
 | 항목 | 이 문서·이전 표 | 실제 구현 |
 | :--- | :--- | :--- |
-| 대상 빈 폴더 가능 여부 | - | 비교 결과 `destCanHaveEmptyDirs: boolean \| null`. 로컬·UNC는 조회 없이 `true`, ‘전체’ 범위의 remote 대상만 probe와 병렬로 `clsRemoteService.canHaveEmptyDirs`(Phase 3 `features` 재사용: `backend features -- <remote 루트>`, (rclone, conf, 루트) 키 캐시, 10초, 실패는 캐시 안 함) → `Features.CanHaveEmptyDirectories`. ‘파일만’ 범위 remote는 조회하지 않고 `null`(폴더 생성이 늘 0). 조회 실패·rclone 없음도 던지지 않고 `null`(지금처럼 동작, E-12). alias·union은 결과를 그대로 믿는다(E-13). 결과는 메모리에만 있고 계획 토큰·DB에 넣지 않는다 |
+| 대상 빈 폴더 가능 여부 | - | 비교 결과 `destCanHaveEmptyDirs: boolean \| null`. 로컬·UNC는 조회 없이 `true`, ‘전체’ 범위이거나 sync인 remote 대상만 probe와 병렬로 `clsRemoteService.canHaveEmptyDirs`(Phase 3 `features` 재사용: `backend features -- <remote 루트>`, (rclone, conf, 루트) 키 캐시, 10초, 실패는 캐시 안 함) → `Features.CanHaveEmptyDirectories`. ‘파일만’ 범위 copy의 remote는 조회하지 않고 `null`(폴더 생성이 늘 0). sync인데 `false`면 `deleteDirs`를 0으로 둔다(INT-20261225-220518). 조회 실패·rclone 없음도 던지지 않고 `null`(지금처럼 동작, E-12). alias·union은 결과를 그대로 믿는다(E-13). 결과는 메모리에만 있고 계획 토큰·DB에 넣지 않는다 |
 | 바꿀 것 판정 (§9.3) | 파일 생성·갱신 + 폴더 생성 + 삭제(파일·폴더) = 0 → noop | `hasPlannedChanges(plan, destCanHaveEmptyDirs)`(`src/shared/run-plan.ts`): `false`면 폴더 생성만 세지 않는다. 자동 게이트(`f_CheckAutoGate`)의 noop과 화면 `canStartRun`(실행 버튼, 결정 D-5)이 같은 함수를 쓴다. 삭제 수·`--max-delete`·사전 확인·차단 판정·main 수동 게이트(`f_CheckRealGate`)는 그대로. 다른 변경이 있으면 지금처럼 `--create-empty-src-dirs`로 실행한다(사전 확인은 폴더 생성 수를 비교하지 않음, #22) |
 | 비교 화면 (§13) | `폴더: 빈 폴더 N개 생성, …` | `false`이고 폴더 생성이 있으면 `폴더:` 줄에서 생성 문구를 빼고 `이 저장소는 빈 폴더를 만들 수 없음(N개) — …` 안내 줄(`#compare-empty-dirs-unsupported`)을 따로 둔다. 표에 폴더 행은 새로 넣지 않는다(결정 D-2). 실행 확인 문구는 `빈 폴더 N개는 만들 수 없음` |
 | 편집기 경고 | - | IPC `remotes:features`(`{ path, configPath? }` → `{ canHaveEmptyDirs }`, 락 없음, 해석 실패·설정 없음·조회 실패는 `null`, 로컬·UNC는 `true`). 편집기는 범위 ‘전체’ + remote 대상일 때만 remote 루트가 400ms 그대로면 조회하고(`useEmptyDirSupport`), `false`면 범위 아래에 경고(`#job-scope-empty-dir-warning`)만 보인다. 저장은 막지 않는다(FR-32) |
@@ -201,7 +201,7 @@ INT-008 Phase 2(비교 목록 트리·파일 줄 메뉴)와 Phase 3(작업 그�
 | :--- | :--- | :--- |
 | 진입 | 파일 행에 동작 없음(우클릭 메뉴는 `경로 복사`만) | `modified`·`onlySource`·`onlyDest` 행 **더블클릭** 또는 파일 줄 메뉴의 `원본·대상 내용 비교`(맨 위 항목)로 연다. `equal`은 "같은 파일이라 비교할 내용이 없음", `typeConflict`는 "파일과 폴더가 섞여 내용을 비교할 수 없음"으로 비활성. 키보드는 기존 Shift+F10·메뉴 키 |
 | 내용 읽기 | 없음 | 새 IPC `compare:fileDiff`(입력 `{ jobId, path }` zod `.strict()`). main은 캐시된 비교 결과에서 항목을 찾아 **각 쪽 `source.path`/`dest.path`**를 루트에 결합한 경로로 `rclone cat`을 실행한다(renderer가 준 경로를 파일 경로로 쓰지 않음). 파일당 2 MiB 상한(목록 `size`로 사전 판정, 실행은 `maxStdoutBytes = 상한+1`로 잘림 감지), 앞 8000바이트 NUL이면 바이너리, UTF-8 BOM 제거 후 엄격 UTF-8 디코딩 실패 시 EUC-KR로 다시 읽고 "인코딩: EUC-KR로 읽음" 표시, `cat` 시간 제한 60초 |
-| 화면 | 없음 | `FileDiffModal`(`ZBCModal` wide) — 왼쪽 원본·오른쪽 대상 2열, 줄 번호·가상 스크롤, 추가(초록)·삭제(빨강)·변경(노랑), 요약 `n줄 추가, m줄 삭제, k줄 변경`. 한쪽만 있으면 있는 쪽만 보이고 반대편에 "대상에 없음 — 동기화하면 새로 복사됨"/"원본에 없음 — 동기화(sync)하면 대상에서 삭제됨"(copy는 "copy는 대상에서 지우지 않음"). 줄바꿈·BOM만 다르면 그 사실만, 편집 거리 2000 초과면 "차이가 너무 많아 줄 단위 비교를 생략함"과 함께 원문만 보여 준다. 바이너리·상한 초과·읽기 실패는 그 열에 이유 문구 |
+| 화면 | 없음 | `FileDiffModal`(`ZBCModal` wide) — 왼쪽 원본·오른쪽 대상 2열, 줄 번호·가상 스크롤, 추가(초록)·삭제(빨강)·변경(노랑), 요약 `n줄 추가, m줄 삭제, k줄 변경`. 한쪽만 있으면 있는 쪽만 보이고 반대편에 "대상에 없음 — 동기화하면 새로 복사됨"(copy는 "복사하면")/"원본에 없음 — 동기화(sync)하면 대상에서 삭제됨"(copy는 "copy는 대상에서 지우지 않음"). 줄바꿈·BOM만 다르면 그 사실만, 편집 거리 2000 초과면 "차이가 너무 많아 줄 단위 비교를 생략함"과 함께 원문만 보여 준다. 바이너리·상한 초과·읽기 실패는 그 열에 이유 문구 |
 | 안전 | - | `rclone cat`은 허용 명령 목록에 추가하고 `buildCatArgs` 한 곳에서만 만든다(`--ask-password=false`, `--config` 경로, 경로는 `--` 뒤). 차단 목록·실제 전송 경로(`spawnTransfer`)·계획 토큰은 그대로이며, 캐시 결과가 없거나 항목이 없으면 `PLAN_STALE`·`NOT_FOUND`로 응답한다 |
 | 테스트 | - | 단위: 줄 diff(Myers·좌우 짝짓기·상한·5만 줄 성능), `joinRootRelative`(local·UNC·remote `name:`), `buildCatArgs`·허용 목록 스냅샷, 서비스(상한 사전 판정 cat 0회·바이너리·잘림·EUC-KR·`PLAN_STALE`·`VALIDATION`). 통합: 실제 rclone으로 텍스트·바이너리·0바이트 읽기(rclone 없으면 skip). E2E: 더블클릭·메뉴 진입·한쪽 미리보기·`equal` 비활성·콘솔 오류 0. 의존성 추가 없음 |
 
@@ -1676,7 +1676,7 @@ export interface rcloneGUIApi {
 │ Job 목록 250px │ Job Header: 제목 | mode 배지 | 상태 배지          │
 │               │             편집 | 복제 | 삭제 | ⋯                 │
 │ ● Job A       │ 경로 줄: 원본 → 대상 (mono)                        │
-│   원본 → 대상 │ 툴바: 비교 | 동기화(N개 복사·덮어씀·삭제)          │
+│   원본 → 대상 │ 툴바: 비교 | 동기화/복사(N개 복사·덮어씀·삭제)     │
 │   하위 문구   │ 안내 줄: 사전 확인·빈 폴더 불가·낡음               │
 │ ● Job B       │ 실행 배너(#job-run-panel): 진행률·남은 시간·중지   │
 │ ▾ 그룹 이름   │ 밑줄 탭: 파일 목록 | 기록                          │
@@ -1706,11 +1706,11 @@ export interface rcloneGUIApi {
 
 **작업 화면(header·toolbar·탭·footer)**
 - header: 제목·mode 배지·상태 배지(remote 없음·OS 예약 미등록)와 `편집`·`복제`·`삭제`·`⋯` 단추, 아래에 경로 줄(mono, accent 화살표). 저장 안 됨 상태는 header 배지가 아니라 작업 목록 항목(`새 작업(저장 안 됨)`)과 편집 모달에서 보인다.
-- toolbar: `비교`·`동기화`. `중지`는 실행 배너(AC-6)에 있다. 동기화 단추 문구는 `동기화: 대상에 N개 복사, N개 덮어씀, N개 삭제`이고, 비교 전에는 `동기화 — 먼저 [비교]를 누르세요`로 꺼진다.
+- toolbar: `비교`·`동기화`(copy 작업은 `복사`). `중지`는 실행 배너(AC-6)에 있다. 동기화 단추 문구는 `동기화: 대상에 N개 복사, N개 덮어씀, N개 삭제`이고, 비교 전에는 `동기화 — 먼저 [비교]를 누르세요`로 꺼진다. copy 작업은 같은 자리에 `복사: 대상에 N개 복사, N개 덮어씀`·`복사 — 먼저 [비교]를 누르세요`를 쓴다(DOM id는 `#job-sync` 그대로).
 - 안내 줄: `previewNotice`와 낡음·형식 충돌·빈 폴더 불가 안내를 toolbar 아래 한 줄씩 보인다.
 - 실행 배너(`#job-run-panel`): 비교·미리보기·실행이 진행 중일 때만 보이며 공통 중지(`JobActivityBar`)·진행률·남은 시간·`진행 글 보기`를 둔다.
-- ⋯ 메뉴: `미리보기 실행`·`비교 명령 복사`·`동기화 명령 복사`. 명령 복사는 표시·복사 전용이며 rclone을 실행하지 않는다.
-- footer: `비교 MM-DD HH:mm:ss · 걸린 시간`과 계획 상태 문구.
+- ⋯ 메뉴: `미리보기 실행`·`비교 명령 복사`·`동기화 명령 복사`(copy 작업은 `복사 명령 복사`). 명령 복사는 표시·복사 전용이며 rclone을 실행하지 않는다.
+- footer: `비교 완료 MM-DD HH:mm:ss · 걸린 시간 · 비교 완료 후 N분 유효`와 계획 상태 문구(`이 비교 결과로 동기화할 수 있습니다`, copy 작업은 `복사할 수 있습니다`). 낡았으면 유효 시간 대신 다시 비교 안내를 보인다.
 - 단계 막대·계획 패널·하단 실행 막대(워크벤치)는 두지 않는다(INT-008 Phase 1에서 제거).
 
 **작업 편집(모달)**
@@ -1997,7 +1997,7 @@ nsis:
 | R3 | rclone 버전/로그 형식 차이 | 파서 오류 | 최소 1.65, 비JSON 라인 보존, 관측 fixture 테스트, 알 수 없는 이벤트 무시 |
 | R4 | Drive modtime/해시 부재 | 잘못된 동등 판정 | tolerance 2s, 해시 옵션, size-only fallback 경고, preflight 일치 확인 |
 | R5 | 형식 충돌/케이스 충돌 | rclone이 예상과 다르게 삭제/복사 | 비교에서 차단, 수동 정리 안내 |
-| R6 | 계획 이후 데이터 변경 | 예상 밖 삭제 | stale 10분, plan token, preflight, `--max-delete` backstop |
+| R6 | 계획 이후 데이터 변경 | 예상 밖 삭제 | stale 30분(기본), plan token, preflight, `--max-delete` backstop |
 | R7 | 앱 강제 종료 시 고아 rclone | 의도치 않은 지속 동기화 | active-run.json + 시작 시 PID/이미지 확인 후 종료, interrupted 이력 |
 | R8 | JSON 저장소 손상/AV 잠금 | 설정 유실 | 원자적 쓰기, `.bak`, `.corrupt` 보존, 재시도, 사용자 알림 |
 | R9 | Electron/TS/도구 호환성 | 빌드 실패 | Electron 45/electron-vite 6/Vite 8/TS 5.9.3 고정, Phase 0 스파이크, TS 7 전환은 별도 검증 후 |

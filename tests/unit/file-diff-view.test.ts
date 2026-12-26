@@ -157,6 +157,9 @@ describe("resolveDiffView — 한쪽 이유 문구 (FR-10·FR-9)", () => {
 
         expect(view.rightNotice).toBe(ABSENT_DEST_TEXT);
         expect(view.leftNotice).toBe("");
+        expect(resolveDiffView(f_Data(f_Text(), { kind: "absent" }, "copy")).rightNotice).toBe(
+            "대상에 없음 — 복사하면 새로 복사됨",
+        );
     });
 
     it("원본이 없으면 모드에 맞는 absent 안내를 유지한다", () => {

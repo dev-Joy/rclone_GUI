@@ -65,7 +65,7 @@ export interface itfJobInput {
     destination: string;
     /** 없으면 기본값(복사) */
     mode?: "copy" | "sync";
-    /** 없으면 기본값(파일만) */
+    /** 없으면 기본값(전체) */
     scope?: "all" | "files";
 }
 

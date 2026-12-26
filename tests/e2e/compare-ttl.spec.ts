@@ -93,7 +93,7 @@ test("비교 유효 시간 표시·만료 배너 [설정 열기] 포커스·유�
         await expect(staleBanner).toHaveCount(0);
         await expect(sync).toBeEnabled();
 
-        // 31분 경과: 시간 만료 배너와 [설정 열기] 버튼 노출, 동기화 단추 비활성
+        // 31분 경과: 시간 만료 배너와 [설정 열기] 버튼 노출, 실행 단추 비활성
         await page.clock.fastForward(31 * 60_000);
         await expect(staleBanner).toBeVisible();
         await expect(staleBanner).toContainText(

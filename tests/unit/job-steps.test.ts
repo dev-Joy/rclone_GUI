@@ -393,6 +393,17 @@ describe("syncButtonText", () => {
         });
         expect(syncButtonText({ ...base, compare }).label).toBe("동기화: 바뀔 것 없음");
     });
+
+    it("복사 작업이면 세 문구 모두 복사로 시작한다 (INT-20261225-220518 AC-07)", () => {
+        const copy = { ...base, job: { ...job, mode: "copy" as const } };
+        expect(syncButtonText({ ...copy, compare: null }).label).toBe(
+            "복사 — 먼저 [비교]를 누르세요",
+        );
+        const compare = f_Result({ summary: f_Summary({ createFiles: 2, updateFiles: 0 }) });
+        expect(syncButtonText({ ...copy, compare }).label).toBe("복사: 대상에 2개 복사");
+        const none = f_Result({ summary: f_Summary({ createFiles: 0, updateFiles: 0 }) });
+        expect(syncButtonText({ ...copy, compare: none }).label).toBe("복사: 바뀔 것 없음");
+    });
 });
 
 describe("planFooterText", () => {
@@ -401,11 +412,24 @@ describe("planFooterText", () => {
     });
 
     it("비교 완료 시각·걸린 시간·유효 시간과 계획 상태를 적는다", () => {
-        const text = planFooterText({ compare: f_Result(), staleReason: null, maxAgeMinutes: 30 });
+        const text = planFooterText({
+            compare: f_Result({ mode: "sync" }),
+            staleReason: null,
+            maxAgeMinutes: 30,
+        });
         expect(text).toContain("비교 완료 ");
         expect(text).toContain(formatDuration(300));
         expect(text).toContain("비교 완료 후 30분 유효");
         expect(text).toContain("이 비교 결과로 동기화할 수 있습니다");
+    });
+
+    it("복사 비교 결과면 복사할 수 있다고 적는다", () => {
+        const text = planFooterText({
+            compare: f_Result({ mode: "copy" }),
+            staleReason: null,
+            maxAgeMinutes: 30,
+        });
+        expect(text).toContain("이 비교 결과로 복사할 수 있습니다");
     });
 
     it("낡았으면 다시 비교 안내를 쓴다", () => {

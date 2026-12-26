@@ -314,7 +314,7 @@ export interface itfRcloneGuiApi {
         cancel(runId: string): Promise<typApiResult<null>>;
         /** 앱 전역에서 진행 중인 실행(최근 로그 포함) */
         getActive(): Promise<typApiResult<itfRunSnapshot | null>>;
-        /** 터미널에서 그대로 실행할 수 있는 비교·동기화 명령(표시용, 실행하지 않음) */
+        /** 터미널에서 그대로 실행할 수 있는 비교·실행(복사 또는 동기화) 명령(표시용, 실행하지 않음) */
         command(jobId: string): Promise<typApiResult<{ compare: string; sync: string }>>;
     };
     history: {

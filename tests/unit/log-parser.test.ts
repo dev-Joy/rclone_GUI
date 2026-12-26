@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 
 // ========== Internal imports ==========
-import { detectDeleteSkip, parseLogLine } from "@/main/parsers/log-parser";
+import { detectDeleteSkip, parseLogLine, removedDirPath } from "@/main/parsers/log-parser";
 import { fixtureLines } from "./fixtures";
 
 describe("detectDeleteSkip", () => {
@@ -59,5 +59,29 @@ describe("detectDeleteSkip", () => {
                 parseLogLine('{"level":"error","msg":"Failed to copy: permission denied"}'),
             ),
         ).toBeNull();
+    });
+});
+
+const f_Paths = (name: string) =>
+    fixtureLines(name)
+        .map((l) => removedDirPath(parseLogLine(l)))
+        .filter((p) => p !== null);
+
+describe("removedDirPath", () => {
+    it("실제 실행의 폴더 삭제 시도 경로를 모은다(못 지운 old도 포함, rclone-notes #65)", () => {
+        expect(f_Paths("stale-notempty-excl-real")).toEqual(["old", "empty"]);
+        expect(f_Paths("stale-notempty-junction-real")).toEqual(["old", "empty"]);
+    });
+
+    it("dry-run 줄·raw 줄·다른 메시지·경로 없는 줄은 무시한다", () => {
+        expect(f_Paths("stale-notempty-excl-dryrun")).toEqual([]);
+        for (const line of [
+            "INFO : old: Removing directory",
+            '{"level":"info","msg":"Deleted","object":"old/gone.txt"}',
+            '{"level":"info","msg":"Removing directory"}',
+            '{"level":"info","msg":"Removing directory","object":"old","skipped":"remove directory"}',
+        ]) {
+            expect(removedDirPath(parseLogLine(line))).toBeNull();
+        }
     });
 });

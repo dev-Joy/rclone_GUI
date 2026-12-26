@@ -59,11 +59,11 @@ export interface itfCompareSummary {
     hashUnavailableFiles: number;
     /** 전체 범위에서만: 파일이 없는 원본 전용 폴더(--create-empty-src-dirs 때문에만 생김) */
     createDirs: number;
-    /** 전체 범위에서만: 대상에만 있는 폴더 전부(sync면 지워짐) */
+    /** 전체 범위 또는 sync: 대상에만 있는 폴더 전부(sync면 지워짐). 대상이 빈 폴더를 만들 수 없는 sync는 0 */
     deleteDirs: number;
 }
 
-/** 전체 범위의 폴더 변화(파일 5상태와 섞지 않는다, spec Q4) */
+/** 전체 범위·sync의 폴더 변화(파일 5상태와 섞지 않는다, spec Q4) */
 export interface itfDirChange {
     path: string;
     action: "create" | "delete";
@@ -91,13 +91,13 @@ export interface itfCompareResult {
     /**
      * 대상이 빈 폴더를 만들 수 있는지(INT-003 FR-30·FR-31). 로컬·UNC는 true,
      * remote는 backend features의 CanHaveEmptyDirectories, 조회 실패·알 수 없음은 null(지금처럼 동작).
-     * 파일만 범위의 remote 대상은 조회하지 않고 null(결정 D-3)
+     * 파일만 범위 copy의 remote 대상은 조회하지 않고 null(결정 D-3)
      */
     destCanHaveEmptyDirs: boolean | null;
     summary: itfCompareSummary;
     /** 경로 키 오름차순 */
     entries: itfDiffEntry[];
-    /** 폴더 변화, 경로 오름차순(파일만 범위면 []) */
+    /** 폴더 변화, 경로 오름차순(파일만 범위의 copy면 []) */
     dirChanges: itfDirChange[];
     warnings: string[];
     planToken: string;

@@ -141,7 +141,7 @@
 ### 23. sync는 대상에만 있는 폴더를 모두 `remove directory`로 지우고, 최종 stats `deletedDirs`가 그 수와 같다
 - 명령: 같은 폴더로 `sync [--create-empty-src-dirs] --dry-run`, 실제 sync (fixture `scope-sync-files-dryrun`·`scope-sync-all-dryrun`·`scope-sync-all-real`·`scope-sync-all-dirsonly-dryrun`)
 - 결과: `dst-only-empty`, `dst-only-nest`, `dst-only-nest/x`, `gone`(파일 삭제로 비게 되는 폴더) 4개가 `remove directory`, 최종 stats `deletedDirs: 4`. 파일 삭제가 없을 때는 3개·`deletedDirs: 3`. 양쪽에 다 있는 빈 폴더 `both-empty`는 지우지 않는다. **파일만 범위(옵션 없음)에서도 같은 4개를 지운다.**
-- 영향: 전체 범위의 `deleteDirs`는 "대상에만 있는 폴더 전부"로 세고, 사전 확인에서 dry-run의 폴더 삭제 수와 `deletedDirs`를 함께 비교한다. 파일만 범위의 삭제 확인 창에는 "대상에만 있는 빈 폴더도 지워집니다"라고 쓴다.
+- 영향: 전체 범위의 `deleteDirs`는 "대상에만 있는 폴더 전부"로 세고, 사전 확인에서 dry-run의 폴더 삭제 수와 `deletedDirs`를 함께 비교한다. 파일만 범위의 삭제 확인 창에는 "대상에만 있는 빈 폴더도 지워집니다"라고 쓴다. (2026-12-26부터 파일만 범위의 sync도 같은 방식으로 `deleteDirs`를 세고 비교한다, INT-20261225-220518)
 
 ### 24. `--exclude "skip/**"`는 lsjson 목록에서 `skip` 폴더 자체도 빼고, sync도 그 폴더를 건드리지 않는다
 - 명령: `lsjson --recursive --no-mimetype --exclude "skip/**"` (fixture `scope-lsjson-src-all`·`scope-lsjson-dst-all`)와 위 sync
@@ -389,3 +389,17 @@ probe `filter` 묶음(`node scripts/probes/rclone-probes.mjs rclone --only=filte
   - S5 전송 중 취소: `stale-cancel-after`(exit 1, 기본 `--delete-after`)는 16 MiB 전송 25% 시점 중지로 삭제 단계에 도달하지 못해 `deletes: 0`, 잔류 파일 `["big.bin.d982910c.partial","extra.txt","keep.txt","old-dir/stale.txt"]`, 폴더 `["old-dir"]`.
   - 기존 실측 fixture 9건의 `not deleting directories as there were IO errors`와 일치하며, 정상 조건의 rcloneGUI 명령 생성(`command-builder.ts`)·비교(`compare-service.ts`·`diff-engine.ts`)·실행(`run-service.ts`) 결함은 확인되지 않았다.
 - 영향: `BLOCKED_FLAGS` 안전 규칙은 유지하고, `log-parser.ts`(`detectDeleteSkip`)와 `run-output.ts`(`decideRunOutcome`)에서 IO 오류 삭제 생략·`exit 7`·취소·계획 미달을 `deleteDiagnostic`으로 기록해 `RunView`·`HistoryDetail`·토스트·자동 실행 알림에 원인과 대응을 안내하며, `RunStatsGrid`(`deletedDirs`)·`HistoryDetail`(`plan.deleteDirs`)에 폴더 삭제 수를 표시한다.
+
+## 2026-12-26 · rclone v1.75.1 · Windows 11 x64 (INT-20261225-220518 T-01: 비지 않아 남는 대상 폴더)
+
+### 65. sync는 대상 폴더를 못 지워도 exit 0·errors 0이고, `deletedDirs`는 지운 수가 아니라 시도한 수다
+- 명령: `node scripts/probes/rclone-probes.mjs --only=stale-delete`의 S6(fixture `stale-notempty-{excl,junction}-{dryrun,real,debug}`). 대상에만 있는 `old/`(`gone.txt` + 남을 항목)와 비교용 빈 폴더 `empty/`를 두고 `sync --skip-links … --max-delete 1 -v`로 실행했다. 남을 항목은 `excl`이 필터 `- node_modules/**`에 걸리는 `old/node_modules/x.js`, `junction`이 다른 폴더를 가리키는 junction `old/ln`이다. `debug`는 같은 조건에 `-vv`를 더했다.
+- 결과(실행으로 확인, 두 경우가 같음):
+  - `old/gone.txt`와 `empty/`는 지워지고 `old/`는 남는다. exit 0, `errors: 0`, `deletes: 1`.
+  - 실제 실행의 `deletedDirs`는 2로 dry-run의 2와 같다. 실제로 지운 폴더는 1개다.
+  - `-v` 로그에는 실패 줄이 없다. 남은 `old`와 지워진 `empty` 모두 info `Removing directory`(`object`가 폴더 경로, `operations.go:1138`)로만 나와 구분할 수 없다.
+  - 실패는 `-vv`의 debug 줄에만 나온다: `Failed to Rmdir: … The directory is not empty.`(`object: "old"`, `sync.go:694`), `failed to delete 1 directories`(`sync.go:704`), `deleted 1 directories`(`sync.go:707`).
+  - junction은 `--skip-links`에서 따라가지 않았다(안의 파일이 삭제 목록에 없고 그대로 남음). 건너뛰었다는 줄은 `-vv`에도 없다.
+- 실행하지 못한 것: 파일 symlink(`stale-notempty-link-*`)는 이 PC에서 만들 권한이 없어(EPERM) 건너뛰었다. junction으로 대신했으므로 symlink도 같은지는 확인하지 않았다. `--skip-links`를 뺀 junction 동작도 보지 않았다.
+- 소스 읽기로만 안 것(v1.75.1, 실행 확인 없음): rclone은 대상의 `CanHaveEmptyDirectories`가 true일 때만 대상 전용 폴더를 삭제 목록에 넣는다(`sync.go:1077-1086`). 따라서 S3·GCS처럼 false인 대상에서는 `lsjson`이 접두사를 폴더로 내도 sync dry-run의 폴더 삭제가 0이어서 앱 계획과 어긋날 수 있다.
+- 영향: `stats.deletedDirs < 계획 폴더 수`나 `-v` 로그 패턴으로는 남은 폴더를 찾을 수 없다. 실행이 끝난 뒤 `Removing directory`로 나온 경로가 대상에 아직 있는지 목록으로 확인해야 한다. #23의 "`deletedDirs`가 그 수와 같다"는 모두 지워진 경우의 관찰이다. 빈 폴더를 만들 수 없는 대상은 계획의 폴더 삭제 수를 0으로 두어야 한다.

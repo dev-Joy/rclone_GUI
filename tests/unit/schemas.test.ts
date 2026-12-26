@@ -128,6 +128,10 @@ describe("저장 한도와 읽기 한도 (INT-002 T-09)", () => {
         expect(zJob.parse(f_Stored({ scope: "all" })).scope).toBe("all");
     });
 
+    it("새 작업 초안의 scope는 all이다 (INT-20261225-220518)", () => {
+        expect(createJobDraft(createDefaultSettings()).scope).toBe("all");
+    });
+
     it("patch에 scope가 없으면 기본값을 채우지 않는다(범위 유지)", () => {
         expect("scope" in zJobPatch.parse({})).toBe(false);
         expect("scope" in zJobPatch.parse({ name: "x" })).toBe(false);

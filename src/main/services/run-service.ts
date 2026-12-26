@@ -6,7 +6,7 @@
  *   → 결과 판정 → 마무리.
  * - 실제 실행 게이트(f_CheckRealGate, 락 전): 비교의 planToken(없으면 PLAN_REQUIRED) → 계획 안전 검사
  *   (checkPlanSafety: 형식 충돌·대소문자·빈 원본 sync·백업 없는 오류 무시 sync) → 계획에서 다시 계산한 삭제 수 ==
- *   확인한 삭제 수(전체 범위면 폴더 삭제 수도) → 대량 삭제면 confirmLargeDeletes. 실패하면 이력도 프로세스도
+ *   확인한 삭제 수(폴더 삭제 수도) → 대량 삭제면 confirmLargeDeletes. 실패하면 이력도 프로세스도
  *   만들지 않는다.
  * - 사전 확인(preflight): sync + 삭제(파일 또는 폴더) > 0 + 작업 옵션 켜짐이면 같은 runId 안에서 --dry-run(--max-delete 없음)을
  *   먼저 돌려 계획과 맞춰 본다(checkPreflight). 다르면 blocked + PLAN_DRIFT, 취소면 canceled, rclone 오류면
@@ -24,6 +24,8 @@
  * - recordAutoBlocked: OS 예약 진입 검사에 걸린 실행은 락 없이 blocked 이력 1건 + lastRun만 남긴다(INT-003 FR-12).
  * - 취소 사유(cancel(runId, reason)): 시간 제한(timeLimit)으로 멈추면 이력 문구를 TIME_LIMIT_CANCELED_TEXT로 바꾼다(코드는 CANCELED).
  * - typRealGate는 f_CheckRealGate(수동)와 f_CheckAutoGate(자동)만 만든다.
+ * - 남은 폴더 확인: 성공한 실제 sync가 폴더를 지우려 했으면 락을 잡은 채 읽기 전용 lsjson으로 대상 폴더 목록을
+ *   한 번 받아 본다(rclone-notes #65). 남았으면 진단만 붙이고, 확인 실패·취소는 상태를 바꾸지 않는다.
  * - buildTransferArgs는 이 파일의 spawnTransfer에서만 부른다(실제 전송의 단일 시작점, AGENTS.md 안전 규칙 2).
  * - 실제 실행은 결과와 관계없이(취소·실패·차단 포함) 비교 결과를 무효화하고 job.lastRun을 갱신한다.
  *   dry-run은 이력에만 남긴다.
@@ -41,15 +43,21 @@ import { randomUUID } from "node:crypto";
 // ========== Internal imports ==========
 import { clsAppError } from "@/main/lib/app-error";
 import { redactSecrets, type clsLogger } from "@/main/lib/logger";
-import { detectDeleteSkip, parseLogLine } from "@/main/parsers/log-parser";
+import { detectDeleteSkip, parseLogLine, removedDirPath } from "@/main/parsers/log-parser";
 import { hintForRcloneError } from "@/main/parsers/rclone-env-parser";
 import {
     createDryRunCollector,
     decideRunOutcome,
+    withResidualDirs,
     type itfDryRunCollector,
     type itfRunOutcome,
 } from "@/main/parsers/run-output";
-import { buildTransferArgs, clsCommandBlockedError } from "@/main/rclone/command-builder";
+import {
+    buildLsjsonDirsArgs,
+    buildTransferArgs,
+    clsCommandBlockedError,
+} from "@/main/rclone/command-builder";
+import { RCLONE_TIMEOUTS } from "@/main/rclone/config";
 import type { clsRcloneEnv } from "@/main/rclone/detect";
 import {
     clsProcessSpawnError,
@@ -69,6 +77,7 @@ import {
     type itfJobContext,
 } from "@/main/services/job-context";
 import type { clsRemoteService } from "@/main/services/remote-service";
+import { countResidualDirs } from "@/main/services/residual-dirs";
 import { nextEta, type itfEtaState } from "@/main/services/run-eta";
 import { clsRunEventBatcher, type itfBatcherTimers } from "@/main/services/run-events";
 import { clsRunLogFile, maskArgsForLog, runLogFileName } from "@/main/services/run-log-file";
@@ -81,6 +90,7 @@ import { joinBackupPath } from "@/shared/path-utils";
 import { checkPlanSafety, isLargeDelete, needsPreflight } from "@/shared/run-gates";
 import {
     checkPreflight,
+    compareListsDirs,
     hasPlannedChanges,
     planFromCompare,
     plannedDeleteCount,
@@ -128,6 +138,8 @@ export interface itfRunServiceDeps {
     logger: Pick<clsLogger, "info" | "warn">;
     /** 기본 runRclone */
     run?: typRunRclone;
+    /** 실제 sync 뒤 남은 폴더 수 확인(기본 countResidualDirs) */
+    countResidual?: typeof countResidualDirs;
     now?: () => Date;
     newId?: () => string;
     emit?: (e: typRunEvent) => void;
@@ -199,6 +211,8 @@ interface itfActiveRun {
     skippedDeleteFiles: boolean;
     /** 실제 전송 로그에서 IO 오류로 폴더 삭제 생략이 감지되었는지 */
     skippedDeleteDirs: boolean;
+    /** 실제 전송이 지우려 한 폴더(대상 기준 상대 경로). 못 지운 폴더도 들어 있다 */
+    removedDirs: Set<string>;
 }
 
 /** 자동 실행 결과(스케줄러가 예약·알림에 쓴다). recorded가 false면 이력 저장에 실패한 경우 등이다 */
@@ -395,6 +409,7 @@ export class clsRunService {
     constructor(deps: itfRunServiceDeps) {
         this.deps = {
             run: runRclone,
+            countResidual: countResidualDirs,
             now: () => new Date(),
             newId: () => randomUUID(),
             emit: () => undefined,
@@ -605,6 +620,7 @@ export class clsRunService {
             etaState: null,
             skippedDeleteFiles: false,
             skippedDeleteDirs: false,
+            removedDirs: new Set(),
         };
     }
 
@@ -872,6 +888,8 @@ export class clsRunService {
                     batcher,
                 );
                 outcome = this.decide(ctx, active, result);
+                // 제외 파일을 지우기 전, 락을 잡은 상태에서 확인한다
+                if (gate) outcome = await this.checkResidualDirs(ctx, active, outcome);
             }
         } catch (e) {
             outcome = { status: "failed", error: f_StartFailure(e) };
@@ -880,6 +898,47 @@ export class clsRunService {
             await file?.dispose();
         }
         await this.finalize(active, outcome, result, batcher, release);
+    }
+
+    /** 성공한 실제 sync가 지우려 한 폴더가 대상에 남았는지 본다. 확인하지 못하면 outcome 그대로 */
+    private async checkResidualDirs(
+        ctx: itfJobContext,
+        active: itfActiveRun,
+        outcome: itfRunOutcome,
+    ): Promise<itfRunOutcome> {
+        const { job } = ctx;
+        if (job.mode !== "sync" || outcome.status !== "success") return outcome;
+        if (active.removedDirs.size === 0) return outcome;
+        let residualDirs: number | null = null;
+        try {
+            residualDirs = await this.deps.countResidual({
+                run: this.deps.run,
+                binaryPath: ctx.binaryPath,
+                args: buildLsjsonDirsArgs({
+                    path: ctx.dst.normalized,
+                    configPath: ctx.configPath,
+                    excludes: { filterFile: active.excludeFile },
+                    skipLinks: job.options.skipLinks,
+                    fastList: job.options.fastList,
+                }),
+                attempted: active.removedDirs,
+                signal: active.controller.signal,
+                timeoutMs: RCLONE_TIMEOUTS.compare,
+            });
+        } catch {
+            // 전송은 이미 끝났다: 확인 실패로 결과를 바꾸지 않는다
+        }
+        if (residualDirs === null) {
+            if (!active.snapshot.cancelRequested) {
+                this.deps.logger.warn(`남은 폴더 확인 실패: run=${active.snapshot.runId}`);
+            }
+            return outcome;
+        }
+        return withResidualDirs(outcome, {
+            residualDirs,
+            hasExcludes: ctx.excludes.patterns.length > 0,
+            skipLinks: job.options.skipLinks,
+        });
     }
 
     private decide(
@@ -948,7 +1007,7 @@ export class clsRunService {
             };
         } else {
             const match = checkPreflight(gate.plan, collector.summary(), stats, {
-                compareDirs: ctx.job.scope === "all",
+                compareDirs: compareListsDirs(ctx.job),
             });
             if (!match.ok) {
                 outcome = {
@@ -972,6 +1031,7 @@ export class clsRunService {
         active.errorLines = [];
         active.skippedDeleteFiles = false;
         active.skippedDeleteDirs = false;
+        active.removedDirs.clear();
         active.pid = null;
         return null;
     }
@@ -1075,6 +1135,8 @@ export class clsRunService {
         const skipKind = detectDeleteSkip(p);
         if (skipKind === "files") active.skippedDeleteFiles = true;
         else if (skipKind === "dirs") active.skippedDeleteDirs = true;
+        const removedDir = removedDirPath(p);
+        if (removedDir !== null) active.removedDirs.add(removedDir);
         const message = redactSecrets(p.message);
         if (p.level === "error") {
             active.errorLines.push(message);

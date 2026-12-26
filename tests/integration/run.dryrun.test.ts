@@ -120,6 +120,7 @@ describe.skipIf(!HAS_RCLONE)("미리보기 (실제 rclone, 임시 폴더)", () =
                 dryRun: false,
                 planToken: cmp.planToken,
                 confirmedDeletes: cmp.summary.deleteFiles,
+                confirmedDeleteDirs: cmp.summary.deleteDirs,
             }),
         ).rejects.toMatchObject({
             code: "SAFETY_BLOCKED",

@@ -15,6 +15,7 @@ import {
     buildListRemotesArgs,
     buildListRemotesLongArgs,
     buildLsjsonArgs,
+    buildLsjsonDirsArgs,
     buildProbeListArgs,
     buildTransferArgs,
     buildVersionArgs,
@@ -439,6 +440,42 @@ describe("환경 감지·경로 확인 빌더", () => {
             "--",
             "test-remote:",
         ]);
+    });
+
+    it("남은 폴더 확인 목록: 폴더만 전체 깊이, 비교와 같은 제외·링크 옵션, 경로는 -- 뒤", () => {
+        const base = { path: "test-remote:dst", configPath: "C:\\tmp\\rclone.conf" };
+        expect(
+            buildLsjsonDirsArgs({
+                ...base,
+                excludes: { filterFile: "C:\\tmp\\f.txt" },
+                skipLinks: true,
+                fastList: true,
+            }),
+        ).toEqual([
+            "lsjson",
+            "--recursive",
+            "--dirs-only",
+            "--no-mimetype",
+            "--no-modtime",
+            "--ask-password=false",
+            "--skip-links",
+            "--fast-list",
+            "--config",
+            "C:\\tmp\\rclone.conf",
+            "--filter-from",
+            "C:\\tmp\\f.txt",
+            "--",
+            "test-remote:dst",
+        ]);
+        const plain = buildLsjsonDirsArgs({
+            ...base,
+            excludes: { filterFile: null },
+            skipLinks: false,
+            fastList: false,
+        });
+        for (const flag of ["--skip-links", "--fast-list", "--filter-from"]) {
+            expect(plain).not.toContain(flag);
+        }
     });
 
     it("probe 목록: --max-depth 1, --files-only 없음, 경로는 -- 뒤", () => {

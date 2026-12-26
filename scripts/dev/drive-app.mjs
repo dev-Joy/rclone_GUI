@@ -7,7 +7,7 @@
  *        작업 화면(새 작업·저장 차단·저장·변경 확인·복제·삭제·remote 선택·접근 확인: 편집은 header의 ‘편집’ 모달)과
  *        설정 모달(상단 막대 ‘설정’),
  *        비교 화면(임시 원본·대상 비교 → 상태 칩·행 표시, 칩 필터·경로 검색),
- *        실행(⋯ 메뉴 미리보기 안내·대상 불변 → 동기화 단추 확인 창 → 대상 반영),
+ *        실행(⋯ 메뉴 미리보기 안내·대상 불변 → 복사 단추 확인 창 → 대상 반영),
  *        실행 중 rclone을 바깥에서 Stop-Process로 강제 종료 → 외부 종료 문구·이력 exitCode -1·로그 exit=-1(0xFFFFFFFF)(INT-005 AC-13),
  *        동기화(삭제 확인 모달·체크 전 비활성 → 비교 뒤 대상 변경 시 사전 확인 불일치 모달·대상 불변
  *        → 다른 작업을 고친 채 다시 비교(변경 버리기 확인 → 막힌 작업의 파일 목록) → 대상 반영),
@@ -679,7 +679,7 @@ try {
     );
     // 비교는 toolbar의 #job-compare, 실제 실행은 #job-sync (비교 전에는 먼저 비교하라고 안내)
     f_Check(
-        "저장 후: 비교 단추 활성·동기화 단추는 비교 전 비활성 + 먼저 [비교] 안내",
+        "저장 후: 비교 단추 활성·복사 단추는 비교 전 비활성 + 먼저 [비교] 안내",
         (await a.evaluate(
             `document.querySelector("#job-compare")?.disabled === false && document.querySelector("#job-sync")?.disabled === true`,
         )) && (await ui.text()).includes("먼저 [비교]를 누르세요"),
@@ -940,7 +940,7 @@ try {
             readFileSync(join(smokeDst, "changed.txt"), "utf8") === "changed",
     );
     f_Check(
-        "미리보기 뒤에도 동기화 단추 활성(비교 결과 유지)",
+        "미리보기 뒤에도 복사 단추 활성(비교 결과 유지)",
         await ui.until(`document.querySelector("#job-sync")?.disabled === false`),
     );
     await ui.clickSel("#job-sync");
@@ -963,7 +963,7 @@ try {
         readdirSync(smokeDst).toSorted().join(","),
     );
     f_Check(
-        "실행 후 동기화 단추 다시 비활성(비교 결과 버림)",
+        "실행 후 복사 단추 다시 비활성(비교 결과 버림)",
         (await ui.until(`document.querySelector("#job-sync")?.disabled === true`)) &&
             (await ui.text()).includes("먼저 [비교]를 누르세요"),
     );

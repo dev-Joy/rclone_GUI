@@ -6,7 +6,7 @@
  *   (rclone-notes #1). 그래서 "복사 + 시간만 맞춤 == 새 파일 + 변경"으로 맞춰 본다.
  * - 실제 sync 직전 사전 확인(checkPreflight)은 여기에 삭제 수(수집기·stats 둘 다)와 오류 0을 더 본다.
  *   바이트는 비교하지 않는다(시간만 맞춤 파일 때문에 계획 바이트와 달라질 수 있음, Phase 7 결정 D3).
- * - 전체 범위(INT-002 T-05)의 사전 확인은 폴더 삭제 수(수집기 remove directory·stats deletedDirs)도 본다
+ * - 전체 범위와 모든 sync(compareListsDirs)의 사전 확인은 폴더 삭제 수(수집기 remove directory·stats deletedDirs)도 본다
  *   (rclone-notes #23). 폴더 생성 수는 dry-run의 make directory와 정의가 달라 비교하지 않는다(#22).
  *
  * @author dev-Joy 2026-10-28
@@ -14,9 +14,18 @@
 
 // ========== Internal imports ==========
 import type { typRunMode } from "@/shared/schemas/common";
+import type { typJob } from "@/shared/schemas/job";
 import type { typRunPlan, typRunStats } from "@/shared/schemas/run";
 import type { itfCompareSummary } from "@/shared/types/compare";
 import type { itfDryRunSummary } from "@/shared/types/run";
+
+/**
+ * 비교에서 폴더 목록도 읽는지. sync는 범위와 관계없이 대상에만 있는 빈 폴더를 지우므로(rclone-notes #23)
+ * 파일만 범위여도 폴더를 본다.
+ */
+export function compareListsDirs(job: Pick<typJob, "mode" | "scope">): boolean {
+    return job.scope === "all" || job.mode === "sync";
+}
 
 /** 비교 요약으로 실행 계획을 만든다. copy는 삭제 0 */
 export function planFromCompare(summary: itfCompareSummary, mode: typRunMode): typRunPlan {
@@ -41,7 +50,7 @@ export function expectedDeletes(summary: itfCompareSummary, mode: typRunMode): n
     return planFromCompare(summary, mode).deleteFiles;
 }
 
-/** 실행하면 대상에서 지울 폴더 수 (전체 범위 sync만, 확인한 수와 맞춰 본다) */
+/** 실행하면 대상에서 지울 폴더 수 (sync만, 확인한 수와 맞춰 본다) */
 export function expectedDeleteDirs(summary: itfCompareSummary, mode: typRunMode): number {
     return planFromCompare(summary, mode).deleteDirs;
 }
@@ -90,7 +99,7 @@ export function matchPlanWithDryRun(plan: typRunPlan, dry: itfDryRunSummary): it
 }
 
 export interface itfPreflightOptions {
-    /** 전체 범위: 폴더 삭제 수(수집기·stats)도 계획과 맞춰 본다 */
+    /** 전체 범위·모든 sync: 폴더 삭제 수(수집기·stats)도 계획과 맞춰 본다 */
     compareDirs: boolean;
 }
 

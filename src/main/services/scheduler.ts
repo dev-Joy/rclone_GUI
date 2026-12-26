@@ -100,7 +100,10 @@ export function autoOutcomeNotice(o: itfAutoOutcome): itfAppNotify | null {
             const deleted = f_Count(o.stats?.deletes);
             const parts = [`복사 ${copied}개`];
             if (deleted > 0) parts.push(`삭제 ${deleted}개`);
-            return { level: "success", message: `${name} 자동 실행 완료: ${parts.join(", ")}` };
+            return {
+                level: deleteNote ? "warning" : "success",
+                message: `${name} 자동 실행 완료: ${parts.join(", ")}${deleteNote ? `.${deleteNote}` : ""}`,
+            };
         }
         case "partial":
             return {

@@ -68,7 +68,8 @@ const SCOPE_OPTIONS: ReadonlyArray<{ value: typSyncScope; label: string; descrip
     {
         value: "files",
         label: "파일만",
-        description: "파일만 비교·복사합니다. 원본의 빈 폴더는 만들지 않습니다.",
+        description:
+            "파일만 비교·복사합니다. 원본의 빈 폴더는 만들지 않습니다. 동기화하면 대상에만 있는 폴더도 지웁니다.",
     },
     {
         value: "all",

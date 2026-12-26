@@ -17,7 +17,15 @@
 // ========== External imports ==========
 import { execFile, spawn, spawnSync } from "node:child_process";
 import { randomBytes, randomInt } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    rmSync,
+    symlinkSync,
+    utimesSync,
+    writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,7 +74,10 @@ const maskValues = [];
 
 function f_MaskDir(text, dir, label) {
     const fwd = dir.replaceAll("\\", "/");
-    const variants = [`//?/${fwd}`, `\\\\?\\${dir}`, dir.replaceAll("\\", "\\\\"), dir, fwd];
+    const escaped = dir.replaceAll("\\", "\\\\");
+    // -vv 로그는 따옴표로 감싼 경로를 JSON 안에 한 번 더 이스케이프한다
+    const escapedTwice = escaped.replaceAll("\\", "\\\\");
+    const variants = [`//?/${fwd}`, `\\\\?\\${dir}`, escapedTwice, escaped, dir, fwd];
     let out = text;
     for (const v of variants.toSorted((a, b) => b.length - a.length))
         out = out.replaceAll(v, label);
@@ -1338,6 +1349,58 @@ try {
             ]);
             await new Promise((r) => setTimeout(r, 500));
             f_ShowRemain("S5 cancel-after", s5Dst);
+        }
+
+        // S6(INT-20261225-220518 T-01): 제외 파일·건너뛴 링크 때문에 비지 않은 대상 전용 폴더(old)의 rmdir 실패.
+        // empty는 정상 삭제되는 비교용 빈 폴더다
+        {
+            const s6Src = join(work, "stale-notempty-src");
+            const s6Dst = join(work, "stale-notempty-dst");
+            const s6Filter = join(work, "stale-notempty-filter.txt");
+            const s6Target = join(work, "stale-notempty-target");
+            writeFileSync(s6Filter, "- node_modules/**\n");
+            f_SetFile(join(s6Src, "keep.txt"), "keep", OLD);
+            f_SetFile(join(s6Target, "linked.txt"), "linked", OLD);
+            const f_ResetS6 = () => {
+                rmSync(s6Dst, { recursive: true, force: true });
+                f_SetFile(join(s6Dst, "keep.txt"), "keep", OLD);
+                f_SetFile(join(s6Dst, "old", "gone.txt"), "gone", OLD);
+                mkdirSync(join(s6Dst, "empty"), { recursive: true });
+            };
+            const f_RunS6 = (name, setup, extra) => {
+                f_ResetS6();
+                setup();
+                f_StaleSync(name, s6Src, s6Dst, extra);
+                f_ShowRemain(name, s6Dst);
+            };
+            const real = ["--max-delete", "1"];
+
+            const excl = ["--filter-from", s6Filter];
+            const f_PutExcluded = () =>
+                f_SetFile(join(s6Dst, "old", "node_modules", "x.js"), "x", OLD);
+            f_RunS6("stale-notempty-excl-dryrun", f_PutExcluded, [...excl, "--dry-run"]);
+            f_RunS6("stale-notempty-excl-real", f_PutExcluded, [...excl, ...real]);
+            f_RunS6("stale-notempty-excl-debug", f_PutExcluded, [...excl, ...real, "-vv"]);
+
+            // --skip-links는 tx에 들어 있다. 파일 symlink는 개발자 모드나 관리자 권한이 필요하다. junction은 권한이 필요 없다
+            const links = [
+                ["link", () => symlinkSync(join(s6Target, "linked.txt"), join(s6Dst, "old", "ln"))],
+                ["junction", () => symlinkSync(s6Target, join(s6Dst, "old", "ln"), "junction")],
+            ];
+            for (const [kind, f_PutLink] of links) {
+                f_ResetS6();
+                try {
+                    f_PutLink();
+                } catch (e) {
+                    console.log(
+                        `[stale-notempty-${kind}-*] 건너뜀: 링크를 만들 수 없음(${e.code})`,
+                    );
+                    continue;
+                }
+                f_RunS6(`stale-notempty-${kind}-dryrun`, f_PutLink, ["--dry-run"]);
+                f_RunS6(`stale-notempty-${kind}-real`, f_PutLink, real);
+                f_RunS6(`stale-notempty-${kind}-debug`, f_PutLink, [...real, "-vv"]);
+            }
         }
     }
 } finally {

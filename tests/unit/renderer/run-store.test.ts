@@ -133,7 +133,7 @@ describe("run-store start", () => {
         useCompareStore.setState({ result: f_Compare(J1, "sync") });
         await f_S().start(J1, false);
         expect(fake.runStartInputs.at(-1)?.confirmedDeletes).toBe(3);
-        // 전체 범위 sync의 폴더 삭제 수도 보낸다(copy는 0) (INT-002 T-05)
+        // sync의 폴더 삭제 수도 보낸다(copy는 0) (INT-002 T-05)
         const dirs = f_Compare(J1, "sync");
         dirs.summary = { ...dirs.summary, deleteDirs: 2 };
         useCompareStore.setState({ result: dirs });

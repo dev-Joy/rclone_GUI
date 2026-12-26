@@ -210,7 +210,7 @@ function f_Split(name: string) {
     };
 }
 
-describe("폴더 변화 (전체 범위, INT-002 T-05)", () => {
+describe("폴더 변화 (전체 범위·sync, INT-002 T-05)", () => {
     it("dirs가 null이면 폴더 수 0, dirChanges []", () => {
         const r = f_Diff([f_File("a/b.txt")], []);
         expect(r.summary).toMatchObject({ createDirs: 0, deleteDirs: 0 });
@@ -241,6 +241,42 @@ describe("폴더 변화 (전체 범위, INT-002 T-05)", () => {
         );
         expect(r.summary).toMatchObject({ createDirs: 0, deleteDirs: 3, deleteFiles: 1 });
         expect(r.dirChanges.map((c) => c.path)).toEqual(["gone", "x", "x/y"]);
+    });
+
+    it.each([
+        [true, true, ["new:create", "gone:delete"]],
+        [false, true, ["gone:delete"]],
+        [true, false, ["new:create"]],
+        [false, false, []],
+    ])("dirActions create %s·delete %s: summary와 dirChanges가 같다", (create, del, want) => {
+        const r = diffFileLists(
+            [],
+            [],
+            OPTS,
+            { source: ["new"], dest: ["gone"] },
+            {
+                create,
+                delete: del,
+            },
+        );
+        if (!r.ok) throw new Error("diff 실패");
+        expect(r.dirChanges.map((c) => `${c.path}:${c.action}`).toSorted()).toEqual(
+            want.toSorted(),
+        );
+        expect(r.summary).toMatchObject({ createDirs: Number(create), deleteDirs: Number(del) });
+    });
+
+    it("dirActions를 모두 꺼도 형식 충돌·대소문자 검사는 그대로", () => {
+        const off = { create: false, delete: false };
+        const r = diffFileLists(
+            [],
+            [f_File("docs", 3)],
+            OPTS,
+            { source: ["docs", "Pics"], dest: ["pics"] },
+            off,
+        );
+        if (!r.ok) throw new Error("diff 실패");
+        expect(r.summary).toMatchObject({ conflictFiles: 1, caseOnlyFiles: 1 });
     });
 
     it("실제 rclone 출력(scope-lsjson-*-all): 생성 4·삭제 4가 dry-run과 같다 (rclone-notes #22·#23)", () => {

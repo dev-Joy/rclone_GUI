@@ -231,7 +231,7 @@ export function compareStaleReason(
 }
 
 /**
- * 전체 범위의 폴더 변화 한 줄. 예: "빈 폴더 3개 생성, 폴더 2개 삭제",
+ * 전체 범위·sync의 폴더 변화 한 줄. 예: "빈 폴더 3개 생성, 폴더 2개 삭제",
  * copy: "빈 폴더 3개 생성, 대상에만 있는 폴더 2개(유지)". 둘 다 0이면 null.
  * 대상이 빈 폴더를 만들 수 없으면(false) 생성 문구는 빼고 emptyDirsUnsupportedText가 따로 보여 준다
  */

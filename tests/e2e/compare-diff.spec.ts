@@ -142,7 +142,7 @@ test("파일 행에서 내용 비교를 열고 한쪽 미리보기·비활성 �
         await expect(dialog).toBeVisible();
         await expect(dialog.getByText("only in source", { exact: true })).toBeVisible();
         await expect(
-            dialog.getByText("대상에 없음 — 동기화하면 새로 복사됨", { exact: true }),
+            dialog.getByText("대상에 없음 — 복사하면 새로 복사됨", { exact: true }),
         ).toBeVisible();
         // FR-12: 빗금은 diff 전용이다 — 한쪽 미리보기의 빈 칸에는 빗금이 없다(INT-009 표시 그대로)
         const previewGrid = dialog.locator("[aria-label='줄 비교']");

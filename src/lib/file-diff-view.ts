@@ -8,6 +8,7 @@
  */
 
 // ========== Internal imports ==========
+import { MODE_VERB } from "@/lib/run-view";
 import { formatBytes } from "@/shared/format";
 import type { typRunMode } from "@/shared/schemas/common";
 import { diffLines, splitLines, toSideBySide, type itfSideBySideRow } from "@/shared/text-diff";
@@ -64,7 +65,6 @@ const BOM_PART = "BOM";
 const ENCODING_PART = "인코딩";
 const TOO_MANY_TEXT = "차이가 너무 많아 줄 단위 비교를 생략함 — 양쪽 내용을 그대로 보여 줌";
 const BINARY_TEXT = "바이너리 파일이라 내용 비교를 보여 줄 수 없음";
-const ABSENT_DEST_TEXT = "대상에 없음 — 동기화하면 새로 복사됨";
 
 // ========== 내부 함수 (_F) ==========
 /** 줄 목록을 좌우 셀로 바꾼다. 짝짓지 않고 각자 1부터 줄 번호를 붙인다 */
@@ -121,6 +121,11 @@ function f_AbsentLeftText(mode: typRunMode): string {
     return mode === "sync"
         ? "원본에 없음 — 동기화(sync)하면 대상에서 삭제됨"
         : "원본에 없음 — copy는 대상에서 지우지 않음";
+}
+
+/** 원본에만 있는 파일의 대상 쪽 문구 */
+function f_AbsentRightText(mode: typRunMode): string {
+    return `대상에 없음 — ${MODE_VERB[mode]}하면 새로 복사됨`;
 }
 
 /** 좌우 행에서 추가·삭제·변경 수를 센다(FR-8) */
@@ -183,7 +188,7 @@ export function resolveDiffView(data: itfFileDiffData): itfDiffView {
     const leftText = source.kind === "text" ? source.text : null;
     const rightText = dest.kind === "text" ? dest.text : null;
     const leftNotice = f_SideNotice(source, f_AbsentLeftText(data.mode));
-    const rightNotice = f_SideNotice(dest, ABSENT_DEST_TEXT);
+    const rightNotice = f_SideNotice(dest, f_AbsentRightText(data.mode));
     const encodingNote =
         (source.kind === "text" && source.encoding === "euc-kr") ||
         (dest.kind === "text" && dest.encoding === "euc-kr")

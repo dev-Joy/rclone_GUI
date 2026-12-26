@@ -385,13 +385,21 @@ describe("clsCompareService 대상 빈 폴더 가능 여부 (INT-003 FR-30)", ()
         expect(r.warnings.join("\n")).not.toContain("빈 폴더");
     });
 
-    it("‘파일만’ 범위 remote 대상은 조회하지 않고 null", async () => {
+    it("‘파일만’ 범위 copy의 remote 대상은 조회하지 않고 null", async () => {
         const h = f_Harness({
-            jobs: [f_Job({ scope: "files", destination: "test-remote:dst" })],
+            jobs: [f_Job({ mode: "copy", scope: "files", destination: "test-remote:dst" })],
             emptyDirs: false,
         });
         expect((await h.svc.run(JOB_ID)).destCanHaveEmptyDirs).toBeNull();
         expect(h.featureCalls).toEqual([]);
+    });
+
+    it("‘파일만’ 범위 sync의 remote 대상은 조회한다", async () => {
+        const h = f_Harness({
+            jobs: [f_Job({ scope: "files", destination: "test-remote:dst" })],
+        });
+        expect((await h.svc.run(JOB_ID)).destCanHaveEmptyDirs).toBe(true);
+        expect(h.featureCalls).toEqual([["test-remote:", CONF]]);
     });
 
     it("조회 결과가 알 수 없음(null)이면 null", async () => {
@@ -400,6 +408,66 @@ describe("clsCompareService 대상 빈 폴더 가능 여부 (INT-003 FR-30)", ()
             emptyDirs: null,
         });
         expect((await h.svc.run(JOB_ID)).destCanHaveEmptyDirs).toBeNull();
+    });
+});
+
+/** 원본 전용 빈 폴더 new/, 대상 전용 폴더 gone/ */
+const DIR_SCRIPT: typScript = (path) => ({
+    lines: f_Lines([
+        JSON.stringify({
+            Path: path === SRC ? "new" : "gone",
+            Name: path === SRC ? "new" : "gone",
+            Size: -1,
+            ModTime: new Date(T0).toISOString(),
+            IsDir: true,
+        }),
+        f_Item("same.txt", 2, T0),
+    ]),
+});
+
+describe("clsCompareService 폴더 변화 (INT-20261225-220518)", () => {
+    it("‘파일만’ 범위 sync: 폴더도 나열해 지울 폴더만 센다(생성 0)", async () => {
+        const h = f_Harness({ script: DIR_SCRIPT });
+        const r = await h.svc.run(JOB_ID);
+        for (const p of h.procs) expect(p.args).not.toContain("--files-only");
+        expect(r.scope).toBe("files");
+        expect(r.summary).toMatchObject({ createDirs: 0, deleteDirs: 1, deleteFiles: 0 });
+        expect(r.dirChanges).toEqual([{ path: "gone", action: "delete" }]);
+    });
+
+    it("‘파일만’ 범위 copy: --files-only로 나열하고 폴더를 세지 않는다", async () => {
+        const h = f_Harness({ jobs: [f_Job({ mode: "copy" })] });
+        const r = await h.svc.run(JOB_ID);
+        for (const p of h.procs) expect(p.args).toContain("--files-only");
+        expect(r.summary).toMatchObject({ createDirs: 0, deleteDirs: 0 });
+        expect(r.dirChanges).toEqual([]);
+    });
+
+    it.each<["sync" | "copy", boolean | null, number]>([
+        ["sync", false, 0],
+        ["sync", true, 1],
+        ["sync", null, 1],
+        ["copy", false, 1],
+    ])("‘전체’ 범위 %s, 대상 빈 폴더 가능 %s → deleteDirs %i", async (mode, emptyDirs, n) => {
+        const h = f_Harness({
+            jobs: [f_Job({ mode, scope: "all", destination: "test-remote:dst" })],
+            emptyDirs,
+            script: DIR_SCRIPT,
+        });
+        const r = await h.svc.run(JOB_ID);
+        expect(r.summary).toMatchObject({ createDirs: 1, deleteDirs: n });
+        expect(r.dirChanges.filter((c) => c.action === "delete")).toHaveLength(n);
+    });
+
+    it("‘파일만’ 범위 sync도 대상이 빈 폴더를 못 만들면 deleteDirs 0", async () => {
+        const h = f_Harness({
+            jobs: [f_Job({ destination: "test-remote:dst" })],
+            emptyDirs: false,
+            script: DIR_SCRIPT,
+        });
+        const r = await h.svc.run(JOB_ID);
+        expect(r.summary.deleteDirs).toBe(0);
+        expect(r.dirChanges).toEqual([]);
     });
 });
 

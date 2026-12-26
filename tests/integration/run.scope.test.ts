@@ -6,11 +6,14 @@
  * 빈 폴더를 만들 수 없는 대상(INT-003 T-05, AC-13 로컬 대용): memory remote는 CanHaveEmptyDirectories가 false라
  * 빈 폴더 차이만으로는 자동 실행이 noop이다. memory는 rclone 프로세스마다 비어 있어 원본은 빈 폴더만 둔다.
  *
+ * 파일만 범위 sync도 대상에만 있는 폴더를 지우고, 제외 파일·링크 때문에 폴더가 남으면 success와 함께
+ * dir_not_empty 진단을 남긴다(INT-20261225-220518).
+ *
  * @author dev-Joy 2026-11-02
  */
 
 // ========== External imports ==========
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -139,6 +142,106 @@ describe.skipIf(!HAS_RCLONE)("동기화 범위 (실제 rclone, 임시 폴더)", 
         ).rejects.toMatchObject({ code: "PLAN_STALE" });
         expect(f_Dirs(dst)).toEqual(["old", "old/sub"]);
     });
+});
+
+/** 대상에만 있는 gone(비어 있음)·old. old 안에는 f_Leftover가 남길 항목을 넣는다 */
+async function f_RunLeftover(name: string, f_Leftover: (old: string) => void) {
+    const src = join(root, name, "src");
+    const dst = join(root, name, "dst");
+    writeFile(join(src, "a.txt"), "a");
+    writeFile(join(dst, "a.txt"), "a");
+    mkdirSync(join(dst, "gone"), { recursive: true });
+    mkdirSync(join(dst, "old"), { recursive: true });
+    f_Leftover(join(dst, "old"));
+    const env = await makeEnv({
+        root,
+        conf,
+        source: src,
+        destination: dst,
+        mode: "sync",
+        scope: "files",
+        options: { skipLinks: true },
+    });
+    const cmp = await env.compare.run(env.job.id);
+    expect(cmp.summary).toMatchObject({ deleteFiles: 0, deleteDirs: 2 });
+    const { runId } = await env.runs.start({
+        jobId: env.job.id,
+        dryRun: false,
+        planToken: cmp.planToken,
+        confirmedDeletes: 0,
+        confirmedDeleteDirs: 2,
+    });
+    const { record } = await env.waitFinished(runId);
+    expect(record).toMatchObject({ status: "success", error: null });
+    expect(record.deleteDiagnostic).toMatchObject({
+        reasons: ["dir_not_empty"],
+        residualDirs: 1,
+        hasExcludes: true,
+        skipLinks: true,
+    });
+    // 이력에도 같은 진단이 남는다
+    expect(env.history.list()[0]?.deleteDiagnostic).toEqual(record.deleteDiagnostic);
+    expect(existsSync(join(dst, "gone"))).toBe(false);
+    expect(readdirSync(env.excludeFileDir)).toEqual([]);
+    return dst;
+}
+
+describe.skipIf(!HAS_RCLONE)("파일만 범위 sync의 폴더 삭제 (INT-20261225-220518)", () => {
+    it("수동: 빈 폴더만 달라도 계획에 잡히고 실제로 지운다. 원본 빈 폴더는 만들지 않고 진단도 없다 (AC-02·AC-05)", async () => {
+        const { env, dst } = await f_Env("sync-files", "sync", "files");
+        const cmp = await env.compare.run(env.job.id);
+        expect(cmp.summary).toMatchObject({ deleteFiles: 0, createDirs: 0, deleteDirs: 2 });
+        const { runId } = await env.runs.start({
+            jobId: env.job.id,
+            dryRun: false,
+            planToken: cmp.planToken,
+            confirmedDeletes: 0,
+            confirmedDeleteDirs: 2,
+        });
+        const { record } = await env.waitFinished(runId);
+        expect(record.status).toBe("success");
+        expect(record.deleteDiagnostic).toBeUndefined();
+        expect(f_Dirs(dst)).toEqual([]);
+    });
+
+    it("자동: allowDeletes가 꺼져 있으면 blocked·대상 불변, 켜져 있으면 지운다 (AC-03)", async () => {
+        for (const allowDeletes of [false, true]) {
+            const { src, dst } = f_Tree(`sync-files-auto-${allowDeletes}`);
+            const env = await makeEnv({
+                root,
+                conf,
+                source: src,
+                destination: dst,
+                mode: "sync",
+                scope: "files",
+                autoSync: { allowDeletes },
+            });
+            const o = await (await env.runs.startAuto(env.job.id)).done;
+            expect(o.status).toBe(allowDeletes ? "success" : "blocked");
+            expect(f_Dirs(dst)).toEqual(allowDeletes ? [] : ["old", "old/sub"]);
+        }
+    });
+
+    it("제외 파일이 든 폴더는 남고 success + dir_not_empty 진단 (AC-04)", async () => {
+        const dst = await f_RunLeftover("left-excl", (old) =>
+            writeFile(join(old, "node_modules", "x.js"), "x"),
+        );
+        expect(existsSync(join(dst, "old", "node_modules", "x.js"))).toBe(true);
+    });
+
+    // 심볼릭 링크는 권한이 필요해 Windows junction으로 대신한다(rclone-notes #65)
+    it.skipIf(process.platform !== "win32")(
+        "건너뛴 링크(junction)가 든 폴더도 남고 진단한다. 링크 대상은 그대로 (AC-04)",
+        async () => {
+            const target = join(root, "left-link", "target");
+            writeFile(join(target, "t.txt"), "t");
+            const dst = await f_RunLeftover("left-link", (old) =>
+                symlinkSync(target, join(old, "link"), "junction"),
+            );
+            expect(existsSync(join(dst, "old"))).toBe(true);
+            expect(existsSync(join(target, "t.txt"))).toBe(true);
+        },
+    );
 });
 
 /** 실행 서비스가 부른 rclone 하위 명령(copy·sync 등) 기록 */

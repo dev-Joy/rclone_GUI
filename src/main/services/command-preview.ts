@@ -4,7 +4,7 @@
  * - **표시 전용**이다. rclone을 실행하지 않고 프로세스를 만들지도 않는다.
  * - 인자 배열은 command-builder의 기존 빌더(buildLsjsonArgs·buildTransferArgs)만 호출해 얻는다.
  *   command-builder는 수정하지 않는다(AC-13).
- * - 비교 명령은 실제 비교와 같은 lsjson 2개(원본·대상)이고, 동기화 명령은 copy/sync 실제 인자다.
+ * - 비교 명령은 실제 비교와 같은 lsjson 2개(원본·대상)이고, 실행 명령(복사·동기화)은 copy/sync 실제 인자다.
  *   --max-delete는 비교 계획이 없으므로 가장 안전한 0으로 표시한다.
  * - 제외 패턴(--filter-from)은 실행 때 임시 파일로 만들므로 표시 명령에는 넣지 않는다.
  * - 비밀 값·rclone.conf 내용은 넣지 않는다. 설정 파일은 경로 문자열만 쓴다.
@@ -18,6 +18,7 @@ import {
     buildTransferArgs,
     COMPARE_HASH_TYPES,
 } from "@/main/rclone/command-builder";
+import { compareListsDirs } from "@/shared/run-plan";
 import type { typJob } from "@/shared/schemas/job";
 import type { typSettings } from "@/shared/schemas/settings";
 
@@ -39,7 +40,7 @@ function f_FormatCommand(exe: string, args: readonly string[]): string {
 }
 
 /**
- * 작업의 비교·동기화 명령을 만든다. 표시용이며 실행하지 않는다.
+ * 작업의 비교·실행(복사 또는 동기화) 명령을 만든다. 표시용이며 실행하지 않는다.
  * @param job 저장된 작업
  * @param settings 지금 설정(rclone 경로·기본 rclone.conf 경로)
  */
@@ -58,7 +59,7 @@ export function commandPreview(job: typJob, settings: typSettings): itfCommandPr
                     hashTypes: COMPARE_HASH_TYPES,
                     skipLinks: job.options.skipLinks,
                     fastList: job.options.fastList,
-                    scope: job.scope,
+                    scope: compareListsDirs(job) ? "all" : "files",
                 }),
             ),
         )
