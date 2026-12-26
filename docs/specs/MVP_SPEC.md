@@ -71,9 +71,9 @@
 | D6 실행 중 종료 (§8.5) | 확인 다이얼로그 | 네이티브 확인 창 "실행 중인 작업을 취소하고 종료"/"앱 유지" → 취소 후 10초 안에 안 끝나면 "그래도 종료(다음 시작 때 정리)"/"앱 유지". 비교만(자동 실행의 비교 단계 포함) 진행 중이면 묻지 않고 취소. `session-end`(로그오프·PC 종료)는 묻지 않고 취소. 창 닫기·before-quit·트레이 종료가 한 흐름(`f_RequestQuit`)·하나의 quitting 상태를 쓴다. Phase 6의 "확인 창 없이 종료"를 대체 |
 | D7 단일 인스턴스 | - | 유지. `second-instance`면 숨겨진 창을 보임(없으면 다시 만듦) |
 | D8 보관 정리 | 시작 시 정리 | 로그 30일·이력 500건(설정). 앱 시작 시와 24시간마다 `history.prune()` + `pruneRunLogs`(실행 로그 이름 `run-…-<8hex>-<8hex>.log`만, running 이력의 로그는 남김). 이력 비우기는 확인 창, "로그 파일도 삭제" 기본 해제, 실행 중이면 BUSY |
-| D9/D10 자동 실행 기록·알림 | gate 실패 blocked + 알림, noop은 lastRun만 | blocked·failed·partial·canceled·success는 이력 + 알림. **noop은 이력·알림 없이** `lastRun{runId:null, noop}`·`lastAutoRunAt`만. 알림: 창이 보이고 포커스면 `app:notify` → 토스트, 아니면 Windows `Notification`(지원 시). 문구는 작업 이름·수만(경로 없음). 연속 실패 3회 시 경고 1회(메모리 카운터, 자동 실행은 끄지 않음). 수동 실행은 알림 없이 기존 토스트 |
+| D9/D10 자동 실행 기록·알림 | gate 실패 blocked + 알림, noop은 lastRun만 | blocked·failed·partial·canceled·success는 이력 + 알림. **noop은 알림 없이** 요약 이력(`logFile:null`·`stats:null`, 로그 파일 없음)과 `lastRun{runId, noop}`·`lastAutoRunAt`을 남긴다(이력 저장 실패 시에만 `runId:null`, INT-20261225-220517). 알림: 창이 보이고 포커스면 `app:notify` → 토스트, 아니면 Windows `Notification`(지원 시). 문구는 작업 이름·수만(경로 없음). 연속 실패 3회 시 경고 1회(메모리 카운터, 자동 실행은 끄지 않음). 수동 실행은 알림 없이 기존 토스트 |
 | 스케줄러 (§10) | 20초 tick, busy면 30초 후 재시도 | 20초 tick(겹침 방지·자기 실행 중이면 무시), 일시정지면 무시, 지난 예약 중 가장 이른 1건. BUSY면 예약 유지·다음 tick 재시도(로그 1회). 시작하자마자 `nextRunAt = 시작 + 주기` 선기록, 끝나면 `끝난 시각 + 주기`·`lastAutoRunAt`. 앱 시작·절전 재개(`powerMonitor resume`)는 지난 예약을 now + 60초, 일시정지 해제는 now + 30초. 편집: 켬 → now + 주기, 주기 변경 → now + 새 주기, 끔 → null, 복제(켜짐) → now + 주기(`job-store`가 `nextRunAfterEdit`로 계산, rev 규칙 유지) |
-| IPC (Phase 8) | - | `history:list{jobId?,limit?}`·`history:get{runId}`·`history:readLog{runId, tailBytes?(기본 256KB, 최대 1MB)}`·`history:clear{deleteLogs}`, `scheduler:getState`·`scheduler:setPaused{paused}`, 이벤트 `scheduler:state`·`app:notify{level,message}`. 모두 strict. `settings:update`에 `scheduler` 키가 오면 VALIDATION(일시정지는 `setPaused`로만). readLog는 이력 레코드의 파일 이름으로만 찾고 이름 정규식·basename·logs 폴더 안을 확인 |
+| IPC (Phase 8) | - | `history:list{jobId?,triggers?,limit?}`·`history:get{runId}`·`history:readLog{runId, tailBytes?(기본 256KB, 최대 1MB)}`·`history:clear{deleteLogs}`, `scheduler:getState`·`scheduler:setPaused{paused}`, 이벤트 `scheduler:state`·`app:notify{level,message}`. 모두 strict. `settings:update`에 `scheduler` 키가 오면 VALIDATION(일시정지는 `setPaused`로만). readLog는 이력 레코드의 파일 이름으로만 찾고 이름 정규식·basename·logs 폴더 안을 확인 |
 | 화면 (Phase 8) | 이력·설정 화면 | 작업 화면 "이력" 탭(시작·종류(수동/자동/미리보기)·모드·결과·걸린 시간·복사/삭제/크기/오류, 종류·결과 필터) → 상세(ZBCModal: 계획·사전 확인·통계·오류·로그 끝부분, 로그 폴더 열기). 상단 막대: 다음 자동 실행·일시정지 토글. 설정: 자동 실행 삭제 조건 안내, 이력 비우기, 창 닫기(트레이)·로그인 시 시작. 작업 편집기 자동 실행 영역에 삭제 조건 안내·마지막 자동 실행. 자동 실행 진행 중에는 실행 탭에 "비교 중(자동 실행)" |
 | 개발 확인용 환경 변수 | - | 개발 실행(`!app.isPackaged`)에서만: `RCLONEGUI_DEV_TICK_MS`(스케줄러 tick, 500ms 이상), `RCLONEGUI_DEV_QUIT_CHOICE`(`quit`·`keep`, 종료 확인 창 자동 응답). drive-app이 쓴다 |
 | Phase 9 파일 | `electron-builder.yml`, `build/icon.ico`, `README.md`, `AGENTS.md`, `tests/e2e/{smoke,compare-copy}.spec.ts`, `playwright.config.ts` | 실제 구현: `build/icon.ico`·`src/main/assets/tray.png`(직접 그림), `scripts/dev/{make-icon,installer-smoke}.mjs`, `tests/e2e/{app-harness,smoke.spec,compare-copy.spec}.ts`, `playwright.config.ts`. 트레이 아이콘은 `?asset`로 `out/main/assets`에 번들(asar 안)하고, 루트 `resources/`·`extraResources` 대신 `THIRD_PARTY_NOTICES.md`만 앱 밖 리소스로 넣는다 |
@@ -204,6 +204,14 @@ INT-008 Phase 2(비교 목록 트리·파일 줄 메뉴)와 Phase 3(작업 그�
 | 화면 | 없음 | `FileDiffModal`(`ZBCModal` wide) — 왼쪽 원본·오른쪽 대상 2열, 줄 번호·가상 스크롤, 추가(초록)·삭제(빨강)·변경(노랑), 요약 `n줄 추가, m줄 삭제, k줄 변경`. 한쪽만 있으면 있는 쪽만 보이고 반대편에 "대상에 없음 — 동기화하면 새로 복사됨"/"원본에 없음 — 동기화(sync)하면 대상에서 삭제됨"(copy는 "copy는 대상에서 지우지 않음"). 줄바꿈·BOM만 다르면 그 사실만, 편집 거리 2000 초과면 "차이가 너무 많아 줄 단위 비교를 생략함"과 함께 원문만 보여 준다. 바이너리·상한 초과·읽기 실패는 그 열에 이유 문구 |
 | 안전 | - | `rclone cat`은 허용 명령 목록에 추가하고 `buildCatArgs` 한 곳에서만 만든다(`--ask-password=false`, `--config` 경로, 경로는 `--` 뒤). 차단 목록·실제 전송 경로(`spawnTransfer`)·계획 토큰은 그대로이며, 캐시 결과가 없거나 항목이 없으면 `PLAN_STALE`·`NOT_FOUND`로 응답한다 |
 | 테스트 | - | 단위: 줄 diff(Myers·좌우 짝짓기·상한·5만 줄 성능), `joinRootRelative`(local·UNC·remote `name:`), `buildCatArgs`·허용 목록 스냅샷, 서비스(상한 사전 판정 cat 0회·바이너리·잘림·EUC-KR·`PLAN_STALE`·`VALIDATION`). 통합: 실제 rclone으로 텍스트·바이너리·0바이트 읽기(rclone 없으면 skip). E2E: 더블클릭·메뉴 진입·한쪽 미리보기·`equal` 비활성·콘솔 오류 0. 의존성 추가 없음 |
+
+### 구현 반영 (INT-20261225-220517 — 자동 실행 기록 모아보기, 2026-12-26)
+
+| 항목 | 이전 | 실제 구현 |
+| :--- | :--- | :--- |
+| noop 이력 | `lastRun`만 갱신 | 자동 실행의 noop도 요약 이력(`logFile:null`·`stats:null`)을 남긴다. 로그 파일·알림은 없고, `lastRun.runId`는 그 runId(이력 저장 실패 시에만 `null`) |
+| 이력 조회 | `history:list{jobId?,limit?,offset?}` | `triggers?`(실행 방식 1~3개) 추가. 그 방식의 기록만 거른 뒤 `limit`·`offset`을 적용한다 |
+| 화면 | 작업별 기록 탭만 | 상단 막대 `자동 기록` 단추 → `AutoHistoryModal`: 모든 작업의 자동 실행(앱·Windows 예약) 기록, 방식·결과·작업 필터와 `변경 없음 숨기기`, 상세·로그(`HistoryDetailModal`) |
 
 ---
 
@@ -628,7 +636,7 @@ export interface Job {
 }
 ```
 
-`lastRun.runId`는 noop에서 `null`이다(noop은 이력 미기록). UI는 runId가 null이면 이력 링크를 비활성화한다.
+`lastRun.runId`는 noop에서도 그 실행의 runId이고, 이력 저장에 실패했을 때만 `null`이다. UI는 runId가 null이면 이력 링크를 비활성화한다.
 `lastRun`, `autoSync.nextRunAt/lastAutoRunAt` 같은 스케줄러 bookkeeping 갱신은 `rev`를 올리지 않고
 `updatedAt`도 바꾸지 않는다. `rev`/`updatedAt`은 사용자 편집/실행 설정 변경에만 갱신하며,
 수동 비교 plan token을 불필요하게 무효화하지 않는다.
@@ -1164,7 +1172,7 @@ validate job/path/config
 due 감지 → acquire lock
 → compare (내부, UI 없이)
 → gates (allowDeletes, maxDeletes, empty source, conflicts, caseOnly, ignoreErrors)
-→ 변경 없음(no-op) → 이력 없이 lastRun 갱신 + 다음 schedule
+→ 변경 없음(no-op) → 요약 이력(로그 파일 없음) + lastRun 갱신 + 다음 schedule
 → spawn copy/sync → finalize
 ```
 
@@ -1281,7 +1289,7 @@ spawn(binary, args, {
 | exit 1 + `Signal received:` 로그 | `failed` + `RCLONE_KILLED` (중단 신호 안내) |
 | Go 충돌 표지(`panic:`·`fatal error:`·`Exception 0x`) 또는 0xC0000000 이상(0xC000013A 제외) | `failed` + `RCLONE_CRASHED` (충돌 안내, NTSTATUS 이름) |
 | 그 외 비정상 exit | `failed` |
-| 자동 비교 결과 변경 없음 | `noop` (이력 미기록, lastRun 갱신) |
+| 자동 비교 결과 변경 없음 | `noop` (로그 파일 없이 요약 이력 기록, lastRun 갱신) |
 | 앱 비정상 종료 후 복구 | `interrupted` |
 
 ---
@@ -1350,7 +1358,7 @@ Main은 Renderer의 체크 상태를 신뢰하지 않고 `confirmDeletes/confirm
 ```
 
 - gate 실패 시 `blocked` 이력 + 알림(창이 숨겨져 있으면 Notification) + 앱 로그.
-- noop은 이력에 남기지 않고 `job.lastRun`과 앱 로그만 갱신(이력 폭주 방지).
+- noop은 알림 없이 요약 이력(`logFile:null`·`stats:null`)을 남기고 `job.lastRun`과 앱 로그를 갱신(실행 로그 파일은 만들지 않음).
 
 ---
 
@@ -1410,7 +1418,7 @@ startAuto(jobId):
   acquire lock or return
   compare(job, {storeForManualUi: false})   // 수동 비교 캐시/UI를 덮어쓰지 않음
   gates...
-  if noop: update lastRun/lastAutoRunAt, nextRunAt=now+interval; release; return
+  if noop: record summary history(logFile=null, stats=null); update lastRun/lastAutoRunAt, nextRunAt=now+interval; release; return
   run copy/sync
   finalize: nextRunAt=finishedAt+interval; persist; release
 ```
@@ -1424,7 +1432,7 @@ startAuto(jobId):
 - `history.json`에 `RunRecord[]` 저장(최신순), 최대 `historyLimit`.
 - 실행 시작 시 `running` 레코드를 먼저 저장(PID 포함), 종료 시 갱신.
   - 앱이 비정상 종료되면 시작 시 `running` → `interrupted`로 전환.
-- 수동/자동/dry-run 모두 기록. noop 자동 실행만 제외.
+- 수동/자동/dry-run 모두 기록. noop 자동 실행은 로그 파일 없이 요약만 기록.
 - `job.lastRun`은 종료 시 갱신(noop 포함). jobName 스냅샷은 이력에 유지.
 - 이력 정리: 사용자가 확인 후 전체 삭제 가능(실행 중에는 차단). 로그 파일도 함께 삭제할지 선택.
 
@@ -1480,7 +1488,7 @@ startAuto(jobId):
 | `run:start` | invoke | `StartRunInput` | `{runId}` |
 | `run:cancel` | invoke | `{runId}` | `void` |
 | `run:getActive` | invoke | - | `RunSnapshot \| null` |
-| `history:list` | invoke | `{jobId?, limit?}` | `RunRecord[]` |
+| `history:list` | invoke | `{jobId?, triggers?, limit?}` | `RunRecord[]` |
 | `history:get` | invoke | `{runId}` | `RunRecord \| null` |
 | `history:readLog` | invoke | `{runId, tailBytes?}` | `{text, truncated, size}` |
 | `history:clear` | invoke | `{deleteLogs: boolean}` | `void` |

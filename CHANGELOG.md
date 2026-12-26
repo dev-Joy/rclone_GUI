@@ -2,6 +2,21 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.93] - 2026-12-26
+
+### Added
+
+- 상단 막대 `자동 기록` 단추와 전체 작업의 자동 실행 기록 모아보기 창(실행 방식·결과·작업 필터, 변경 없음 숨기기, 상세·로그 열람)
+- `history:list` 조회에 실행 방식(`triggers`) 필터
+
+### Changed
+
+- 바꿀 것이 없던 자동 실행도 로그 파일 없이 요약 이력으로 기록
+
+### Fixed
+
+- 실행 상세 창의 오른쪽이 잘리고 세로 스크롤바가 겹치던 문제
+
 ## [0.1.92] - 2026-12-26
 
 ### Added

@@ -15,6 +15,7 @@ import { clsAppError } from "@/main/lib/app-error";
 import { nowIso } from "@/main/lib/time";
 import type { clsSqliteDb } from "@/main/store/sqlite-db";
 import type { itfAppNotice } from "@/shared/ipc-contract";
+import type { typHistoryListInput } from "@/shared/schemas/history";
 import { zRunRecord, type typRunRecord } from "@/shared/schemas/run";
 
 const zDataRow = z.object({ data: z.string() });
@@ -25,6 +26,11 @@ const zExistsRow = z.object({ seq: z.union([z.number(), z.bigint()]) });
 const SQL_LIST_ALL = "SELECT data FROM run_records ORDER BY seq DESC LIMIT $limit OFFSET $offset";
 const SQL_LIST_JOB =
     "SELECT data FROM run_records WHERE job_id = $jobId ORDER BY seq DESC LIMIT $limit OFFSET $offset";
+// trigger는 최대 3종이라 자리도 3개로 고정한다(남는 자리는 null: 어떤 값과도 같지 않다)
+const SQL_LIST_ALL_TRIGGERS =
+    "SELECT data FROM run_records WHERE json_extract(data, '$.trigger') IN ($t0, $t1, $t2) ORDER BY seq DESC LIMIT $limit OFFSET $offset";
+const SQL_LIST_JOB_TRIGGERS =
+    "SELECT data FROM run_records WHERE job_id = $jobId AND json_extract(data, '$.trigger') IN ($t0, $t1, $t2) ORDER BY seq DESC LIMIT $limit OFFSET $offset";
 const SQL_GET = "SELECT data FROM run_records WHERE id = $id";
 const SQL_EXISTS = "SELECT seq FROM run_records WHERE id = $id";
 const SQL_INSERT =
@@ -99,8 +105,18 @@ export class clsHistoryStore {
         return records;
     }
 
-    list(query: { jobId?: string; limit?: number; offset?: number } = {}): typRunRecord[] {
+    /** 최신순 목록. triggers를 주면 그 방식의 기록만 센 뒤 limit·offset을 적용한다 */
+    list(query: typHistoryListInput = {}): typRunRecord[] {
         const page = { limit: query.limit ?? -1, offset: query.offset ?? 0 };
+        if (query.triggers && query.triggers.length > 0) {
+            const [t0 = null, t1 = null, t2 = null] = query.triggers;
+            const p = { ...page, t0, t1, t2 };
+            return f_ParseRows(
+                query.jobId
+                    ? this.db.all(SQL_LIST_JOB_TRIGGERS, { ...p, jobId: query.jobId })
+                    : this.db.all(SQL_LIST_ALL_TRIGGERS, p),
+            );
+        }
         const rows = query.jobId
             ? this.db.all(SQL_LIST_JOB, { ...page, jobId: query.jobId })
             : this.db.all(SQL_LIST_ALL, page);

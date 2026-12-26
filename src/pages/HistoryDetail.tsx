@@ -1,6 +1,7 @@
 /**
  * 이력 상세 창(ZBCModal): 결과·오류·계획·사전 확인·rclone 통계와 실행 로그 끝부분(기본 256KB).
- * 이력 표에서 시작 시각을 누르면 열린다(history-store.selectedId). 로그 폴더를 열 수 있다.
+ * HistoryDetailModal은 저장소를 모르고 props만 그린다(자동 실행 기록 모달도 같이 쓴다). 로그 폴더를 열 수 있다.
+ * 기본 export HistoryDetail은 작업 화면 기록 탭용으로 history-store의 선택(selectedId)을 이어 준다.
  * 전송 중 실패·취소한 기록이면 대상에 임시 파일(.partial)이 남을 수 있다고 알린다.
  *
  * @author dev-Joy 2026-10-29
@@ -17,28 +18,34 @@ import { describeDeleteDiagnostic } from "@/shared/delete-residual";
 import { formatExitCode } from "@/shared/exit-code";
 import { formatBytes, formatDuration, formatLocalDateTime } from "@/shared/format";
 import { mayLeavePartial, PARTIAL_LEFT_NOTICE } from "@/shared/partial-files";
+import type { typRunRecord } from "@/shared/schemas/run";
+import type { itfRunLogView } from "@/shared/types/history";
 import { useHistoryStore } from "@/stores/history-store";
 import { useToastStore } from "@/stores/toast-store";
 import RunLogTail from "./RunLogTail";
 import RunStatsGrid from "./RunStatsGrid";
 import styles from "./HistoryDetail.module.css";
 
-export default function HistoryDetail() {
+// ========== Props & Types ==========
+export interface itfHistoryDetailModalProps {
+    /** 보여 줄 기록. null이면 닫힌 상태 */
+    record: typRunRecord | null;
+    log: itfRunLogView | null;
+    logLoading: boolean;
+    logError: string | null;
+    onClose: () => void;
+}
+
+export function HistoryDetailModal(props: itfHistoryDetailModalProps) {
+    const { record: rec, log, logLoading, logError, onClose } = props;
+
     // ========== hook & state 변수 선언 ==========
-    const selectedId = useHistoryStore((s) => s.selectedId);
-    const records = useHistoryStore((s) => s.records);
-    const log = useHistoryStore((s) => s.log);
-    const logLoading = useHistoryStore((s) => s.logLoading);
-    const logError = useHistoryStore((s) => s.logError);
-    const select = useHistoryStore((s) => s.select);
     const pushToast = useToastStore((s) => s.push);
 
     // ========== 내부 변수 (_V) ==========
-    const rec = selectedId === null ? null : (records.find((r) => r.id === selectedId) ?? null);
     const deleteNotice = rec ? describeDeleteDiagnostic(rec) : null;
 
     // ========== 이벤트 핸들러 및 내부 함수 ==========
-    const h_Close = () => void select(null);
     const h_OpenLogs = () => {
         unwrap(getApi().app.openLogsFolder()).catch((e: unknown) =>
             pushToast("error", errorText(e)),
@@ -49,11 +56,12 @@ export default function HistoryDetail() {
         <ZBCModal
             open={rec !== null}
             title="실행 기록"
-            onClose={h_Close}
+            size="wide"
+            onClose={onClose}
             footer={
                 <>
                     <ZBCButton onClick={h_OpenLogs}>로그 폴더 열기</ZBCButton>
-                    <ZBCButton variant="primary" onClick={h_Close} initialFocus>
+                    <ZBCButton variant="primary" onClick={onClose} initialFocus>
                         닫기
                     </ZBCButton>
                 </>
@@ -161,5 +169,31 @@ export default function HistoryDetail() {
                 </div>
             )}
         </ZBCModal>
+    );
+}
+
+export default function HistoryDetail() {
+    // ========== hook & state 변수 선언 ==========
+    const selectedId = useHistoryStore((s) => s.selectedId);
+    const records = useHistoryStore((s) => s.records);
+    const log = useHistoryStore((s) => s.log);
+    const logLoading = useHistoryStore((s) => s.logLoading);
+    const logError = useHistoryStore((s) => s.logError);
+    const select = useHistoryStore((s) => s.select);
+
+    // ========== 내부 변수 (_V) ==========
+    const rec = selectedId === null ? null : (records.find((r) => r.id === selectedId) ?? null);
+
+    // ========== 이벤트 핸들러 및 내부 함수 ==========
+    const h_Close = () => void select(null);
+
+    return (
+        <HistoryDetailModal
+            record={rec}
+            log={log}
+            logLoading={logLoading}
+            logError={logError}
+            onClose={h_Close}
+        />
     );
 }

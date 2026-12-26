@@ -8,7 +8,7 @@
  */
 
 // ========== External imports ==========
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -82,7 +82,7 @@ describe.skipIf(!HAS_RCLONE)("자동 실행 (실제 rclone, 임시 폴더)", () 
         expect(env.history.get(runId)).toMatchObject({ status: "blocked", logFile: null });
     });
 
-    it("sync + 삭제 허용 + 소량 삭제 → 사전 확인 뒤 반영, 다음 자동 실행은 noop(이력 없음)", async () => {
+    it("sync + 삭제 허용 + 소량 삭제 → 사전 확인 뒤 반영, 다음 자동 실행은 noop(요약 이력·로그 파일 없음)", async () => {
         const { src, dst } = f_Tree("allow", 10, 1);
         const env = await makeEnv({
             root,
@@ -99,10 +99,23 @@ describe.skipIf(!HAS_RCLONE)("자동 실행 (실제 rclone, 임시 폴더)", () 
         expect(rec?.stats).toMatchObject({ deletes: 1 });
         expect(snapshotTree(dst)).toEqual(snapshotTree(src));
         const count = env.history.list().length;
+        const logsBefore = existsSync(env.logsDir) ? readdirSync(env.logsDir) : [];
         const second = await (await env.runs.startAuto(env.job.id)).done;
-        expect(second).toMatchObject({ status: "noop", recorded: false });
-        expect(env.history.list()).toHaveLength(count);
-        expect(env.jobs.get(env.job.id).lastRun).toMatchObject({ runId: null, status: "noop" });
+        expect(second).toMatchObject({ status: "noop", recorded: true });
+        expect(env.history.list()).toHaveLength(count + 1);
+        expect(env.history.get(second.runId)).toMatchObject({
+            status: "noop",
+            trigger: "scheduler",
+            logFile: null,
+            stats: null,
+            plan: expect.objectContaining({ createFiles: 0, updateFiles: 0, deleteFiles: 0 }),
+        });
+        expect(env.jobs.get(env.job.id).lastRun).toMatchObject({
+            runId: second.runId,
+            status: "noop",
+        });
+        const logsAfter = existsSync(env.logsDir) ? readdirSync(env.logsDir) : [];
+        expect(logsAfter).toEqual(logsBefore);
     });
 
     it("sync + 삭제 허용이어도 autoMaxDeletes 초과면 blocked, 대상 불변", async () => {

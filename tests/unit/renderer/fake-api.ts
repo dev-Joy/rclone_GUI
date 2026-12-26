@@ -525,7 +525,11 @@ export function createFakeApi(seed: typJob[] = []): itfFakeApi {
                 calls.push("history.list");
                 const q = query ?? {};
                 historyQueries.push(structuredClone(q));
-                const rows = q.jobId ? history.filter((r) => r.jobId === q.jobId) : history;
+                const rows = history.filter(
+                    (r) =>
+                        (!q.jobId || r.jobId === q.jobId) &&
+                        (!q.triggers || q.triggers.includes(r.trigger)),
+                );
                 return f_Ok(structuredClone(q.limit ? rows.slice(0, q.limit) : rows));
             },
             get: (runId) => {

@@ -176,7 +176,7 @@ function f_Harness(
                             plan: null,
                             stats: null,
                             finishedAt: new Date(c.now()).toISOString(),
-                            recorded: status !== "noop",
+                            recorded: true,
                             transferStarted: false,
                             ...over,
                         }),

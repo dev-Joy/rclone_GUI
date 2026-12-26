@@ -8,11 +8,14 @@
 import { z } from "zod";
 
 // ========== Internal imports ==========
+import { zRunTrigger } from "@/shared/schemas/common";
 import { LOG_TAIL_MAX_BYTES } from "@/shared/types/history";
 
 export const zHistoryListInput = z
     .object({
         jobId: z.uuid().optional(),
+        /** 지정하면 해당 trigger의 기록만 반환(미지정 시 전체) */
+        triggers: z.array(zRunTrigger).min(1).max(3).optional(),
         limit: z.number().int().min(1).max(5000).optional(),
         /** 앞에서 건너뛸 개수(페이지). 없으면 0 */
         offset: z.number().int().min(0).max(1_000_000).optional(),

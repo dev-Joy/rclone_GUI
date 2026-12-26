@@ -1,0 +1,154 @@
+/**
+ * AutoHistoryModal 스타일 (표 밀도는 HistoryView와 같게)
+ *
+ * @author dev-Joy 2026-12-26
+ */
+
+@layer pages {
+    .AutoHistoryModal {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 10px;
+
+            /* 작업 이름이 길어도 필터가 한 줄에 남게 한다 */
+            :global(.zbcSelect) {
+                max-width: 200px;
+            }
+        }
+
+        .count {
+            margin-left: auto;
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .error {
+            margin: 0;
+            color: var(--danger);
+            font-size: 12px;
+        }
+
+        .empty {
+            margin: 0;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .tableWrap {
+            max-height: 60vh;
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--panel);
+        }
+
+        .table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+            font-size: 12px;
+
+            th,
+            td {
+                height: 30px;
+                padding: 4px 6px;
+                border-bottom: 1px solid var(--border);
+                overflow-wrap: anywhere;
+                text-align: left;
+                word-break: keep-all;
+            }
+
+            th {
+                position: sticky;
+                z-index: 1;
+                top: 0;
+                height: 28px;
+                background: var(--bg);
+                color: var(--muted);
+                font-weight: 600;
+            }
+
+            /* 열 폭: 시작 · 작업 · 종류 · 결과 · 건수 · 걸린 시간 · 상세·로그. 남는 폭은 모두 내용 열이 쓴다 */
+            th:nth-child(1) {
+                width: 76px;
+            }
+
+            th:nth-child(2) {
+                width: 100px;
+            }
+
+            th:nth-child(3) {
+                width: 64px;
+            }
+
+            th:nth-child(4) {
+                width: 94px;
+            }
+
+            th:nth-child(5) {
+                width: 100px;
+            }
+
+            th:nth-child(6) {
+                width: 68px;
+            }
+
+            .links {
+                width: 64px;
+                text-align: right;
+                white-space: nowrap;
+            }
+
+            /* ‘동기화 중단됨(앱 종료)’처럼 긴 결과도 열 안에서 줄을 바꾼다 */
+            :global(.zbcBadge) {
+                white-space: normal;
+            }
+        }
+
+        .muted,
+        .message {
+            color: var(--muted);
+        }
+
+        /* 긴 작업 이름·오류 문구는 세 줄까지 보이고 줄인다(전체는 title과 상세에) */
+        .clamp {
+            display: -webkit-box;
+            overflow: hidden;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+        }
+
+        /* 화면에는 숨기고 화면 읽기 프로그램에만 보이는 글 */
+        .srOnly {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+
+        .link {
+            padding: 0;
+            border: 0;
+            background: none;
+            color: var(--accent);
+            font: inherit;
+            text-decoration: underline;
+            cursor: pointer;
+
+            &:focus-visible {
+                outline: 2px solid var(--focus);
+                outline-offset: 2px;
+            }
+        }
+    }
+}

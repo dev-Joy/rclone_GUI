@@ -1,5 +1,5 @@
 /**
- * 화면 상태 (zustand): 작업 화면 탭(파일 목록·기록), 작업 편집기·설정 모달, 로그인 시 시작 안내.
+ * 화면 상태 (zustand): 작업 화면 탭(파일 목록·기록), 작업 편집기·설정·자동 실행 기록 모달, 로그인 시 시작 안내.
  * 라우터 없이 이 값으로 전환한다. 메모리에만 둔다(재시작 시 파일 목록 탭).
  * 설정에 저장하지 않은 변경이 있으면 닫기 전에 확인한다(leaveSettings·pendingLeave).
  * 로그인 시 시작 안내(자동 실행을 처음 켤 때)는 세션당 한 번만 보인다(loginHintShown).
@@ -37,6 +37,8 @@ interface itfUiState {
     pendingLeave: (() => void) | null;
     /** 이번 세션에 로그인 시 시작 안내를 보였는지 */
     loginHintShown: boolean;
+    /** 자동 실행 기록 모달이 열려 있는지 */
+    autoHistoryOpen: boolean;
     setTab: (tab: typJobTab) => void;
     openEditor: (target: itfEditorTarget) => void;
     /** 편집기를 닫는다. 초안(draft)은 건드리지 않는다(호출부가 close·guard와 함께 쓴다) */
@@ -53,6 +55,8 @@ interface itfUiState {
     confirmLeave: () => void;
     cancelLeave: () => void;
     markLoginHintShown: () => void;
+    openAutoHistory: () => void;
+    closeAutoHistory: () => void;
 }
 
 export const useUiStore = create<itfUiState>((set, get) => ({
@@ -63,6 +67,7 @@ export const useUiStore = create<itfUiState>((set, get) => ({
     settingsDirty: false,
     pendingLeave: null,
     loginHintShown: false,
+    autoHistoryOpen: false,
     setTab: (tab) => set({ tab }),
     openEditor: (editor) => set({ editor }),
     closeEditor: () => set({ editor: null }),
@@ -92,4 +97,6 @@ export const useUiStore = create<itfUiState>((set, get) => ({
     },
     cancelLeave: () => set({ pendingLeave: null }),
     markLoginHintShown: () => set({ loginHintShown: true }),
+    openAutoHistory: () => set({ autoHistoryOpen: true }),
+    closeAutoHistory: () => set({ autoHistoryOpen: false }),
 }));

@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 
 // ========== Internal imports ==========
 import {
+    autoHistoryJobOptions,
+    DEFAULT_AUTO_HISTORY_FILTER,
+    filterAutoHistory,
     filterHistory,
+    HISTORY_STATUS_OPTIONS,
     historyCounts,
     historyKind,
     nextAutoRunText,
@@ -60,6 +64,50 @@ describe("history-view", () => {
         expect(filterHistory(rows, { kind: "auto", status: "all" })).toHaveLength(2);
         expect(filterHistory(rows, { kind: "dryRun", status: "success" })).toHaveLength(1);
         expect(filterHistory(rows, { kind: "manual", status: "blocked" })).toHaveLength(0);
+    });
+
+    it("필터: 바꿀 것 없음(noop)만 고를 수 있다", () => {
+        const rows = [f_Rec({}), f_Rec({ status: "noop", trigger: "scheduler" })];
+        expect(filterHistory(rows, { kind: "all", status: "noop" })).toEqual([rows[1]]);
+        expect(filterHistory(rows, { kind: "all", status: "success" })).toEqual([rows[0]]);
+        expect(HISTORY_STATUS_OPTIONS).toContainEqual({ value: "noop", label: "바꿀 것 없음" });
+    });
+
+    it("자동 실행 기록 필터: 수동 제외, 방식·결과·작업·변경 없음 숨기기 조합", () => {
+        const other = "00000000-0000-4000-8000-000000000003";
+        const app = f_Rec({ trigger: "scheduler" });
+        const appNoop = f_Rec({ trigger: "scheduler", status: "noop" });
+        const osNoop = f_Rec({ trigger: "os-scheduler", status: "noop", jobId: other });
+        const osFail = f_Rec({ trigger: "os-scheduler", status: "partial", jobId: other });
+        const rows = [f_Rec({}), app, appNoop, osNoop, osFail];
+        const run = (over: Partial<typeof DEFAULT_AUTO_HISTORY_FILTER>) =>
+            filterAutoHistory(rows, { ...DEFAULT_AUTO_HISTORY_FILTER, ...over });
+        expect(run({})).toEqual([app, appNoop, osNoop, osFail]);
+        expect(run({ hideNoop: true })).toEqual([app, osFail]);
+        expect(run({ kind: "auto" })).toEqual([app, appNoop]);
+        expect(run({ kind: "os", hideNoop: true })).toEqual([osFail]);
+        expect(run({ status: "noop" })).toEqual([appNoop, osNoop]);
+        expect(run({ status: "noop", jobId: other })).toEqual([osNoop]);
+        expect(run({ status: "failed" })).toEqual([osFail]);
+        expect(run({ jobId: other })).toEqual([osNoop, osFail]);
+    });
+
+    it("작업 선택지: 기록에 나온 작업만 1개씩, 지금 이름 우선·없어진 작업은 (삭제됨)", () => {
+        const gone = "00000000-0000-4000-8000-000000000003";
+        const rows = [
+            f_Rec({ jobName: "예전 이름" }),
+            f_Rec({ jobId: gone, jobName: "지운 작업" }),
+            f_Rec({ jobName: "더 예전 이름" }),
+        ];
+        const jobs = [
+            { id: rows[0]!.jobId, name: "새 이름" },
+            { id: "00000000-0000-4000-8000-000000000009", name: "기록 없는 작업" },
+        ];
+        expect(autoHistoryJobOptions(rows, jobs)).toEqual([
+            { value: "all", label: "모든 작업" },
+            { value: rows[0]!.jobId, label: "새 이름" },
+            { value: gone, label: "지운 작업 (삭제됨)" },
+        ]);
     });
 
     it("배지 색·요약 문구", () => {

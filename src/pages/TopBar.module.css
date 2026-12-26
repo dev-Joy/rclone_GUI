@@ -50,6 +50,11 @@
         align-items: center;
         gap: 8px;
         min-width: 0;
+
+        /* 좁아지면 글만 줄이고 단추는 자르지 않는다 */
+        :global(.zbcButton) {
+            flex: none;
+        }
     }
 
     .autoText {

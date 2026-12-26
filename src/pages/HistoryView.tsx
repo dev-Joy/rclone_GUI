@@ -114,8 +114,7 @@ export default function HistoryView(props: itfHistoryViewProps) {
             )}
             {!loading && mine.length === 0 && !error ? (
                 <p className={styles.empty}>
-                    아직 실행 이력이 없습니다. 미리보기·실행·자동 실행이 끝나면 여기에 남습니다
-                    (바꿀 파일이 없던 자동 실행은 남기지 않습니다).
+                    아직 실행 이력이 없습니다. 미리보기·실행·자동 실행이 끝나면 여기에 남습니다.
                 </p>
             ) : (
                 <div className={styles.tableWrap}>

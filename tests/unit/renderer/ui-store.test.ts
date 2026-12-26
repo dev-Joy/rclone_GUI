@@ -115,3 +115,20 @@ describe("ui-store 로그인 시 시작 안내 (INT-002 T-06)", () => {
         expect(f_Ui().loginHintShown).toBe(true);
     });
 });
+
+describe("ui-store 자동 실행 기록 모달", () => {
+    it("열고 닫아도 탭·편집기·설정 상태는 그대로다", () => {
+        expect(f_Ui().autoHistoryOpen).toBe(false);
+        f_Ui().setTab("history");
+        f_Ui().openEditor({ mode: "edit", jobId: "job-1" });
+        f_Ui().openAutoHistory();
+        expect(f_Ui()).toMatchObject({
+            autoHistoryOpen: true,
+            tab: "history",
+            editor: { mode: "edit", jobId: "job-1" },
+            settingsOpen: false,
+        });
+        f_Ui().closeAutoHistory();
+        expect(f_Ui()).toMatchObject({ autoHistoryOpen: false, tab: "history" });
+    });
+});

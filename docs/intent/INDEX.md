@@ -5,12 +5,11 @@
 ## 요약
 | 상태 | planned | active | hold | done | cancel | **합계** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 건수 | 2 | 1 | 0 | 13 | 0 | **16** |
+| 건수 | 1 | 1 | 0 | 14 | 0 | **16** |
 
 ## Planned (미착수)
 | ID | 제목 | 우선순위 | 태스크 | 갱신 |
 | :--- | :--- | :--- | :--- | :--- |
-| INT-20261225-220517 | 상단 막대 자동 실행 기록 모아보기 및 rclone 로그 열람 | P2 | 0/1 | 2026-12-25 |
 | INT-20261225-220518 | sync 시 대상 폴더의 삭제 대상 파일·폴더 잔류 해소 | P2 | 0/1 | 2026-12-25 |
 
 ## Active (작업 중)
@@ -38,6 +37,7 @@
 | INT-20261213-214800 | sync 실행 시 대상 폴더 삭제 대상 미삭제 원인 규명 및 대응 | 2026-12-14 | T-01~T-06 완료 — S1~S5 9케이스 비교 프로브로 rcloneGUI 결함 없음·rclone 동작 특성 규명(`rclone-notes.md` #64), 안전 규칙 유지·`zDeleteDiagnostic`/파서/UI 진단 보강. check 88파일 1,496·format:check 402파일·test:int 79(+19 skip)·test:e2e 26(콘솔 오류 0)·build:win 0.1.88 통과, Tier 3 2-pass 정합성 통과 |
 | INT-20261225-220515 | 토스트 알림 자동 닫힘 지원 | 2026-12-26 | T-01~T-04 완료 — `toast-store.ts` 심각도별 자동 닫힘 정책(info·success 4초, warning 8초, error 수동 유지)·순수 타이머 컨트롤러, `ZBCToast.tsx` 호버/포커스 일시정지·언마운트 정리, `dismissToasts` 경합 방어 및 단위 17건·E2E 자동 소멸 추가. check 89파일 1,513·format:check 403파일·test:e2e 27/27(콘솔 오류 0)·build:win 0.1.89 통과, 정합성 1-pass PASS(26/26·13/13) |
 | INT-20261225-220516 | 비교 결과 유효 시간 기준 명확화 및 설정 접근성 개선 | 2026-12-26 | T-01~T-04 완료 — `compareMaxAgeMinutes` 기본값 30분 상향·폴백 `?? 10` 3곳 제거(기존 저장값 하위 호환 유지), `isCompareAgeExpired` 분리·완료 시점 문구 일관화, 만료 배너 `[설정 열기]`→`#settings-safety-compareMaxAgeMinutes` 포커스 및 단위 7파일·E2E `compare-ttl.spec.ts` 추가. format:check 404파일·check 89파일 1,520·test:int 79(+19 skip)·test:e2e 29/29(콘솔 오류 0)·build:win 0.1.91 통과, 정합성 1-pass PASS(23/23·13/13) |
+| INT-20261225-220517 | 상단 막대 자동 실행 기록 모아보기 및 rclone 로그 열람 | 2026-12-26 | T-01~T-06 완료 — 자동 실행 `noop` 요약 이력(`logFile: null`)·`history:list` `triggers` 필터(상수 SQL, 스키마 버전 유지), 상단 `자동 기록` 단추·`AutoHistoryModal`(필터 4종, 중첩 상세·로그)·격리 스토어 `auto-history-store`, 상세 모달 가로 넘침·이중 스크롤과 목록 열 잘림 해소. check 90파일 1,535·format:check 409파일·test:int 80(+19 skip, 화면 수정 전)·test:e2e 30(콘솔 오류 0)·build:win 0.1.92 통과, 정합성 1차 FAIL(문서 2건) 수정 후 재판정 PASS_WITH_NOTES |
 
 ## Cancelled (취소)
 | ID | 제목 | 취소 사유 | 취소일 |

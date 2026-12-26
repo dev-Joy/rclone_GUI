@@ -3,7 +3,7 @@
 - 생성일시: 2026-11-18 16:39:43
 - 감지된 환경: React / TypeScript
 - 스캔 대상 디렉터리: `src/components`, `src/lib`, `src/main/lib`, `src/main/services`, `src/shared`, `src/shared/schemas`, `src/shared/types`
-- 총 인덱싱 자산: 499 건
+- 총 인덱싱 자산: 503 건
 
 > 이 카탈로그는 AI 에이전트와 개발자가 기존 공통 자산을 재사용하고 중복 구현을 방지하기 위한 인덱스입니다.
 > 신규 컴포넌트/함수/훅 작성 전 반드시 아래 목록을 대조하고 적극 재사용하십시오.
@@ -64,6 +64,8 @@
 | `numberText` | [`src/lib/form-utils.ts`](../../src/lib/form-utils.ts) | numberText(value: number) - number → 입력란 문자열. NaN은 빈칸 |
 | `stableStringify` | [`src/lib/form-utils.ts`](../../src/lib/form-utils.ts) | stableStringify(value: unknown) - 키 순서와 무관한 JSON 직렬화 (NaN은 null로 같아진다) |
 | `toNumber` | [`src/lib/form-utils.ts`](../../src/lib/form-utils.ts) | toNumber(text: string) - 숫자 입력란 문자열 → number. 빈칸·숫자가 아니면 NaN (저장 전 검증에서 막힌다) |
+| `autoHistoryJobOptions` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | autoHistoryJobOptions(...) - 작업 선택지: 기록에 나온 작업만(jobId 기준 1개씩). 지금 이름을 쓰고, 없어진 작업은 기록의 이름 + "(삭제됨)" |
+| `filterAutoHistory` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | filterAutoHistory(...) - 자동 실행 기록만(수동은 항상 제외) 네 조건으로 거른다 |
 | `filterHistory` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | filterHistory(...) - 공통 함수/유틸리티 |
 | `historyCounts` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | historyCounts(r: Pick<typRunRecord, "stats" \| "plan" \| "dryRun">) - 표의 결과 요약. 예: "복사 3 · 삭제 1 · 1.5 KB · 오류 0". 통계가 없으면 계획, 둘 다 없으면 "-" |
 | `historyKind` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | historyKind(r: Pick<typRunRecord, "dryRun" \| "trigger">) - 미리보기 > 자동(앱·Windows 예약) > 수동 |
@@ -311,7 +313,9 @@
 | `itfDiffView` | [`src/lib/file-diff-view.ts`](../../src/lib/file-diff-view.ts) | interface itfDiffView - 인터페이스 정의 |
 | `typDiffTone` | [`src/lib/file-diff-view.ts`](../../src/lib/file-diff-view.ts) | type typDiffTone - ========== Props & Types ========== |
 | `itfNumberRange` | [`src/lib/form-utils.ts`](../../src/lib/form-utils.ts) | interface itfNumberRange - 인터페이스 정의 |
+| `itfAutoHistoryFilter` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | interface itfAutoHistoryFilter - 인터페이스 정의 |
 | `itfHistoryFilter` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | interface itfHistoryFilter - 인터페이스 정의 |
+| `typAutoHistoryKindFilter` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | type typAutoHistoryKindFilter - 상단 자동 실행 기록 모달 전용 필터 |
 | `typHistoryKind` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | type typHistoryKind - 타입 별칭 정의 |
 | `typHistoryKindFilter` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | type typHistoryKindFilter - 타입 별칭 정의 |
 | `typHistoryStatusFilter` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | type typHistoryStatusFilter - failed에는 일부 실패·중단됨도 들어간다 |
@@ -383,7 +387,7 @@
 | `itfRecoverDeps` | [`src/main/services/run-recovery.ts`](../../src/main/services/run-recovery.ts) | interface itfRecoverDeps - 인터페이스 정의 |
 | `typQueryTasks` | [`src/main/services/run-recovery.ts`](../../src/main/services/run-recovery.ts) | type typQueryTasks - tasklist 출력(stdout). 실행하지 못하면 null |
 | `typRecoverResult` | [`src/main/services/run-recovery.ts`](../../src/main/services/run-recovery.ts) | type typRecoverResult - 타입 별칭 정의 |
-| `itfAutoOutcome` | [`src/main/services/run-service.ts`](../../src/main/services/run-service.ts) | interface itfAutoOutcome - 자동 실행 결과(스케줄러가 예약·알림에 쓴다). recorded가 false면 이력에 없다(noop 등) |
+| `itfAutoOutcome` | [`src/main/services/run-service.ts`](../../src/main/services/run-service.ts) | interface itfAutoOutcome - 자동 실행 결과(스케줄러가 예약·알림에 쓴다). recorded가 false면 이력 저장에 실패한 경우 등이다 |
 | `itfRunServiceDeps` | [`src/main/services/run-service.ts`](../../src/main/services/run-service.ts) | interface itfRunServiceDeps - 인터페이스 정의 |
 | `typCancelReason` | [`src/main/services/run-service.ts`](../../src/main/services/run-service.ts) | type typCancelReason - 취소 사유: 사용자(화면·종료) 또는 실행 시간 제한(OS 예약 대기열) |
 | `itfSchedulerDeps` | [`src/main/services/scheduler.ts`](../../src/main/services/scheduler.ts) | interface itfSchedulerDeps - 인터페이스 정의 |

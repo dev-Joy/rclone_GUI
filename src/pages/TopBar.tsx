@@ -1,5 +1,5 @@
 /**
- * 상단 막대: 브랜드, rclone 상태 알약(누르면 설정), 설정 단추, 다음 자동 실행 글, 일시정지 토글.
+ * 상단 막대: 브랜드, rclone 상태 알약(누르면 설정), 설정 단추, 다음 자동 실행 글, 자동 실행 기록 단추, 일시정지 토글.
  * INT-008 FR-4: 화면 전환(navigation)을 없애고 상단 막대 자체에 필요한 동작만 둔다.
  * 설정을 닫을 때 저장하지 않은 변경이 있으면 먼저 확인한다(guard·leaveSettings).
  *
@@ -35,6 +35,7 @@ export default function TopBar(props: itfTopBarProps) {
     const openSettings = useUiStore((s) => s.openSettings);
     const closeSettings = useUiStore((s) => s.closeSettings);
     const leaveSettings = useUiStore((s) => s.leaveSettings);
+    const openAutoHistory = useUiStore((s) => s.openAutoHistory);
     const guard = useJobEditorStore((s) => s.guard);
     const scheduler = useSchedulerStore((s) => s.state);
     const pausePending = useSchedulerStore((s) => s.pending);
@@ -60,6 +61,7 @@ export default function TopBar(props: itfTopBarProps) {
         if (settingsOpen) leaveSettings(closeSettings);
         else guard(openSettings);
     };
+    const h_AutoHistory = () => openAutoHistory();
     const h_TogglePause = () => void setPaused(!paused);
 
     return (
@@ -85,6 +87,13 @@ export default function TopBar(props: itfTopBarProps) {
             {scheduler && (
                 <div className={styles.auto}>
                     <output className={styles.autoText}>{autoText}</output>
+                    <ZBCButton
+                        small
+                        onClick={h_AutoHistory}
+                        title="전체 작업의 자동 실행 기록과 rclone 로그를 모아 봅니다."
+                    >
+                        자동 기록
+                    </ZBCButton>
                     <ZBCButton
                         small
                         onClick={h_TogglePause}

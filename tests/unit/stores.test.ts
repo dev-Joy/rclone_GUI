@@ -670,6 +670,29 @@ describe("SQLite 저장소 동작 (INT-002 T-01)", () => {
         ).toEqual([f_Uuid(2)]);
     });
 
+    it("이력: triggers 필터는 limit·offset 전에 적용하고 jobId와 함께 쓸 수 있다", async () => {
+        const h = new clsHistoryStore(f_Db(), () => 500);
+        await h.load();
+        const other = "22222222-2222-4222-8222-222222222222";
+        const mine = f_Record(f_Uuid(1)).jobId;
+        await h.begin({ ...f_Record(f_Uuid(1)), trigger: "scheduler" });
+        await h.begin({ ...f_Record(f_Uuid(2), "noop"), trigger: "os-scheduler", jobId: other });
+        await h.begin({ ...f_Record(f_Uuid(3), "noop"), trigger: "scheduler", jobId: other });
+        // 자동 실행보다 나중에 쌓인 수동 실행이 많아도 밀려나지 않는다
+        for (let i = 4; i <= 13; i += 1) await h.begin(f_Record(f_Uuid(i)));
+        const ids = (q: Parameters<typeof h.list>[0]) => h.list(q).map((r) => r.id);
+        const auto: Array<"scheduler" | "os-scheduler"> = ["scheduler", "os-scheduler"];
+        expect(ids({ triggers: auto, limit: 5 })).toEqual([f_Uuid(3), f_Uuid(2), f_Uuid(1)]);
+        expect(ids({ triggers: auto, limit: 2 })).toEqual([f_Uuid(3), f_Uuid(2)]);
+        expect(ids({ triggers: auto, limit: 2, offset: 2 })).toEqual([f_Uuid(1)]);
+        expect(ids({ triggers: ["os-scheduler"] })).toEqual([f_Uuid(2)]);
+        expect(ids({ triggers: auto, jobId: other })).toEqual([f_Uuid(3), f_Uuid(2)]);
+        expect(ids({ triggers: ["scheduler"], jobId: mine })).toEqual([f_Uuid(1)]);
+        expect(ids({ triggers: ["manual"], jobId: other })).toEqual([]);
+        expect(ids({ triggers: ["manual", ...auto] })).toEqual(ids({}));
+        expect(ids({ jobId: mine })).toHaveLength(11);
+    });
+
     it("이력: patch는 상태 열도 갱신해 running 조회·정리에 반영한다", async () => {
         const db = f_Db();
         const h = new clsHistoryStore(db, () => 500);

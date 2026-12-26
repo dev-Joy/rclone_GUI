@@ -1,5 +1,5 @@
 # Spec: 상단 막대 자동 실행 기록 모아보기 및 rclone 로그 열람
-- Intent: [INT-20261225-220517](intent.md) | Status: planned | 작성일: 2026-12-26
+- Intent: [INT-20261225-220517](intent.md) | Status: active | 작성일: 2026-12-26
 - Intent updated_at: 2026-12-25T22:13:31+09:00
 
 ## 1. 개요

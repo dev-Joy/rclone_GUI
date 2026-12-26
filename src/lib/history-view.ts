@@ -1,5 +1,6 @@
 /**
  * 이력 화면의 순수 로직: 실행 종류(수동·자동·Windows 예약·미리보기)·상태 필터, 배지 색, 요약 문구, 다음 자동 실행 문구.
+ * 상단 막대의 자동 실행 기록 모달이 쓰는 필터(방식·결과·작업·변경 없음 숨기기)와 작업 선택지도 여기 둔다.
  * DOM·window 의존 없음 (단위 테스트는 node 환경).
  *
  * @author dev-Joy 2026-10-29
@@ -16,7 +17,7 @@ export type typHistoryKind = "manual" | "auto" | "os" | "dryRun";
 export type typHistoryTone = "neutral" | "accent" | "success" | "warning" | "danger";
 export type typHistoryKindFilter = "all" | typHistoryKind;
 /** failed에는 일부 실패·중단됨도 들어간다 */
-export type typHistoryStatusFilter = "all" | "success" | "failed" | "blocked" | "canceled";
+export type typHistoryStatusFilter = "all" | "success" | "noop" | "failed" | "blocked" | "canceled";
 
 export interface itfHistoryFilter {
     kind: typHistoryKindFilter;
@@ -46,6 +47,7 @@ export const HISTORY_STATUS_OPTIONS: ReadonlyArray<{
 }> = [
     { value: "all", label: "모든 결과" },
     { value: "success", label: "완료" },
+    { value: "noop", label: "바꿀 것 없음" },
     { value: "failed", label: "실패·일부 실패·중단됨" },
     { value: "blocked", label: "차단됨" },
     { value: "canceled", label: "중지됨" },
@@ -59,8 +61,36 @@ const STATUS_GROUP: Record<typRunStatus, typHistoryStatusFilter | null> = {
     interrupted: "failed",
     blocked: "blocked",
     canceled: "canceled",
-    noop: null,
+    noop: "noop",
 };
+
+/** 상단 자동 실행 기록 모달 전용 필터 */
+export type typAutoHistoryKindFilter = "all" | "auto" | "os";
+
+export interface itfAutoHistoryFilter {
+    kind: typAutoHistoryKindFilter;
+    status: typHistoryStatusFilter;
+    /** "all" 또는 특정 jobId */
+    jobId: string;
+    /** true면 status === "noop" 행을 숨긴다 */
+    hideNoop: boolean;
+}
+
+export const DEFAULT_AUTO_HISTORY_FILTER: itfAutoHistoryFilter = {
+    kind: "all",
+    status: "all",
+    jobId: "all",
+    hideNoop: false,
+};
+
+export const AUTO_HISTORY_KIND_OPTIONS: ReadonlyArray<{
+    value: typAutoHistoryKindFilter;
+    label: string;
+}> = [
+    { value: "all", label: "모든 자동 실행" },
+    { value: "auto", label: "앱 자동 실행" },
+    { value: "os", label: "Windows 예약 실행" },
+];
 
 /** 미리보기 > 자동(앱·Windows 예약) > 수동 */
 export function historyKind(r: Pick<typRunRecord, "dryRun" | "trigger">): typHistoryKind {
@@ -78,6 +108,38 @@ export function filterHistory(
             (f.kind === "all" || historyKind(r) === f.kind) &&
             (f.status === "all" || STATUS_GROUP[r.status] === f.status),
     );
+}
+
+/** 자동 실행 기록만(수동은 항상 제외) 네 조건으로 거른다 */
+export function filterAutoHistory(
+    records: readonly typRunRecord[],
+    f: itfAutoHistoryFilter,
+): typRunRecord[] {
+    return records.filter(
+        (r) =>
+            r.trigger !== "manual" &&
+            (f.kind === "all" || historyKind(r) === f.kind) &&
+            (f.status === "all" || STATUS_GROUP[r.status] === f.status) &&
+            (f.jobId === "all" || r.jobId === f.jobId) &&
+            !(f.hideNoop && r.status === "noop"),
+    );
+}
+
+/** 작업 선택지: 기록에 나온 작업만(jobId 기준 1개씩). 지금 이름을 쓰고, 없어진 작업은 기록의 이름 + "(삭제됨)" */
+export function autoHistoryJobOptions(
+    records: readonly typRunRecord[],
+    jobs: ReadonlyArray<{ id: string; name: string }>,
+): Array<{ value: string; label: string }> {
+    const names = new Map(jobs.map((j) => [j.id, j.name]));
+    const labels = new Map<string, string>();
+    for (const r of records) {
+        if (labels.has(r.jobId)) continue;
+        labels.set(r.jobId, names.get(r.jobId) ?? `${r.jobName} (삭제됨)`);
+    }
+    return [
+        { value: "all", label: "모든 작업" },
+        ...Array.from(labels, ([value, label]) => ({ value, label })),
+    ];
 }
 
 export function statusTone(status: typRunStatus): typHistoryTone {

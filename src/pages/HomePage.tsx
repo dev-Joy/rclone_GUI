@@ -1,6 +1,6 @@
 /**
  * 첫 화면(앱 셸). 앱 정보·시작 알림·설정·작업 목록을 불러오고 rclone을 감지한 뒤
- * 상단 막대 + 작업 목록 + 작업 화면을 조립하고, 작업 편집·설정은 그 위에 모달로 띄운다.
+ * 상단 막대 + 작업 목록 + 작업 화면을 조립하고, 작업 편집·설정·자동 실행 기록은 그 위에 모달로 띄운다.
  * 작업 선택은 선택만 하고, 편집 모달은 작업 화면의 편집 버튼이나 목록의 `+ 새 작업`이 연다.
  * 목록이 바뀌면 편집기에 알린다.
  * 스케줄러 상태·이력 갱신(run:event finished)·main 알림(app:notify → 토스트)을 구독한다.
@@ -28,6 +28,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useToastStore } from "@/stores/toast-store";
 import { useUiStore } from "@/stores/ui-store";
 import AppLayout from "./AppLayout";
+import AutoHistoryModal from "./AutoHistoryModal";
 import DiscardChangesModal from "./DiscardChangesModal";
 import JobEditor from "./JobEditor";
 import JobSidebar from "./JobSidebar";
@@ -68,6 +69,7 @@ export default function HomePage(props: itfHomePageProps) {
     const openNew = useJobEditorStore((s) => s.openNew);
     const editor = useUiStore((s) => s.editor);
     const settingsOpen = useUiStore((s) => s.settingsOpen);
+    const autoHistoryOpen = useUiStore((s) => s.autoHistoryOpen);
     const subscribeCompare = useCompareStore((s) => s.subscribe);
     const showCompare = useCompareStore((s) => s.show);
     const subscribeRun = useRunStore((s) => s.subscribe);
@@ -175,6 +177,7 @@ export default function HomePage(props: itfHomePageProps) {
             </AppLayout>
             {editor !== null && <JobEditor />}
             {settingsOpen && <SettingsPage info={info} />}
+            {autoHistoryOpen && <AutoHistoryModal />}
             <DiscardChangesModal />
             <ZBCToast toasts={toasts} onDismiss={dismissToast} />
         </div>

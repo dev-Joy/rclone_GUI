@@ -350,6 +350,10 @@ describe("실행 IPC 입력", () => {
     });
 });
 
+function f_TriggersOk(triggers: unknown): boolean {
+    return zHistoryListInput.safeParse({ triggers }).success;
+}
+
 describe("이력·스케줄러 IPC 입력", () => {
     const RUN = "00000000-0000-4000-8000-000000000001";
 
@@ -360,6 +364,18 @@ describe("이력·스케줄러 IPC 입력", () => {
         expect(zHistoryListInput.safeParse({ limit: 0 }).success).toBe(false);
         expect(zHistoryListInput.safeParse({ limit: 5001 }).success).toBe(false);
         expect(zHistoryListInput.safeParse({ status: "failed" }).success).toBe(false);
+    });
+
+    it("history:list: triggers는 아는 값 1~3개만", () => {
+        expect(f_TriggersOk(["scheduler", "os-scheduler"])).toBe(true);
+        expect(f_TriggersOk(["manual", "scheduler", "os-scheduler"])).toBe(true);
+        expect(
+            zHistoryListInput.safeParse({ jobId: RUN, triggers: ["scheduler"], limit: 1 }).success,
+        ).toBe(true);
+        expect(f_TriggersOk([])).toBe(false);
+        expect(f_TriggersOk(["scheduler", "scheduler", "scheduler", "scheduler"])).toBe(false);
+        expect(f_TriggersOk(["cron"])).toBe(false);
+        expect(f_TriggersOk("scheduler")).toBe(false);
     });
 
     it("history:get·readLog: runId uuid, tailBytes 1..1MB, 경로 같은 키 거부", () => {

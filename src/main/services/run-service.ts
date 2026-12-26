@@ -20,7 +20,7 @@
  *   수동 비교 결과는 건드리지 않음) → 작업 rev 재확인 → 자동 게이트(f_CheckAutoGate: checkPlanSafety → 삭제가
  *   있으면 allowDeletes·autoMaxDeletes·대량 아님·사전 확인 켜짐 모두 필요 → 바꿀 것 없으면 noop. 대상이 빈 폴더를
  *   못 만들면 폴더 생성은 바꿀 것으로 세지 않음, INT-003 FR-33) → 수동과 같은
- *   execute/finalize. 게이트에 걸리면 아무것도 실행하지 않고 blocked 이력, noop은 이력 없이 lastRun만 남긴다.
+ *   execute/finalize. 게이트에 걸리면 아무것도 실행하지 않고 blocked 이력, noop도 별도 로그 파일 없이 요약 이력(logFile: null)과 lastRun을 남긴다.
  * - recordAutoBlocked: OS 예약 진입 검사에 걸린 실행은 락 없이 blocked 이력 1건 + lastRun만 남긴다(INT-003 FR-12).
  * - 취소 사유(cancel(runId, reason)): 시간 제한(timeLimit)으로 멈추면 이력 문구를 TIME_LIMIT_CANCELED_TEXT로 바꾼다(코드는 CANCELED).
  * - typRealGate는 f_CheckRealGate(수동)와 f_CheckAutoGate(자동)만 만든다.
@@ -201,7 +201,7 @@ interface itfActiveRun {
     skippedDeleteDirs: boolean;
 }
 
-/** 자동 실행 결과(스케줄러가 예약·알림에 쓴다). recorded가 false면 이력에 없다(noop 등) */
+/** 자동 실행 결과(스케줄러가 예약·알림에 쓴다). recorded가 false면 이력 저장에 실패한 경우 등이다 */
 export interface itfAutoOutcome {
     runId: string;
     jobId: string;
@@ -445,7 +445,7 @@ export class clsRunService {
     /**
      * 자동 실행(앱 스케줄러 "scheduler", OS 예약 "os-scheduler"). 전역 락은 첫 await 전에 동기로 잡는다
      * (차 있으면 BUSY를 던지고 이력·예약은 바꾸지 않는다). 같은 runId 안에서 비교 → 자동 게이트 → 실행.
-     * done은 예외 없이 결과를 돌려준다(blocked·failed·canceled·success는 이력, noop은 lastRun만).
+     * done은 예외 없이 결과를 돌려준다(blocked·failed·canceled·success·noop 모두 이력에 남기며, noop은 로그 파일 없이 요약만 기록).
      */
     async startAuto(
         jobId: string,
@@ -719,8 +719,7 @@ export class clsRunService {
             );
         }
         const gate = f_CheckAutoGate(cur, result, this.deps.settings.get().safety);
-        if ("status" in gate)
-            return this.finishEarly(active, gate, release, gate.status !== "noop");
+        if ("status" in gate) return this.finishEarly(active, gate, release, true);
         if (active.snapshot.cancelRequested) {
             return this.finishEarly(
                 active,

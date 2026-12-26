@@ -183,6 +183,8 @@ interface itfHarnessOptions {
     requireError?: clsAppError;
     /** backend features 결과(기본: Move 지원) */
     features?: itfBackendFeatures;
+    /** history.begin 실패 주입 */
+    beginError?: Error;
 }
 
 let caseNo = 0;
@@ -291,6 +293,7 @@ function f_Harness(o: itfHarnessOptions = {}) {
         },
         history: {
             begin: async (rec) => {
+                if (o.beginError) throw o.beginError;
                 begun.push(rec);
                 return rec;
             },
@@ -1041,7 +1044,7 @@ describe("clsRunService 자동 실행 (Phase 8)", () => {
         ]);
     });
 
-    it("바꿀 것이 없으면 noop: 이력·프로세스 없음, lastRun{runId:null, noop}", async () => {
+    it("바꿀 것이 없으면 noop: 요약 이력 1건(logFile:null)·프로세스 없음, lastRun{runId, noop}", async () => {
         const h = f_Harness({
             job: f_AutoJob(),
             compare: f_Compare({
@@ -1049,10 +1052,36 @@ describe("clsRunService 자동 실행 (Phase 8)", () => {
             }),
         });
         const o = await f_Auto(h);
+        expect(o).toMatchObject({ status: "noop", recorded: true, error: null });
+        expect(h.begun).toHaveLength(1);
+        expect(h.begun[0]).toMatchObject({
+            id: o.runId,
+            status: "noop",
+            logFile: null,
+            stats: null,
+            plan: expect.objectContaining({ createFiles: 0, updateFiles: 0, deleteFiles: 0 }),
+        });
+        expect(h.procs).toEqual([]);
+        expect(h.invalidated).toEqual([]);
+        expect(h.bookkeeping).toEqual([
+            expect.objectContaining({
+                lastRun: expect.objectContaining({ runId: o.runId, status: "noop" }),
+            }),
+        ]);
+    });
+
+    it("noop 요약 이력 저장 실패 시 안전 폴백: recorded:false, lastRun{runId:null, noop}", async () => {
+        const h = f_Harness({
+            job: f_AutoJob(),
+            compare: f_Compare({
+                summary: f_Summary({ createFiles: 0, updateFiles: 0, deleteFiles: 0 }),
+            }),
+            beginError: new clsAppError("STORE_ERROR", "db busy"),
+        });
+        const o = await f_Auto(h);
         expect(o).toMatchObject({ status: "noop", recorded: false, error: null });
         expect(h.begun).toEqual([]);
         expect(h.procs).toEqual([]);
-        expect(h.invalidated).toEqual([]);
         expect(h.bookkeeping).toEqual([
             expect.objectContaining({
                 lastRun: expect.objectContaining({ runId: null, status: "noop" }),
@@ -1439,9 +1468,16 @@ describe("clsRunService 동기화 범위 (INT-002 T-05)", () => {
             }),
         });
         const o = await f_Auto(h);
-        expect(o).toMatchObject({ status: "noop", recorded: false, error: null });
+        expect(o).toMatchObject({ status: "noop", recorded: true, error: null });
         expect(h.procs).toEqual([]);
-        expect(h.begun).toEqual([]);
+        expect(h.begun).toHaveLength(1);
+        expect(h.begun[0]).toMatchObject({
+            id: o.runId,
+            status: "noop",
+            logFile: null,
+            stats: null,
+            plan: expect.objectContaining({ createFiles: 0, updateFiles: 0, deleteFiles: 0 }),
+        });
     });
 
     it.each([true, null])(

@@ -181,9 +181,11 @@ describe.skipIf(!HAS_RCLONE)("빈 폴더를 만들 수 없는 대상 (실제 rcl
         expect(cmp.summary.createFiles).toBe(0);
         expect(cmp.summary.createDirs).toBeGreaterThan(0);
         const o = await (await env.runs.startAuto(env.job.id)).done;
-        expect(o).toMatchObject({ status: "noop", recorded: false });
+        expect(o).toMatchObject({ status: "noop", recorded: true });
         expect(subcommands.filter((c) => c === "copy" || c === "sync")).toEqual([]);
-        expect(env.history.list()).toEqual([]);
+        expect(env.history.list()).toEqual([
+            expect.objectContaining({ id: o.runId, status: "noop", logFile: null }),
+        ]);
     });
 
     it("대조: 같은 원본, 로컬 대상 → true, 자동 실행이 빈 폴더를 만든다", async () => {
@@ -226,8 +228,11 @@ describe.skipIf(!HAS_RCLONE)("빈 폴더를 만들 수 없는 대상 (실제 rcl
         expect(cmp.destCanHaveEmptyDirs).toBe(false);
         expect(cmp.summary).toMatchObject({ createFiles: 0, updateFiles: 0, createDirs: 1 });
         const o = await (await env.runs.startAuto(env.job.id)).done;
-        expect(o).toMatchObject({ status: "noop", recorded: false });
+        expect(o).toMatchObject({ status: "noop", recorded: true });
         expect(subcommands).toEqual([]);
+        expect(env.history.list()).toEqual([
+            expect.objectContaining({ id: o.runId, status: "noop", logFile: null }),
+        ]);
         expect(existsSync(join(dst, "empty"))).toBe(false);
     });
 });
