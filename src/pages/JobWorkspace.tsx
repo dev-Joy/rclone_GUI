@@ -24,7 +24,12 @@ import ZBCButton from "@/components/ZBCButton";
 import ZBCModal from "@/components/ZBCModal";
 import ZBCTabs from "@/components/ZBCTabs";
 import { errorText, getApi, unwrap } from "@/lib/api";
-import { canStartCompare, compareStaleReason, emptyDirsUnsupportedText } from "@/lib/compare-view";
+import {
+    canStartCompare,
+    compareStaleReason,
+    emptyDirsUnsupportedText,
+    isCompareAgeExpired,
+} from "@/lib/compare-view";
 import { isOsTaskMissing, missingRemoteNames } from "@/lib/job-list-view";
 import { planFooterText, previewNotice, runPanelShown, syncButtonText } from "@/lib/job-steps";
 import { activityStop, canStartRun, etaText, progressPercent } from "@/lib/run-view";
@@ -73,6 +78,7 @@ export default function JobWorkspace() {
     const tab = useUiStore((s) => s.tab);
     const setTab = useUiStore((s) => s.setTab);
     const openEditor = useUiStore((s) => s.openEditor);
+    const openSettings = useUiStore((s) => s.openSettings);
     const pushToast = useToastStore((s) => s.push);
     const compareActive = useCompareStore((s) => s.active);
     const compareRunningJobId = useCompareStore((s) => s.runningJobId);
@@ -90,7 +96,9 @@ export default function JobWorkspace() {
     const caseInsensitive = useSettingsStore(
         (s) => s.settings?.compare.caseInsensitivePaths ?? true,
     );
-    const maxAgeMinutes = useSettingsStore((s) => s.settings?.safety.compareMaxAgeMinutes ?? 10);
+    const maxAgeMinutes = useSettingsStore(
+        (s) => s.settings?.safety.compareMaxAgeMinutes ?? DEFAULT_SAFETY.compareMaxAgeMinutes,
+    );
 
     // ========== Effect (부수 효과) ==========
     useEffect(() => {
@@ -108,6 +116,8 @@ export default function JobWorkspace() {
     const runningJobId = runActive?.jobId ?? runStartingJobId;
     const shown = job && compareResult && compareResult.jobId === job.id ? compareResult : null;
     const stale = job && shown ? compareStaleReason(shown, job, maxAgeMinutes, nowMs) : null;
+    const ageExpired =
+        job !== null && shown !== null && isCompareAgeExpired(shown, job, maxAgeMinutes, nowMs);
     const lastReal =
         job && last && last.record.jobId === job.id && !last.record.dryRun ? last : null;
 
@@ -172,7 +182,7 @@ export default function JobWorkspace() {
               last,
           })
         : false;
-    const footerText = planFooterText({ compare: shown, staleReason: stale });
+    const footerText = planFooterText({ compare: shown, staleReason: stale, maxAgeMinutes });
 
     // 진행 중인 활동(비교·미리보기·실행)은 toolbar 아래 실행 배너에서 멈춘다
     const stopInfo = job ? activityStop({ jobId: job.id, compare: running, run: runActive }) : null;
@@ -229,6 +239,11 @@ export default function JobWorkspace() {
         const es = useJobEditorStore.getState();
         if (es.jobId !== job.id || es.draft === null) openJob(job);
         openEditor({ mode: "edit", jobId: job.id });
+    };
+    const h_OpenCompareTtlSettings = () => {
+        useJobEditorStore
+            .getState()
+            .guard(() => openSettings("settings-safety-compareMaxAgeMinutes"));
     };
     const h_OpenTools = (event: typReactMouseEvent<HTMLButtonElement>) => {
         const rect = event.currentTarget.getBoundingClientRect();
@@ -346,7 +361,16 @@ export default function JobWorkspace() {
                         <div className={styles.notices}>
                             {stale && (
                                 <p className={styles.notice} data-level="warning" data-kind="stale">
-                                    {stale}
+                                    <span className={styles.noticeText}>{stale}</span>
+                                    {ageExpired && (
+                                        <ZBCButton
+                                            small
+                                            variant="ghost"
+                                            onClick={h_OpenCompareTtlSettings}
+                                        >
+                                            설정 열기
+                                        </ZBCButton>
+                                    )}
                                 </p>
                             )}
                             {shown.summary.conflictFiles > 0 && (
@@ -459,7 +483,7 @@ export default function JobWorkspace() {
                     </div>
 
                     <footer className={styles.footer}>
-                        <span className={styles.footerItem}>
+                        <span className={styles.footerItem} title={footerText ?? undefined}>
                             {footerText ?? "아직 비교하지 않았습니다"}
                         </span>
                     </footer>

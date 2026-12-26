@@ -66,20 +66,45 @@ describe("ui-store 설정 모달 떠나기 확인", () => {
     });
 
     it("closeSettings는 변경이 있으면 보관하고, 없으면 즉시 닫는다", () => {
-        f_Ui().openSettings();
+        f_Ui().openSettings("settings-safety-compareMaxAgeMinutes");
         f_Ui().setSettingsDirty(true);
         f_Ui().closeSettings();
         expect(f_Ui().settingsOpen).toBe(true);
         expect(f_Ui().pendingLeave).not.toBeNull();
         f_Ui().confirmLeave();
         expect(f_Ui().settingsOpen).toBe(false);
+        expect(f_Ui().settingsFocusFieldId).toBeNull();
         expect(f_Ui().settingsDirty).toBe(false);
         expect(f_Ui().pendingLeave).toBeNull();
 
-        f_Ui().openSettings();
+        f_Ui().openSettings("settings-safety-compareMaxAgeMinutes");
         f_Ui().closeSettings();
         expect(f_Ui().settingsOpen).toBe(false);
+        expect(f_Ui().settingsFocusFieldId).toBeNull();
         expect(f_Ui().pendingLeave).toBeNull();
+    });
+
+    it("openSettings 포커스 필드 지정·소비·비문자열 가드", () => {
+        expect(f_Ui().settingsFocusFieldId).toBeNull();
+
+        f_Ui().openSettings("settings-safety-compareMaxAgeMinutes");
+        expect(f_Ui().settingsOpen).toBe(true);
+        expect(f_Ui().settingsFocusFieldId).toBe("settings-safety-compareMaxAgeMinutes");
+
+        f_Ui().consumeSettingsFocus();
+        expect(f_Ui().settingsFocusFieldId).toBeNull();
+        expect(f_Ui().settingsOpen).toBe(true);
+
+        f_Ui().openSettings();
+        expect(f_Ui().settingsFocusFieldId).toBeNull();
+
+        f_Ui().openSettings("");
+        expect(f_Ui().settingsFocusFieldId).toBeNull();
+
+        // TopBar guard(openSettings) 등 비문자열 인자가 전달돼도 무시한다
+        (f_Ui().openSettings as (arg?: unknown) => void)({});
+        expect(f_Ui().settingsOpen).toBe(true);
+        expect(f_Ui().settingsFocusFieldId).toBeNull();
     });
 });
 

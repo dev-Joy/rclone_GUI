@@ -679,9 +679,15 @@ describe("clsCompareService 캐시·requirePlan", () => {
         expect(() => h.svc.requirePlan(JOB_ID, "0".repeat(32), r.excludeHash)).toThrow(
             expect.objectContaining({ code: "PLAN_REQUIRED" }),
         );
-        h.setNow(T0 + 11 * 60_000);
+        // 기본 유효 시간 30분: 정확히 30분은 통과, 31분은 만료
+        h.setNow(T0 + 30 * 60_000);
+        expect(h.svc.requirePlan(JOB_ID, r.planToken, r.excludeHash)).toBe(r);
+        h.setNow(T0 + 31 * 60_000);
         expect(() => h.svc.requirePlan(JOB_ID, r.planToken, r.excludeHash)).toThrow(
-            expect.objectContaining({ code: "PLAN_STALE" }),
+            expect.objectContaining({
+                code: "PLAN_STALE",
+                message: expect.stringMatching(/비교 완료 후 31분.*유효 시간 30분/),
+            }),
         );
         h.setNow(T0);
         h.jobs.set(JOB_ID, f_Job({ rev: 5 }));
@@ -689,6 +695,21 @@ describe("clsCompareService 캐시·requirePlan", () => {
             expect.objectContaining({ code: "PLAN_STALE" }),
         );
         expect(h.svc.get(JOB_ID)).toBeNull();
+    });
+
+    it("requirePlan: 시간 만료 후 compareMaxAgeMinutes를 상향하면 재비교 없이 통과한다", async () => {
+        const h = f_Harness();
+        const r = await h.svc.run(JOB_ID);
+        h.setNow(T0 + 31 * 60_000);
+        expect(() => h.svc.requirePlan(JOB_ID, r.planToken, r.excludeHash)).toThrow(
+            expect.objectContaining({ code: "PLAN_STALE" }),
+        );
+        // 시간 만료는 캐시를 지우지 않으므로 유효 시간을 늘리면 그대로 통과한다
+        h.settings.value = {
+            ...h.settings.value,
+            safety: { ...h.settings.value.safety, compareMaxAgeMinutes: 60 },
+        };
+        expect(h.svc.requirePlan(JOB_ID, r.planToken, r.excludeHash)).toBe(r);
     });
 
     it("requirePlan: 제외 패턴 해시가 다르면 PLAN_STALE·캐시 삭제", async () => {

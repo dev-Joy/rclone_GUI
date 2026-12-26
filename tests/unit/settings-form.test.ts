@@ -16,11 +16,28 @@ describe("설정 폼 검증", () => {
         expect(r.fieldErrors.rclonePath).toBeUndefined();
     });
 
-    it("기본 설정은 통과", () => {
-        expect(validateSettingsDraft(createDefaultSettings())).toEqual({
+    it("기본 설정은 통과 (비교 결과 유효 시간 기본 30분)", () => {
+        const s = createDefaultSettings();
+        expect(s.safety.compareMaxAgeMinutes).toBe(30);
+        expect(validateSettingsDraft(s)).toEqual({
             fieldErrors: {},
             ok: true,
         });
+    });
+
+    it("compareMaxAgeMinutes 경계값 1·1440 통과, 0·1441 거부", () => {
+        for (const valid of [1, 1440]) {
+            const s = createDefaultSettings();
+            s.safety.compareMaxAgeMinutes = valid;
+            expect(validateSettingsDraft(s).ok).toBe(true);
+        }
+        for (const invalid of [0, 1441]) {
+            const s = createDefaultSettings();
+            s.safety.compareMaxAgeMinutes = invalid;
+            const r = validateSettingsDraft(s);
+            expect(r.ok).toBe(false);
+            expect(r.fieldErrors["safety.compareMaxAgeMinutes"]).toContain("1~1440");
+        }
     });
 
     it("범위 밖 값은 필드 오류", () => {

@@ -9,6 +9,7 @@ import {
     DEFAULT_COMPARE_VIEW,
     dirSummaryText,
     emptyDirsUnsupportedText,
+    isCompareAgeExpired,
     reasonText,
     selectRowIndexes,
     statusLabel,
@@ -251,14 +252,40 @@ describe("compareStaleReason", () => {
     const result = { jobRev: 2, createdAt: "2026-10-28T00:00:00.000Z" } as itfCompareResult;
     const t0 = Date.parse(result.createdAt);
 
-    it("정상 / rev 변경 / 나이 초과", () => {
+    it("정상 / 경계 / rev 변경 / 나이 초과 / 잘못된 createdAt", () => {
         expect(compareStaleReason(result, { rev: 2 }, 10, t0 + 60_000)).toBeNull();
+        expect(compareStaleReason(result, { rev: 2 }, 10, t0 + 10 * 60_000)).toBeNull();
         expect(compareStaleReason(result, { rev: 3 }, 10, t0)).toBe(
             "작업 설정이 바뀌었습니다. 다시 비교하세요.",
         );
-        expect(compareStaleReason(result, { rev: 2 }, 10, t0 + 11 * 60_000)).toBe(
-            "비교한 지 11분 지났습니다. 실행 전 다시 비교하세요.",
+        expect(compareStaleReason(result, { rev: 2 }, 10, t0 + 10 * 60_000 + 1)).toBe(
+            "비교 완료 후 10분이 지났습니다(유효 시간 10분). 실행 전 다시 비교하세요.",
         );
+        expect(compareStaleReason(result, { rev: 2 }, 10, t0 + 11 * 60_000)).toBe(
+            "비교 완료 후 11분이 지났습니다(유효 시간 10분). 실행 전 다시 비교하세요.",
+        );
+        const invalid = { jobRev: 2, createdAt: "not-a-date" } as itfCompareResult;
+        expect(compareStaleReason(invalid, { rev: 2 }, 10, t0 + 60 * 60_000)).toBeNull();
+    });
+});
+
+describe("isCompareAgeExpired", () => {
+    const result = { jobRev: 2, createdAt: "2026-10-28T00:00:00.000Z" };
+    const t0 = Date.parse(result.createdAt);
+
+    it("결과·작업이 없거나 rev가 다르면(시간이 지나도) false", () => {
+        expect(isCompareAgeExpired(null, { rev: 2 }, 30, t0 + 60 * 60_000)).toBe(false);
+        expect(isCompareAgeExpired(result, null, 30, t0 + 60 * 60_000)).toBe(false);
+        expect(isCompareAgeExpired(result, { rev: 3 }, 30, t0 + 60 * 60_000)).toBe(false);
+    });
+
+    it("유효 시간 경계(===)는 false, 초과(>)는 true, 잘못된 createdAt은 false", () => {
+        expect(isCompareAgeExpired(result, { rev: 2 }, 30, t0 + 30 * 60_000)).toBe(false);
+        expect(isCompareAgeExpired(result, { rev: 2 }, 30, t0 + 30 * 60_000 + 1)).toBe(true);
+        expect(isCompareAgeExpired(result, { rev: 2 }, 30, t0 + 31 * 60_000)).toBe(true);
+        expect(
+            isCompareAgeExpired({ jobRev: 2, createdAt: "invalid" }, { rev: 2 }, 30, t0 + 60_000),
+        ).toBe(false);
     });
 });
 

@@ -2,6 +2,18 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.92] - 2026-12-26
+
+### Added
+
+- 시간 만료 전용 순수 판별 함수(`isCompareAgeExpired`)와 작업 화면 시간 만료 안내 배너의 `[설정 열기]` 바로가기 버튼 추가(미저장 변경 `guard` 경유, 설정 모달 `#settings-safety-compareMaxAgeMinutes` 자동 스크롤·포커스)
+- 비교 유효 시간 기본값·하단 안내·만료 배너 바로가기·유효 시간 상향 즉시 재유효화·`rev` 변경 분리를 검증하는 단위 테스트 보강 및 Electron E2E 스펙(`tests/e2e/compare-ttl.spec.ts`) 추가
+
+### Changed
+
+- 수동 비교 결과 기본 유효 시간(`compareMaxAgeMinutes`)을 10분에서 30분으로 상향하고 렌더러 하드코딩 폴백(`?? 10` 3곳)을 단일 상수(`DEFAULT_COMPARE_MAX_AGE_MINUTES`)로 일원화(기존 저장값 및 `1~1440`분 범위 유지)
+- 작업 화면 하단·실행 막대·만료 배너·`PLAN_STALE` 오류·설정 안내 문구를 모두 비교 완료 시점 기준(`비교 완료 후 N분 유효`)으로 일관화
+
 ## [0.1.91] - 2026-12-26
 
 ### Added

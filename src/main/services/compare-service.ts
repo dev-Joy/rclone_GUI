@@ -314,7 +314,7 @@ export class clsCompareService {
         if (ageMs > settings.safety.compareMaxAgeMinutes * 60_000) {
             throw new clsAppError(
                 "PLAN_STALE",
-                `비교한 지 ${Math.floor(ageMs / 60_000)}분 지났습니다. 다시 비교하세요.`,
+                `비교 완료 후 ${Math.floor(ageMs / 60_000)}분이 지났습니다(유효 시간 ${settings.safety.compareMaxAgeMinutes}분). 다시 비교하세요.`,
             );
         }
         return entry.result;

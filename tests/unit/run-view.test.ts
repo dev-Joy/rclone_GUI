@@ -189,7 +189,9 @@ describe("canStartRun", () => {
     it("실제 실행 차단: 비교 없음/다른 작업 → 낡음·rev 변경 → 충돌 → 바꿀 것 없음", () => {
         expect(f_Reason(f_Input({ compare: null }))).toBe("먼저 비교하세요.");
         expect(f_Reason(f_Input({ compare: f_Result({ jobId: "x" }) }))).toBe("먼저 비교하세요.");
-        expect(f_Reason(f_Input({ nowMs: T0 + 11 * 60_000 }))).toContain("11분");
+        const expired = f_Reason(f_Input({ nowMs: T0 + 11 * 60_000 }));
+        expect(expired).toContain("비교 완료 후 11분");
+        expect(expired).toContain("유효 시간 10분");
         expect(f_Reason(f_Input({ job: f_Job({ rev: 1 }) }))).toContain("작업 설정이 바뀌었습니다");
         expect(
             f_Reason(f_Input({ compare: f_Result({ summary: f_Summary({ conflictFiles: 1 }) }) })),

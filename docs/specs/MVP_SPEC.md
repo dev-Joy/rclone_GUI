@@ -662,7 +662,7 @@ export interface Settings {
     deleteConfirmFiles: number;    // 기본 50
     deleteConfirmPercent: number;  // 기본 10
     autoMaxDeletes: number;        // 기본 50
-    compareMaxAgeMinutes: number;  // 기본 10
+    compareMaxAgeMinutes: number;  // 기본 30 (비교 완료 시점 기준, 1~1440)
   };
   scheduler: { paused: boolean };  // 기본 false
   logs: {
@@ -864,7 +864,7 @@ writeJsonAtomic(file, value):
 | autoSync | disabled, 60분, allowDeletes false |
 | deleteConfirmFiles / Percent | 50 / 10% |
 | autoMaxDeletes | 50 |
-| compareMaxAgeMinutes | 10 |
+| compareMaxAgeMinutes | 30 |
 | caseInsensitivePaths | true |
 | historyLimit / retentionDays | 500 / 30 |
 | theme / minimizeToTray / launchAtLogin | system / true / false |
@@ -1089,7 +1089,7 @@ planToken = sha256(
 ```
 
 - Main이 `lastCompare: Map<jobId, CompareResult>`를 보관한다. Renderer는 토큰만 보낸다.
-- 실제 실행은 다음을 모두 만족해야 한다: 토큰 일치, `job.rev` 일치, 나이 < `compareMaxAgeMinutes`.
+- 실제 실행은 다음을 모두 만족해야 한다: 토큰 일치, `job.rev` 일치, 비교 완료 후 경과 시간 ≤ `compareMaxAgeMinutes`(기본 30분, 설정에서 1~1440분 변경 가능).
 - 다음 이벤트에서 캐시를 무효화한다: job 수정, 실행 완료/실패, rclone 경로/config 변경,
   `caseInsensitivePaths` 변경, 비교 실패/취소(이전 결과 사용 금지).
 - 앱 재시작 시 비교 결과는 메모리 only이므로 다시 비교해야 한다.
@@ -1301,7 +1301,7 @@ spawn(binary, args, {
 | S6 | 케이스 충돌/caseOnly > 0 | 차단 `SAFETY_BLOCKED` | 실행 |
 | S7 | 원본 파일 0 + 대상 파일 > 0 + sync | 차단 `EMPTY_SOURCE_BLOCKED` | 실행/자동 |
 | S8 | 실제 실행에 최신 계획 없음/토큰 불일치 | 차단 `PLAN_REQUIRED` | 실행 |
-| S9 | 계획 나이 > 10분 | 차단 `PLAN_STALE` | 실행 |
+| S9 | 비교 완료 후 경과 시간 > `compareMaxAgeMinutes`(기본 30분) | 차단 `PLAN_STALE` (시간 만료 배너에 `[설정 열기]` 제공) | 실행 |
 | S10 | sync 삭제 > 0 | 확인 모달 + `confirmDeletes` 필수 | 수동 실행 |
 | S11 | 삭제 > 50건 또는 대상의 10% | 추가 경고 + `confirmLargeDeletes` 필수 | 수동 실행 |
 | S12 | 자동 실행 + 삭제 > 0 + allowDeletes=false | 실행 차단 + 알림/로그 | 자동 |
@@ -1789,7 +1789,7 @@ export interface rcloneGUIApi {
 | `PATH_NOT_DIRECTORY` | 폴더 아님 | 폴더 경로가 아닙니다 |
 | `CONFIG_REQUIRED` / `CONFIG_NOT_FOUND` | config 필요/없음 | rclone 설정 파일을 확인하세요 |
 | `PLAN_REQUIRED` | 비교 계획 없음 | 먼저 비교하세요 |
-| `PLAN_STALE` | 계획 만료/불일치 | 다시 비교하세요 |
+| `PLAN_STALE` | 계획 만료(비교 완료 후 유효 시간 초과)/불일치 | 비교 완료 후 N분이 지났습니다(유효 시간 M분). 다시 비교하세요 |
 | `PLAN_DRIFT` | preflight 카운트 불일치 | 비교 후 변경이 감지되었습니다 |
 | `SAFETY_BLOCKED` | 안전 규칙 위반 | 안전 규칙으로 실행이 차단되었습니다 |
 | `EMPTY_SOURCE_BLOCKED` | 빈 원본 삭제 시도 | 원본이 비어 있어 차단되었습니다 |

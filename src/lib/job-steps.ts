@@ -136,7 +136,7 @@ export interface itfRunBarInput {
 /**
  * 하단 실행 막대 문장.
  * 비교 결과 있음 → headline = realRunConfirmText(" (총 …)" 없이),
- *   detail = `원본 → 대상 · 전송 크기 · 비교 방금(10분 지나면 다시 비교)`, 낡았으면 끝을 staleReason으로 바꾼다.
+ *   detail = `원본 → 대상 · 전송 크기 · 비교 완료 방금(비교 완료 후 N분 유효)`, 낡았으면 끝을 staleReason으로 바꾼다.
  * 결과 없음 + 이 작업의 실제 실행 결과 있음 → headline = runStatusText, detail = 시작 시각·걸린 시간·이력 안내.
  * 둘 다 없음 → "비교 전에는 실행할 수 없습니다".
  * compare·lastReal은 이 작업 것만 넘긴다.
@@ -146,7 +146,7 @@ export function runBarText(i: itfRunBarInput): itfRunBarText {
     if (compare) {
         const when =
             i.staleReason ??
-            `비교 ${relativeTimeText(compare.createdAt, i.nowMs)}(${i.maxAgeMinutes}분 지나면 다시 비교)`;
+            `비교 완료 ${relativeTimeText(compare.createdAt, i.nowMs)}(비교 완료 후 ${i.maxAgeMinutes}분 유효)`;
         return {
             headline: realRunConfirmText(
                 compare.summary,
@@ -194,27 +194,30 @@ export function syncButtonText(i: itfRunBarInput & { realReady: boolean }): {
     return { label, disabled: !i.realReady };
 }
 
-/**
- * footer의 계획 상태 한 줄. 비교 결과가 없으면 null.
- * `비교 MM-DD HH:mm:ss · 걸린 시간` + 계획 상태(낡음이면 다시 비교 안내,
- * 바뀔 것이 없으면 "바뀔 것 없음", 그 밖에는 "이 비교 결과로 동기화할 수 있습니다").
- */
-export function planFooterText(i: {
+/** planFooterText의 입력 */
+export interface itfPlanFooterInput {
     compare: itfCompareResult | null;
     staleReason: string | null;
-}): string | null {
+    maxAgeMinutes: number;
+}
+
+/**
+ * footer의 계획 상태 한 줄. 비교 결과가 없으면 null.
+ * `비교 완료 MM-DD HH:mm:ss · 걸린 시간` + (낡음이면 다시 비교 안내,
+ * 아니면 `비교 완료 후 N분 유효` + "바뀔 것 없음" 또는 "이 비교 결과로 동기화할 수 있습니다").
+ */
+export function planFooterText(i: itfPlanFooterInput): string | null {
     const c = i.compare;
     if (!c) return null;
     const at = formatLocalDateTime(c.createdAt);
-    const head = `비교 ${at.length > 5 ? at.slice(5) : at} · ${formatDuration(c.durationMs)}`;
-    let state = i.staleReason;
-    if (!state) {
-        const plan = planFromCompare(c.summary, c.mode);
-        state = hasPlannedChanges(plan, c.destCanHaveEmptyDirs)
-            ? "이 비교 결과로 동기화할 수 있습니다"
-            : "바뀔 것 없음";
-    }
-    return `${head} · ${state}`;
+    const head = `비교 완료 ${at.length > 5 ? at.slice(5) : at} · ${formatDuration(c.durationMs)}`;
+    if (i.staleReason) return `${head} · ${i.staleReason}`;
+    const validity = `비교 완료 후 ${i.maxAgeMinutes}분 유효`;
+    const plan = planFromCompare(c.summary, c.mode);
+    const state = hasPlannedChanges(plan, c.destCanHaveEmptyDirs)
+        ? "이 비교 결과로 동기화할 수 있습니다"
+        : "바뀔 것 없음";
+    return `${head} · ${validity} · ${state}`;
 }
 
 /**

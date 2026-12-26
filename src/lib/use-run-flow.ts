@@ -17,6 +17,7 @@ import { useState } from "react";
 
 // ========== Internal imports ==========
 import { canStartRun } from "@/lib/run-view";
+import { DEFAULT_COMPARE_MAX_AGE_MINUTES } from "@/shared/defaults";
 import { planFromCompare, plannedDeleteCount } from "@/shared/run-plan";
 import type { typJob } from "@/shared/schemas/job";
 import type { itfCompareResult } from "@/shared/types/compare";
@@ -61,7 +62,7 @@ function f_CheckNow(jobId: string, nowMs: number) {
         runningJobId: run.active?.jobId ?? run.startingJobId,
         dryRun: false,
         compare: cmp.result,
-        maxAgeMinutes: settings?.safety.compareMaxAgeMinutes ?? 10,
+        maxAgeMinutes: settings?.safety.compareMaxAgeMinutes ?? DEFAULT_COMPARE_MAX_AGE_MINUTES,
         nowMs,
     });
 }
@@ -81,7 +82,9 @@ export function useRunFlow(): itfRunFlow {
     const caseInsensitive = useSettingsStore(
         (s) => s.settings?.compare.caseInsensitivePaths ?? true,
     );
-    const maxAgeMinutes = useSettingsStore((s) => s.settings?.safety.compareMaxAgeMinutes ?? 10);
+    const maxAgeMinutes = useSettingsStore(
+        (s) => s.settings?.safety.compareMaxAgeMinutes ?? DEFAULT_COMPARE_MAX_AGE_MINUTES,
+    );
 
     // ========== 내부 변수 (_V) ==========
     let pending: itfRunFlowPending | null = null;

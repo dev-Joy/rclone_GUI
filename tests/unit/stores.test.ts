@@ -59,9 +59,40 @@ async function f_Jobs(onChange?: () => void) {
 }
 
 describe("clsSettingsStore", () => {
-    it("파일이 없으면 기본값", async () => {
+    it("파일이 없으면 기본값 (compareMaxAgeMinutes 30분)", async () => {
         const s = new clsSettingsStore(f_Db());
-        expect(await s.load()).toEqual(createDefaultSettings());
+        const loaded = await s.load();
+        expect(loaded).toEqual(createDefaultSettings());
+        expect(loaded.safety.compareMaxAgeMinutes).toBe(30);
+    });
+
+    it("기존 SQLite 설정의 compareMaxAgeMinutes(10)를 알림·손상 보관 없이 그대로 보존한다", async () => {
+        const db = f_Db();
+        const prev = createDefaultSettings();
+        prev.safety.compareMaxAgeMinutes = 10;
+        db.run("INSERT INTO settings (id, data, updated_at) VALUES (1, $data, $updatedAt)", {
+            data: JSON.stringify(prev),
+            updatedAt: "2026-10-29T00:00:00.000Z",
+        });
+        const notices: itfAppNotice[] = [];
+        const loaded = await new clsSettingsStore(db, (n) => notices.push(n)).load();
+        expect(loaded.safety.compareMaxAgeMinutes).toBe(10);
+        expect(notices).toEqual([]);
+        expect(db.all("SELECT key FROM meta WHERE key LIKE 'settings_unreadable:%'")).toEqual([]);
+    });
+
+    it("부분 JSON에 compareMaxAgeMinutes가 없으면 기본값(30)으로 채우고 손상 보관하지 않는다", async () => {
+        const db = f_Db();
+        const { compareMaxAgeMinutes: _missing, ...restSafety } = createDefaultSettings().safety;
+        db.run("INSERT INTO settings (id, data, updated_at) VALUES (1, $data, $updatedAt)", {
+            data: JSON.stringify({ ...createDefaultSettings(), safety: restSafety }),
+            updatedAt: "2026-10-29T00:00:00.000Z",
+        });
+        const notices: itfAppNotice[] = [];
+        const loaded = await new clsSettingsStore(db, (n) => notices.push(n)).load();
+        expect(loaded.safety.compareMaxAgeMinutes).toBe(30);
+        expect(notices).toEqual([]);
+        expect(db.all("SELECT key FROM meta WHERE key LIKE 'settings_unreadable:%'")).toEqual([]);
     });
 
     it("patch를 병합해 저장하고 재시작 후 유지한다", async () => {

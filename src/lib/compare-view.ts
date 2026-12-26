@@ -190,9 +190,31 @@ export function compareChips(s: itfCompareSummary, mode: typRunMode): itfCompare
     ];
 }
 
+/** 비교 완료 시각(createdAt)부터 nowMs까지 지난 밀리초. createdAt을 해석할 수 없으면 null */
+function f_CompareAgeMs(result: Pick<itfCompareResult, "createdAt">, nowMs: number): number | null {
+    const at = Date.parse(result.createdAt);
+    return Number.isFinite(at) ? nowMs - at : null;
+}
+
+/**
+ * 비교 결과가 작업 설정 변경이 아닌 '유효 시간(compareMaxAgeMinutes) 초과'만으로 만료됐는지 판별한다.
+ * 작업 rev가 바뀌었거나 비교 결과·작업이 없으면 false.
+ */
+export function isCompareAgeExpired(
+    result: Pick<itfCompareResult, "jobRev" | "createdAt"> | null,
+    job: Pick<typJob, "rev"> | null,
+    maxAgeMinutes: number,
+    nowMs: number,
+): boolean {
+    if (!result || !job || job.rev !== result.jobRev) return false;
+    const age = f_CompareAgeMs(result, nowMs);
+    return age !== null && age > maxAgeMinutes * 60_000;
+}
+
 /**
  * 화면 배너용. 작업 rev가 바뀌었으면 "작업 설정이 바뀌었습니다. 다시 비교하세요.",
- * 나이가 넘었으면 "비교한 지 N분 지났습니다. 실행 전 다시 비교하세요.", 아니면 null.
+ * 비교 완료 후 유효 시간이 넘었으면 "비교 완료 후 N분이 지났습니다(유효 시간 M분). 실행 전 다시 비교하세요.",
+ * 아니면 null.
  */
 export function compareStaleReason(
     result: itfCompareResult,
@@ -201,9 +223,9 @@ export function compareStaleReason(
     nowMs: number,
 ): string | null {
     if (job.rev !== result.jobRev) return "작업 설정이 바뀌었습니다. 다시 비교하세요.";
-    const age = nowMs - Date.parse(result.createdAt);
-    if (age > maxAgeMinutes * 60_000) {
-        return `비교한 지 ${Math.floor(age / 60_000)}분 지났습니다. 실행 전 다시 비교하세요.`;
+    const age = f_CompareAgeMs(result, nowMs);
+    if (age !== null && age > maxAgeMinutes * 60_000) {
+        return `비교 완료 후 ${Math.floor(age / 60_000)}분이 지났습니다(유효 시간 ${maxAgeMinutes}분). 실행 전 다시 비교하세요.`;
     }
     return null;
 }

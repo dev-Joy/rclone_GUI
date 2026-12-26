@@ -8,6 +8,9 @@
 import { DEFAULT_TIME_OF_DAY, WEEKDAYS_WEEKDAYS, type typJobDraft } from "@/shared/schemas/job";
 import type { typSettings } from "@/shared/schemas/settings";
 
+/** 수동 비교 결과 기본 유효 시간(분). 1~1440 범위 */
+export const DEFAULT_COMPARE_MAX_AGE_MINUTES = 30;
+
 export const DEFAULT_EXCLUDES: readonly string[] = [
     "node_modules/**",
     "_session/**",
@@ -36,7 +39,7 @@ export function createDefaultSettings(): typSettings {
             deleteConfirmFiles: 50,
             deleteConfirmPercent: 10,
             autoMaxDeletes: 50,
-            compareMaxAgeMinutes: 10,
+            compareMaxAgeMinutes: DEFAULT_COMPARE_MAX_AGE_MINUTES,
         },
         scheduler: { paused: false },
         logs: { retentionDays: 30, historyLimit: 500 },

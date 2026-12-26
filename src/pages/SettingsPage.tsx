@@ -89,7 +89,7 @@ const SAFETY_FIELDS: readonly typNumberSpec[] = [
         group: "safety",
         key: "compareMaxAgeMinutes",
         label: "비교 결과 유효 시간(분)",
-        hint: "이 시간이 지난 비교 결과로는 실행할 수 없습니다. 1~1440",
+        hint: "비교 완료 후 이 시간이 지난 결과로는 실행할 수 없습니다(비교에 걸린 시간은 제외). 1~1440분",
     },
 ];
 
@@ -127,6 +127,8 @@ export default function SettingsPage(props: itfSettingsPageProps) {
     const [clearOpen, setClearOpen] = useState(false);
     const setSettingsDirty = useUiStore((s) => s.setSettingsDirty);
     const closeSettings = useUiStore((s) => s.closeSettings);
+    const settingsFocusFieldId = useUiStore((s) => s.settingsFocusFieldId);
+    const consumeSettingsFocus = useUiStore((s) => s.consumeSettingsFocus);
 
     // 저장소 값이 바뀌면(저장·rclone 지정 등) 고치지 않은 화면 값만 새 값으로 맞춘다
     if (settings !== prevSettings) {
@@ -136,7 +138,8 @@ export default function SettingsPage(props: itfSettingsPageProps) {
         }
     }
 
-    const dirtyNow = settings !== null && draft !== null && !isSettingsEqual(draft, settings);
+    const ready = settings !== null && draft !== null;
+    const dirtyNow = ready && !isSettingsEqual(draft, settings);
 
     // ========== Effect (부수 효과) ==========
     // 화면을 떠나기 전 확인(ui-store.leaveSettings)이 볼 수 있게 변경 여부를 올린다
@@ -144,6 +147,18 @@ export default function SettingsPage(props: itfSettingsPageProps) {
         setSettingsDirty(dirtyNow);
     }, [dirtyNow, setSettingsDirty]);
     useEffect(() => () => setSettingsDirty(false), [setSettingsDirty]);
+    useEffect(() => {
+        if (!ready || !settingsFocusFieldId) return;
+        const frame = requestAnimationFrame(() => {
+            const target = document.getElementById(settingsFocusFieldId);
+            if (target instanceof HTMLElement) {
+                target.scrollIntoView({ block: "center" });
+                target.focus();
+            }
+            consumeSettingsFocus();
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [ready, settingsFocusFieldId, consumeSettingsFocus]);
 
     if (!settings || !draft) {
         return (

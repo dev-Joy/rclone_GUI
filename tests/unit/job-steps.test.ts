@@ -129,7 +129,7 @@ function f_Last(over: Partial<itfStepLastRun["record"]> = {}, dry: itfDryRunSumm
     return { record, dryRunSummary: dry ?? (record.dryRun ? f_Dry() : null) };
 }
 
-const STALE = "비교한 지 11분 지났습니다. 실행 전 다시 비교하세요.";
+const STALE = "비교 완료 후 11분이 지났습니다(유효 시간 10분). 실행 전 다시 비교하세요.";
 
 describe("relativeTimeText", () => {
     it("1분 안이면 ‘방금’", () => {
@@ -220,7 +220,7 @@ describe("runBarText", () => {
     it("copy 결과: 총 꼬리 없는 문장, 크기·비교 시각", () => {
         const t = runBarText({ ...base, compare: f_Result() });
         expect(t.headline).toBe("대상에 6개 복사, 1개 덮어씀");
-        expect(t.detail).toContain("비교 방금(10분 지나면 다시 비교)");
+        expect(t.detail).toContain("비교 완료 방금(비교 완료 후 10분 유효)");
         expect(t.detail).toContain(formatBytes(51_200));
         expect(t.detail).toContain("C:\\tmp\\src → D:\\tmp\\dst");
     });
@@ -237,7 +237,7 @@ describe("runBarText", () => {
     it("낡음이면 끝을 낡음 이유로 바꾼다", () => {
         const t = runBarText({ ...base, staleReason: STALE, compare: f_Result() });
         expect(t.detail).toContain(STALE);
-        expect(t.detail).not.toContain("지나면 다시 비교");
+        expect(t.detail).not.toContain("분 유효)");
     });
 
     it("바뀔 것이 없으면 그렇게 말한다", () => {
@@ -397,19 +397,22 @@ describe("syncButtonText", () => {
 
 describe("planFooterText", () => {
     it("비교 결과가 없으면 null", () => {
-        expect(planFooterText({ compare: null, staleReason: null })).toBeNull();
+        expect(planFooterText({ compare: null, staleReason: null, maxAgeMinutes: 30 })).toBeNull();
     });
 
-    it("비교 시각·걸린 시간과 계획 상태를 적는다", () => {
-        const text = planFooterText({ compare: f_Result(), staleReason: null });
-        expect(text).toContain("비교 ");
+    it("비교 완료 시각·걸린 시간·유효 시간과 계획 상태를 적는다", () => {
+        const text = planFooterText({ compare: f_Result(), staleReason: null, maxAgeMinutes: 30 });
+        expect(text).toContain("비교 완료 ");
         expect(text).toContain(formatDuration(300));
+        expect(text).toContain("비교 완료 후 30분 유효");
         expect(text).toContain("이 비교 결과로 동기화할 수 있습니다");
     });
 
     it("낡았으면 다시 비교 안내를 쓴다", () => {
-        const text = planFooterText({ compare: f_Result(), staleReason: STALE });
+        const text = planFooterText({ compare: f_Result(), staleReason: STALE, maxAgeMinutes: 30 });
+        expect(text).toContain("비교 완료 ");
         expect(text).toContain(STALE);
+        expect(text).not.toContain("비교 완료 후 30분 유효");
         expect(text).not.toContain("이 비교 결과로 동기화할 수 있습니다");
     });
 
@@ -419,7 +422,9 @@ describe("planFooterText", () => {
                 summary: f_Summary({ createFiles: 0, updateFiles: 0, deleteFiles: 0 }),
             }),
             staleReason: null,
+            maxAgeMinutes: 30,
         });
+        expect(text).toContain("비교 완료 후 30분 유효");
         expect(text).toContain("바뀔 것 없음");
     });
 });

@@ -29,6 +29,8 @@ interface itfUiState {
     editor: itfEditorTarget | null;
     /** 설정 모달이 열려 있는지 */
     settingsOpen: boolean;
+    /** 설정 모달을 열 때 스크롤·포커스할 입력 요소 id (1회 소비 후 null) */
+    settingsFocusFieldId: string | null;
     /** 설정에 저장하지 않은 변경이 있는지 (SettingsPage가 알려 준다) */
     settingsDirty: boolean;
     /** 설정 닫기 확인 대기 중인 동작 */
@@ -39,9 +41,11 @@ interface itfUiState {
     openEditor: (target: itfEditorTarget) => void;
     /** 편집기를 닫는다. 초안(draft)은 건드리지 않는다(호출부가 close·guard와 함께 쓴다) */
     closeEditor: () => void;
-    openSettings: () => void;
+    openSettings: (focusFieldId?: string) => void;
     /** 저장하지 않은 변경이 있으면 pendingLeave에 보관하고, 없으면 닫는다 */
     closeSettings: () => void;
+    /** 설정 모달 포커스 요청을 소비(초기화)한다 */
+    consumeSettingsFocus: () => void;
     setSettingsDirty: (dirty: boolean) => void;
     /** 설정에서 떠나는 이동: 변경이 있으면 보관(확인 모달), 아니면 즉시 실행 */
     leaveSettings: (action: () => void) => void;
@@ -55,19 +59,26 @@ export const useUiStore = create<itfUiState>((set, get) => ({
     tab: "files",
     editor: null,
     settingsOpen: false,
+    settingsFocusFieldId: null,
     settingsDirty: false,
     pendingLeave: null,
     loginHintShown: false,
     setTab: (tab) => set({ tab }),
     openEditor: (editor) => set({ editor }),
     closeEditor: () => set({ editor: null }),
-    openSettings: () => set({ settingsOpen: true }),
+    openSettings: (focusFieldId) =>
+        set({
+            settingsOpen: true,
+            settingsFocusFieldId:
+                typeof focusFieldId === "string" && focusFieldId.length > 0 ? focusFieldId : null,
+        }),
     closeSettings: () => {
         const s = get();
         if (!s.settingsOpen) return;
         if (s.settingsDirty) set({ pendingLeave: () => get().closeSettings() });
-        else set({ settingsOpen: false });
+        else set({ settingsOpen: false, settingsFocusFieldId: null });
     },
+    consumeSettingsFocus: () => set({ settingsFocusFieldId: null }),
     setSettingsDirty: (settingsDirty) => set({ settingsDirty }),
     leaveSettings: (action) => {
         const s = get();
