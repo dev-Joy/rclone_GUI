@@ -8,13 +8,12 @@
  */
 
 // ========== External imports ==========
-import { useEffect } from "react";
+import { memo, useEffect } from "react";
 
 // ========== Internal imports ==========
 import ZBCBadge from "@/components/ZBCBadge";
 import ZBCButton from "@/components/ZBCButton";
 import ZBCSelect from "@/components/ZBCSelect";
-import { errorText, getApi, unwrap } from "@/lib/api";
 import {
     filterHistory,
     HISTORY_KIND_LABEL,
@@ -22,16 +21,16 @@ import {
     HISTORY_STATUS_OPTIONS,
     historyCounts,
     historyKind,
+    historyMessage,
     statusTone,
     type typHistoryKindFilter,
     type typHistoryStatusFilter,
 } from "@/lib/history-view";
+import { openLogsFolder } from "@/lib/open-logs-folder";
 import { runStatusText } from "@/lib/run-view";
 import { formatDuration, formatLocalDateTime } from "@/shared/format";
 import type { typJob } from "@/shared/schemas/job";
-import type { typRunRecord } from "@/shared/schemas/run";
 import { useHistoryStore } from "@/stores/history-store";
-import { useToastStore } from "@/stores/toast-store";
 import { useUiStore } from "@/stores/ui-store";
 import HistoryDetail from "./HistoryDetail";
 import styles from "./HistoryView.module.css";
@@ -41,12 +40,7 @@ export interface itfHistoryViewProps {
     job: typJob;
 }
 
-/** 표의 내용 칸: 실패 사유(없으면 rclone이 남긴 마지막 오류, 둘 다 없으면 "-") */
-function f_Message(r: typRunRecord): string {
-    return r.error?.message ?? r.stats?.lastError ?? "-";
-}
-
-export default function HistoryView(props: itfHistoryViewProps) {
+function HistoryView(props: itfHistoryViewProps) {
     const { job } = props;
 
     // ========== hook & state 변수 선언 ==========
@@ -59,7 +53,6 @@ export default function HistoryView(props: itfHistoryViewProps) {
     const setFilter = useHistoryStore((s) => s.setFilter);
     const select = useHistoryStore((s) => s.select);
     const setTab = useUiStore((s) => s.setTab);
-    const pushToast = useToastStore((s) => s.push);
 
     // ========== Effect (부수 효과) ==========
     useEffect(() => {
@@ -74,11 +67,6 @@ export default function HistoryView(props: itfHistoryViewProps) {
     const h_Kind = (v: string) => setFilter({ kind: v as typHistoryKindFilter });
     const h_Status = (v: string) => setFilter({ status: v as typHistoryStatusFilter });
     const h_Reload = () => void load(job.id);
-    const h_OpenLogs = () => {
-        unwrap(getApi().app.openLogsFolder()).catch((e: unknown) =>
-            pushToast("error", errorText(e)),
-        );
-    };
     const h_ShowFiles = () => setTab("files");
     const h_Open = (runId: string) => () => void select(runId);
 
@@ -102,7 +90,7 @@ export default function HistoryView(props: itfHistoryViewProps) {
                 <ZBCButton onClick={h_Reload} disabled={loading}>
                     새로 고침
                 </ZBCButton>
-                <ZBCButton onClick={h_OpenLogs}>로그 폴더 열기</ZBCButton>
+                <ZBCButton onClick={openLogsFolder}>로그 폴더 열기</ZBCButton>
                 <output className={styles.count}>
                     {loading ? "불러오는 중…" : `${rows.length}건 / 전체 ${mine.length}건`}
                 </output>
@@ -134,7 +122,7 @@ export default function HistoryView(props: itfHistoryViewProps) {
                         </thead>
                         <tbody>
                             {rows.map((r) => {
-                                const message = f_Message(r);
+                                const message = historyMessage(r);
                                 return (
                                     <tr key={r.id} data-status={r.status}>
                                         <td>{formatLocalDateTime(r.startedAt)}</td>
@@ -174,7 +162,7 @@ export default function HistoryView(props: itfHistoryViewProps) {
                                             <button
                                                 type="button"
                                                 className={styles.link}
-                                                onClick={h_OpenLogs}
+                                                onClick={openLogsFolder}
                                             >
                                                 로그
                                             </button>
@@ -190,3 +178,6 @@ export default function HistoryView(props: itfHistoryViewProps) {
         </div>
     );
 }
+
+// 실행 중 부모(JobWorkspace)가 진행 이벤트마다 다시 그려져도 job이 같으면 그리지 않는다
+export default memo(HistoryView);

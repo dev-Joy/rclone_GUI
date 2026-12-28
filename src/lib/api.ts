@@ -5,6 +5,7 @@
  */
 
 // ========== Internal imports ==========
+import { ERROR_MESSAGES } from "@/shared/errors";
 import type { typApiResult, typAppErrorPayload } from "@/shared/schemas/common";
 import type { itfRcloneGuiApi } from "@/shared/ipc-contract";
 
@@ -20,6 +21,14 @@ export class clsApiError extends Error {
         this.name = "clsApiError";
         this.payload = payload;
     }
+}
+
+/** IPC 자체가 실패(창 종료 등)해도 envelope로 돌려준다 */
+export function callApi<T>(pending: Promise<typApiResult<T>>): Promise<typApiResult<T>> {
+    return pending.catch((): typApiResult<T> => ({
+        ok: false,
+        error: { code: "INTERNAL", message: ERROR_MESSAGES.INTERNAL },
+    }));
 }
 
 /** 실패 envelope를 clsApiError로 바꾼다 */

@@ -436,3 +436,12 @@
 - GIF: `docs/images/demo.gif`(1000×704, 7프레임, 19초). 실제 앱을 임시 userData·빈 임시 rclone.conf·중립 데모 폴더로 띄워 앱 창만 찍었고, 설명 줄과 강조 테두리만 덧붙였다. 프레임마다 화면 글자·입력값·속성에 사용자·컴퓨터 이름, 홈 경로, 이메일, remote 이름이 없는지 검사했다. 아이콘 `docs/images/icon.png`는 `build/icon.ico`에서 뽑았다.
 - 검증: 상대 링크·앵커·이미지 존재, 민감 정보 0건, 이미지 메타데이터 없음을 스크립트로 확인. 앱 소스·테스트·의존성 변경 0이라 `check`·E2E는 실행하지 않음.
 - 설계: 생략(Tier1 Fast-path) / 게이트: 생략(Tier1) / 근거: 문서·이미지만 변경 / 방식: 해당 없음
+
+[TASK_047] : (2026-12-28) [전체 폴더 `/simplify` 정리(동작 보존)]
+- 규모: 71파일 +584/−790, 새 파일 `src/lib/open-logs-folder.ts`는 별도.
+- 중복 제거: 화면 store의 IPC 실패 처리(`callApi`), rclone 실행 오류 변환(`toRcloneSpawnError`), 출력 줄 나누기(`createLineReader`), 오류 코드·문구 추출(`errorCodeOf`·`errorMessageOf`·`errnoOf`) 등을 한 곳으로 모았다. `jobToDraft`·`sortGroups`·숫자 한계는 `src/shared`로 옮겼다.
+- 불필요한 재렌더·계산 감소: 실행 중 작업 목록·기록·파일 목록 화면의 재렌더, 평면 보기의 폴더 경로 수집, 충돌이 없을 때의 조상 경로 계산 등을 줄였다. 개선 폭은 측정하지 않았다.
+- 죽은 코드(쓰지 않는 함수·타입·CSS)를 지웠다.
+- 허용한 차이 2건: `jobsChanged`·`groupsChanged` 전송에 창 파괴 검사를 더했다. UI로는 만들 수 없는 `excludes: undefined` IPC 입력의 오류 코드가 VALIDATION에서 INTERNAL로 바뀐다(거부는 동일).
+- 검증(Windows): 단위 95파일 1,809·typecheck·lint·`format:check`·`test:int` 91 pass/19 skip·`test:e2e` 35(콘솔 오류 0)·electron-builder 통과. `smoke:installer`는 실행하지 않음.
+- 게이트: 필수(하드) / 근거: ① Tier 3, ④ 보안·자격증명 / 방식: 2-pass / 미검증: 해당 없음 — PASS_WITH_NOTES(차단 0건).

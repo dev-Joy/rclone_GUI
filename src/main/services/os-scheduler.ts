@@ -577,6 +577,16 @@ export class clsOsScheduler {
         const hash = taskSpecHash(this.deps.execPath, id, job.autoSync);
         const dir = join(this.deps.userDataDir, OS_TASK_TMP_DIR);
         const file = join(dir, `task-${id}-${randomUUID()}.xml`);
+        const f_Failed = (code: number | null) => {
+            this.registered.delete(id);
+            this.failed.set(id, hash);
+            this.tasks.set(id, {
+                jobId: id,
+                registered: prev?.registered ?? false,
+                exeMatches: prev?.exeMatches ?? null,
+                error: registerFailText(code),
+            });
+        };
         let created = false;
         try {
             const xml = buildTaskXml({
@@ -600,25 +610,11 @@ export class clsOsScheduler {
                 this.failed.delete(id);
                 this.tasks.set(id, { jobId: id, registered: true, exeMatches: true, error: null });
             } else {
-                this.registered.delete(id);
-                this.failed.set(id, hash);
-                this.tasks.set(id, {
-                    jobId: id,
-                    registered: prev?.registered ?? false,
-                    exeMatches: prev?.exeMatches ?? null,
-                    error: registerFailText(r.code),
-                });
+                f_Failed(r.code);
             }
         } catch (e) {
             this.deps.logger.warn(`os 예약 등록 실패: job=${id}`, e);
-            this.registered.delete(id);
-            this.failed.set(id, hash);
-            this.tasks.set(id, {
-                jobId: id,
-                registered: prev?.registered ?? false,
-                exeMatches: prev?.exeMatches ?? null,
-                error: registerFailText(null),
-            });
+            f_Failed(null);
         } finally {
             if (created) await rm(file, { force: true }).catch(() => undefined);
         }

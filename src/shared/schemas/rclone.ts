@@ -12,10 +12,8 @@ import { z } from "zod";
 export const zConfigPathInput = z.string().trim().min(1).max(4096).nullable();
 
 export const zRcloneDetectInput = z.object({ force: z.boolean() }).strict();
-export type typRcloneDetectInput = z.infer<typeof zRcloneDetectInput>;
 
 export const zListRemotesInput = z.object({ configPath: zConfigPathInput.optional() }).strict();
-export type typListRemotesInput = z.infer<typeof zListRemotesInput>;
 
 export const zTestPathInput = z
     .object({

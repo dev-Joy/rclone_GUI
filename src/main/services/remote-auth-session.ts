@@ -13,10 +13,9 @@
 
 // ========== External imports ==========
 import type { ChildProcess } from "node:child_process";
-import { StringDecoder } from "node:string_decoder";
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errorCodeOf } from "@/main/lib/app-error";
 import { redactedStderrTail } from "@/main/lib/secret-redact";
 import { parseQuestionOption } from "@/main/parsers/rclone-providers-parser";
 import {
@@ -25,8 +24,8 @@ import {
 } from "@/main/parsers/rclone-config-parser";
 import { buildConfigReconnectArgs } from "@/main/rclone/command-builder";
 import { RCLONE_TIMEOUTS } from "@/main/rclone/config";
-import { killProcessTree, spawnRcloneChecked } from "@/main/rclone/process";
-import { clsRcSession } from "@/main/rclone/rc-session";
+import { createLineReader, killProcessTree, spawnRcloneChecked } from "@/main/rclone/process";
+import { AUTH_PORT_RE, AUTH_URL_RE, BIND_ERROR_RE, clsRcSession } from "@/main/rclone/rc-session";
 import type { typErrorCode } from "@/shared/errors";
 import type {
     itfRemoteAuthAnswerResult,
@@ -37,9 +36,6 @@ import type {
 
 /** 한 흐름에서 허용하는 질문 수(FR-15a) */
 export const MAX_AUTH_QUESTIONS = 20;
-const AUTH_URL_RE = /https?:\/\/127\.0\.0\.1:\d+\/auth[^\s"'<>]*/;
-const AUTH_PORT_RE = /53682/;
-const BIND_ERROR_RE = /bind|address already in use|Only one usage of each socket address/i;
 const KILL_WAIT_MS = 5_000;
 
 export interface itfRemoteAuthSessionOptions {
@@ -79,24 +75,6 @@ export interface itfAuthSessionHandle {
     cancel(phase: "canceled" | "timeout", message?: string): Promise<void>;
     /** 앱 종료: 정리를 기다리되 오래 걸리면 넘긴다 */
     dispose(): Promise<void>;
-}
-
-function f_LineReader(onLine: (line: string) => void) {
-    const decoder = new StringDecoder("utf8");
-    let rest = "";
-    const emit = (part: string) => onLine(part.endsWith("\r") ? part.slice(0, -1) : part);
-    return {
-        push: (chunk: Buffer) => {
-            const parts = (rest + decoder.write(chunk)).split("\n");
-            rest = parts.pop() ?? "";
-            for (const part of parts) emit(part);
-        },
-        flush: () => {
-            const last = rest + decoder.end();
-            rest = "";
-            if (last !== "") emit(last);
-        },
-    };
 }
 
 export class clsRemoteAuthSession implements itfAuthSessionHandle {
@@ -346,7 +324,7 @@ export class clsRemoteAuthSession implements itfAuthSessionHandle {
             const closed = new Promise<number | null>((resolve) =>
                 child.once("close", (code) => resolve(code)),
             );
-            const lines = f_LineReader((line) => {
+            const lines = createLineReader((line) => {
                 stderr = `${stderr}${line}\n`;
                 const auth = AUTH_URL_RE.exec(line);
                 if (auth) this.f_OnAuthUrl(auth[0]);
@@ -385,7 +363,7 @@ export class clsRemoteAuthSession implements itfAuthSessionHandle {
                 this.opts.logger.warn("OAuth 실패 뒤 remote 정리 실패", err);
             });
         }
-        const code = e instanceof clsAppError ? e.code : "INTERNAL";
+        const code = errorCodeOf(e);
         const message =
             e instanceof clsAppError
                 ? e.message

@@ -68,8 +68,7 @@ export default function JobSidebar() {
     const leaveSettings = useUiStore((s) => s.leaveSettings);
     const compareActive = useCompareStore((s) => s.active);
     const compareRunningJobId = useCompareStore((s) => s.runningJobId);
-    const runActive = useRunStore((s) => s.active);
-    const runStartingJobId = useRunStore((s) => s.startingJobId);
+    const runningJobId = useRunStore((s) => s.active?.jobId ?? s.startingJobId);
     const osStatus = useSchedulerStore((s) => s.osStatus);
     const env = useRcloneEnvStore((s) => s.env);
     const flow = useRunFlow();
@@ -87,7 +86,6 @@ export default function JobSidebar() {
     const caseInsensitive = settings?.compare.caseInsensitivePaths ?? true;
     const safety = settings?.safety ?? DEFAULT_SAFETY;
     const comparing = runningCompare(compareActive, compareRunningJobId);
-    const runningJobId = runActive?.jobId ?? runStartingJobId;
     const grouped = groups.length > 0;
     const groupIds = new Set(groups.map((g) => g.id));
     const ungrouped = grouped

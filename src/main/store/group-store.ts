@@ -17,7 +17,12 @@ import { z } from "zod";
 import { clsAppError } from "@/main/lib/app-error";
 import { nowIso } from "@/main/lib/time";
 import type { clsSqliteDb } from "@/main/store/sqlite-db";
-import { zGroupSave, type itfGroup, type typGroupSaveInput } from "@/shared/schemas/group";
+import {
+    sortGroups,
+    zGroupSave,
+    type itfGroup,
+    type typGroupSaveInput,
+} from "@/shared/schemas/group";
 
 export interface itfGroupStoreOptions {
     db: clsSqliteDb;
@@ -46,10 +51,6 @@ function f_NameKey(name: string): string {
     return name.toLowerCase();
 }
 
-function f_Sort(groups: readonly itfGroup[]): itfGroup[] {
-    return groups.toSorted((a, b) => a.position - b.position || a.name.localeCompare(b.name, "ko"));
-}
-
 export class clsGroupStore {
     private readonly db: clsSqliteDb;
     private readonly opts: itfGroupStoreOptions;
@@ -73,7 +74,7 @@ export class clsGroupStore {
                 updatedAt: r.data.updated_at,
             });
         }
-        this.items = f_Sort(items);
+        this.items = sortGroups(items);
         return this.items;
     }
 
@@ -99,7 +100,7 @@ export class clsGroupStore {
         const { changes } = this.db.run(SQL_UPDATE_NAME, { id, name, updatedAt: now });
         if (changes === 0) throw new clsAppError("NOT_FOUND", "그룹을 찾을 수 없습니다.");
         const next: itfGroup = { ...cur, name, updatedAt: now };
-        this.items = f_Sort(this.items.map((g) => (g.id === id ? next : g)));
+        this.items = sortGroups(this.items.map((g) => (g.id === id ? next : g)));
         this.opts.onChange?.(this.items);
         return next;
     }
@@ -137,7 +138,7 @@ export class clsGroupStore {
                 updatedAt: item.updatedAt,
             });
         });
-        this.items = f_Sort([...this.items, item]);
+        this.items = sortGroups([...this.items, item]);
         this.opts.onChange?.(this.items);
         return item;
     }

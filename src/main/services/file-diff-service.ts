@@ -19,8 +19,8 @@ import { buildCatArgs } from "@/main/rclone/command-builder";
 import { RCLONE_TIMEOUTS } from "@/main/rclone/config";
 import type { clsRcloneEnv } from "@/main/rclone/detect";
 import {
-    clsProcessSpawnError,
     runRclone,
+    toRcloneSpawnError,
     type itfProcessResult,
     type typRunRclone,
 } from "@/main/rclone/process";
@@ -140,12 +140,7 @@ async function f_ReadSide(o: itfReadSideInput): Promise<typFileSideState> {
         });
     } catch (e) {
         // 실행 파일 문제는 한쪽 문제가 아니라 전체 실패다
-        if (e instanceof clsProcessSpawnError) {
-            throw new clsAppError(
-                e.errno === "ENOENT" ? "RCLONE_NOT_FOUND" : "RCLONE_NOT_EXECUTABLE",
-            );
-        }
-        throw e;
+        throw toRcloneSpawnError(e);
     }
 
     if (r.timedOut) {

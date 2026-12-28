@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 
 // ========== Internal imports ==========
 import { clsCommandBlockedError } from "@/main/rclone/command-builder";
-import { buildRcloneEnv, clsProcessSpawnError, runProcess, runRclone } from "@/main/rclone/process";
+import {
+    buildRcloneEnv,
+    clsProcessSpawnError,
+    runProcess,
+    runRclone,
+    toRcloneSpawnError,
+} from "@/main/rclone/process";
 
 const NODE = process.execPath;
 
@@ -197,5 +203,23 @@ describe("runRclone", () => {
         await expect(runRclone(NODE, args, { timeoutMs: 1000 })).rejects.toMatchObject({
             code: "VALIDATION",
         });
+    });
+});
+
+describe("toRcloneSpawnError", () => {
+    it("실행 파일이 없으면 RCLONE_NOT_FOUND, 그 밖의 시작 실패는 RCLONE_NOT_EXECUTABLE", () => {
+        expect(toRcloneSpawnError(new clsProcessSpawnError("ENOENT", "x"))).toMatchObject({
+            name: "clsAppError",
+            code: "RCLONE_NOT_FOUND",
+        });
+        expect(toRcloneSpawnError(new clsProcessSpawnError("EACCES", "x"))).toMatchObject({
+            name: "clsAppError",
+            code: "RCLONE_NOT_EXECUTABLE",
+        });
+    });
+
+    it("시작 실패가 아닌 오류는 그대로 돌려준다", () => {
+        const e = new Error("other");
+        expect(toRcloneSpawnError(e)).toBe(e);
     });
 });

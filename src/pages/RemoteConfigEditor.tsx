@@ -82,35 +82,28 @@ function RemoteConfigEditorBody(props: itfRemoteConfigEditorProps) {
     const h_Close = () => {
         if (!busy) onClose();
     };
-    const h_ChooseProvider = (p: itfRemoteProvider) => {
-        setType(p.type);
-        setValues(f_Defaults(p));
+    const f_ResetForm = (nextType: string, nextValues: Record<string, string>) => {
+        setType(nextType);
+        setValues(nextValues);
         setSecrets({});
         setErrors({});
         setGeneral(null);
     };
-    const h_ChangeType = () => {
-        setType("");
-        setValues({});
-        setSecrets({});
-        setErrors({});
-        setGeneral(null);
-    };
-    const h_Value = (key: string, value: string) => {
-        setValues((v) => ({ ...v, [key]: value }));
+    const f_ClearError = (key: string) =>
         setErrors((e) => {
             const next = { ...e };
             delete next[key];
             return next;
         });
+    const h_ChooseProvider = (p: itfRemoteProvider) => f_ResetForm(p.type, f_Defaults(p));
+    const h_ChangeType = () => f_ResetForm("", {});
+    const h_Value = (key: string, value: string) => {
+        setValues((v) => ({ ...v, [key]: value }));
+        f_ClearError(key);
     };
     const h_Secret = (key: string, value: string) => {
         setSecrets((v) => ({ ...v, [key]: value }));
-        setErrors((e) => {
-            const next = { ...e };
-            delete next[key];
-            return next;
-        });
+        f_ClearError(key);
     };
 
     const f_Validate = (): Record<string, string> => {
@@ -281,11 +274,7 @@ function RemoteConfigEditorBody(props: itfRemoteConfigEditorProps) {
                                             value={name}
                                             onChange={(v) => {
                                                 setName(v);
-                                                setErrors((e) => {
-                                                    const next = { ...e };
-                                                    delete next["@name"];
-                                                    return next;
-                                                });
+                                                f_ClearError("@name");
                                             }}
                                             placeholder="예: gdrive"
                                             invalid={Boolean(errors["@name"])}

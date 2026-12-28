@@ -17,7 +17,7 @@
  */
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errorCodeOf } from "@/main/lib/app-error";
 import type { clsLogger } from "@/main/lib/logger";
 import {
     clsLsjsonParseError,
@@ -33,12 +33,11 @@ import {
 } from "@/main/rclone/command-builder";
 import { RCLONE_TIMEOUTS } from "@/main/rclone/config";
 import type { clsRcloneEnv } from "@/main/rclone/detect";
-import { clsProcessSpawnError, runRclone, type typRunRclone } from "@/main/rclone/process";
+import { runRclone, toRcloneSpawnError, type typRunRclone } from "@/main/rclone/process";
 import { busyMessageFor, type clsActivityLock } from "@/main/services/activity-lock";
 import { resolveEffectiveExcludes } from "@/main/services/effective-excludes";
 import { writeExcludeFile, type itfExcludeFileHandle } from "@/main/services/exclude-file";
 import {
-    remoteNameOf,
     remoteNamesOfJob,
     resolveJobContext,
     type itfJobContext,
@@ -50,7 +49,7 @@ import type { clsExcludeStore } from "@/main/store/exclude-store";
 import type { clsJobStore } from "@/main/store/job-store";
 import { diffFileLists } from "@/shared/diff-engine";
 import type { itfPathProbe } from "@/shared/ipc-contract";
-import type { itfParsedPath } from "@/shared/path-utils";
+import { remoteNameOfPath, type itfParsedPath } from "@/shared/path-utils";
 import { compareListsDirs } from "@/shared/run-plan";
 import type { typJob } from "@/shared/schemas/job";
 import type { typSettings } from "@/shared/schemas/settings";
@@ -209,7 +208,7 @@ export class clsCompareService {
             this.cache.delete(jobId);
             const err = active.canceled ? new clsAppError("CANCELED", "비교를 중지했습니다.") : e;
             if (err instanceof clsAppError && err.code === "CANCELED") end = "canceled";
-            const code = err instanceof clsAppError ? err.code : "INTERNAL";
+            const code = errorCodeOf(err);
             this.deps.logger.warn(
                 `비교 ${end === "canceled" ? "취소" : "실패"}: job=${jobId} code=${code}`,
             );
@@ -242,7 +241,7 @@ export class clsCompareService {
             return result;
         } catch (e) {
             const err = active.canceled ? new clsAppError("CANCELED", "비교를 중지했습니다.") : e;
-            const code = err instanceof clsAppError ? err.code : "INTERNAL";
+            const code = errorCodeOf(err);
             this.deps.logger.warn(`자동 비교 실패: job=${jobId} code=${code}`);
             throw err;
         } finally {
@@ -611,12 +610,7 @@ export class clsCompareService {
                 },
             });
         } catch (e) {
-            if (e instanceof clsProcessSpawnError) {
-                throw new clsAppError(
-                    e.errno === "ENOENT" ? "RCLONE_NOT_FOUND" : "RCLONE_NOT_EXECUTABLE",
-                );
-            }
-            throw e;
+            throw toRcloneSpawnError(e);
         }
         if (lineError) throw new clsAppError("RCLONE_PARSE_ERROR");
         if (r.canceled) throw new clsAppError("CANCELED", "비교를 중지했습니다.");
@@ -635,7 +629,7 @@ export class clsCompareService {
             );
         }
         if (r.exitCode !== 0) {
-            const hint = hintForRcloneError(r.stderrTail, remoteNameOf(side.path));
+            const hint = hintForRcloneError(r.stderrTail, remoteNameOfPath(side.path));
             throw new clsAppError(
                 "RCLONE_FAILED",
                 `${label} 목록을 읽지 못했습니다(exit ${r.exitCode}).${hint ? ` ${hint}` : ""}`,

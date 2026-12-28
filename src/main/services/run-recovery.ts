@@ -15,6 +15,7 @@ import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 // ========== Internal imports ==========
+import { errorMessageOf } from "@/main/lib/app-error";
 import type { clsLogger } from "@/main/lib/logger";
 import { clsMutex } from "@/main/lib/mutex";
 import { parseTasklistCsv } from "@/main/parsers/run-output";
@@ -141,7 +142,7 @@ export async function recoverActiveRun(deps: itfRecoverDeps): Promise<typRecover
     }
     deps.logger.info(`active-run 복구: run=${rec.runId} pid=${pid} 결과=${result.kind}`);
     await deps.store.clear().catch((e: unknown) => {
-        deps.logger.warn(`active-run 삭제 실패: ${e instanceof Error ? e.message : String(e)}`);
+        deps.logger.warn(`active-run 삭제 실패: ${errorMessageOf(e)}`);
     });
     return result;
 }

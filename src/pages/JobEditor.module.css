@@ -131,18 +131,6 @@
             font-size: 12px;
         }
 
-        .footer {
-            position: sticky;
-            bottom: 0;
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 8px;
-            padding: 8px 0;
-            border-top: 1px solid var(--border);
-            background: var(--panel);
-        }
-
         .footerText {
             flex: 1 1 auto;
             min-width: 0;

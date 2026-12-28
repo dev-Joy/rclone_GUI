@@ -16,7 +16,7 @@
  */
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errorCodeOf } from "@/main/lib/app-error";
 import type { clsLogger } from "@/main/lib/logger";
 import type { clsActivityLock } from "@/main/services/activity-lock";
 import { checkDestProbe, checkSourceProbe } from "@/main/services/compare-service";
@@ -197,7 +197,7 @@ export async function precheckJobPaths(
         checkDestProbe(dst.path, dp);
         return { ok: true };
     } catch (e) {
-        const code: typErrorCode = e instanceof clsAppError ? e.code : "INTERNAL";
+        const code = errorCodeOf(e);
         return { ok: false, retryable: isRetryablePathError(code), code };
     } finally {
         release?.();
@@ -258,8 +258,7 @@ export class clsOsRunQueue {
     dispose(): number {
         if (this.disposed) return 0;
         this.disposed = true;
-        if (this.timeLimitTimer !== null) this.clock.clearTimeout(this.timeLimitTimer);
-        this.timeLimitTimer = null;
+        this.clearTimeLimit();
         for (const [h, resolve] of this.sleeps) {
             this.clock.clearTimeout(h);
             resolve(false);
@@ -268,6 +267,11 @@ export class clsOsRunQueue {
         const left = this.queue.length - (this.headStarted ? 1 : 0);
         if (left > 0) this.deps.logger.info(`OS 예약 대기열 정리: 버린 대기 ${left}건`);
         return left;
+    }
+
+    private clearTimeLimit(): void {
+        if (this.timeLimitTimer !== null) this.clock.clearTimeout(this.timeLimitTimer);
+        this.timeLimitTimer = null;
     }
 
     /** 한 번에 하나(직렬). 이미 돌고 있으면 아무것도 하지 않는다 */
@@ -283,8 +287,7 @@ export class clsOsRunQueue {
                 } catch (e) {
                     // 예상하지 못한 오류: 이 항목을 실패(1)로 끝내고 다음 항목·onIdle로 넘어간다
                     this.deps.logger.warn(`OS 예약 대기열 오류: job=${head.jobId}`, e);
-                    if (this.timeLimitTimer !== null) this.clock.clearTimeout(this.timeLimitTimer);
-                    this.timeLimitTimer = null;
+                    this.clearTimeLimit();
                     this.finish(head, 1);
                     continue;
                 }
@@ -346,7 +349,7 @@ export class clsOsRunQueue {
             if (e instanceof clsAppError && e.code === "BUSY") {
                 return (await this.sleep(this.limits.busyPollMs)) ? "again" : "stop";
             }
-            const code = e instanceof clsAppError ? e.code : "INTERNAL";
+            const code = errorCodeOf(e);
             this.deps.logger.warn(`OS 예약 실행 시작 실패: job=${item.jobId} code=${code}`);
             this.finish(item, 2);
             return "done";
@@ -360,8 +363,7 @@ export class clsOsRunQueue {
             this.deps.runs.cancel(runId, "timeLimit");
         }, this.limits.timeLimitMs);
         const outcome = await started.done;
-        if (this.timeLimitTimer !== null) this.clock.clearTimeout(this.timeLimitTimer);
-        this.timeLimitTimer = null;
+        this.clearTimeLimit();
         // OS 예약은 nextRunAt을 두지 않는다(null 유지)
         await this.deps.jobs
             .setBookkeeping(entry.job.id, { lastAutoRunAt: outcome.finishedAt })
@@ -381,7 +383,7 @@ export class clsOsRunQueue {
             const o = await this.deps.runs.recordAutoBlocked(item.jobId, "os-scheduler", error);
             if (notify) this.safeNotify(autoOutcomeNotice(o));
         } catch (e) {
-            const code = e instanceof clsAppError ? e.code : "INTERNAL";
+            const code = errorCodeOf(e);
             this.deps.logger.warn(`OS 예약 차단 기록 실패: job=${item.jobId} code=${code}`);
         }
         this.deps.logger.info(`OS 예약 차단: job=${item.jobId} code=${error.code}`);

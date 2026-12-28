@@ -16,7 +16,6 @@ import ZBCButton from "@/components/ZBCButton";
 import ZBCCheckbox from "@/components/ZBCCheckbox";
 import ZBCModal from "@/components/ZBCModal";
 import ZBCSelect from "@/components/ZBCSelect";
-import { errorText, getApi, unwrap } from "@/lib/api";
 import {
     AUTO_HISTORY_KIND_OPTIONS,
     autoHistoryJobOptions,
@@ -25,15 +24,16 @@ import {
     HISTORY_STATUS_OPTIONS,
     historyCounts,
     historyKind,
+    historyMessage,
     statusTone,
     type typAutoHistoryKindFilter,
     type typHistoryStatusFilter,
 } from "@/lib/history-view";
+import { openLogsFolder } from "@/lib/open-logs-folder";
 import { runStatusText } from "@/lib/run-view";
 import { formatDuration, formatLocalDateTime } from "@/shared/format";
 import { useAutoHistoryStore } from "@/stores/auto-history-store";
 import { useJobsStore } from "@/stores/jobs-store";
-import { useToastStore } from "@/stores/toast-store";
 import { useUiStore } from "@/stores/ui-store";
 import { HistoryDetailModal } from "./HistoryDetail";
 import styles from "./AutoHistoryModal.module.css";
@@ -63,7 +63,6 @@ export default function AutoHistoryModal() {
     const subscribe = useAutoHistoryStore((s) => s.subscribe);
     const jobs = useJobsStore((s) => s.jobs);
     const closeAutoHistory = useUiStore((s) => s.closeAutoHistory);
-    const pushToast = useToastStore((s) => s.push);
 
     // ========== Effect (부수 효과) ==========
     // 열 때마다 새로 받고, 닫히면 구독과 열린 상세를 정리한다
@@ -92,11 +91,6 @@ export default function AutoHistoryModal() {
     const h_Status = (v: string) => setFilter({ status: v as typHistoryStatusFilter });
     const h_Job = (jobId: string) => setFilter({ jobId });
     const h_Reload = () => void load();
-    const h_OpenLogs = () => {
-        unwrap(getApi().app.openLogsFolder()).catch((e: unknown) =>
-            pushToast("error", errorText(e)),
-        );
-    };
     const h_Open = (runId: string) => () => void select(runId);
 
     return (
@@ -146,7 +140,7 @@ export default function AutoHistoryModal() {
                         <ZBCButton onClick={h_Reload} disabled={loading}>
                             새로 고침
                         </ZBCButton>
-                        <ZBCButton onClick={h_OpenLogs}>로그 폴더 열기</ZBCButton>
+                        <ZBCButton onClick={openLogsFolder}>로그 폴더 열기</ZBCButton>
                         <output className={styles.count}>
                             {loading ? "불러오는 중…" : countText}
                         </output>
@@ -181,8 +175,7 @@ export default function AutoHistoryModal() {
                                 </thead>
                                 <tbody>
                                     {rows.map((r) => {
-                                        const message =
-                                            r.error?.message ?? r.stats?.lastError ?? "-";
+                                        const message = historyMessage(r);
                                         return (
                                             <tr key={r.id} data-status={r.status}>
                                                 <td>{formatLocalDateTime(r.startedAt)}</td>

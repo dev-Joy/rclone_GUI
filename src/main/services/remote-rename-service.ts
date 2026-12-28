@@ -19,7 +19,7 @@
 import { win32 } from "node:path";
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errorCodeOf } from "@/main/lib/app-error";
 import type { clsLogger } from "@/main/lib/logger";
 import { RCLONE_TIMEOUTS } from "@/main/rclone/config";
 import {
@@ -127,10 +127,6 @@ function f_SameSet(a: readonly { id: string }[], b: readonly string[]): boolean 
 
 function f_Mark(b: itfRemoteBookmark): itfRemoteUsageBookmark {
     return { id: b.id, alias: b.alias };
-}
-
-function f_Code(e: unknown): string {
-    return e instanceof clsAppError ? e.code : "INTERNAL";
 }
 
 /** rclone 출력 요약(detail)을 떼고 코드와 문구만 남긴다 */
@@ -281,7 +277,7 @@ export class clsRemoteRenameService {
         try {
             if (!this.quitting) await this.deps.rcloneEnv.redetect();
         } catch (e) {
-            this.deps.logger.warn(`remote 이름 변경 뒤 재감지 실패: code=${f_Code(e)}`);
+            this.deps.logger.warn(`remote 이름 변경 뒤 재감지 실패: code=${errorCodeOf(e)}`);
         } finally {
             release();
         }
@@ -325,7 +321,9 @@ export class clsRemoteRenameService {
             this.assertConfirmed(input, existing, rt.configPath);
             saved = renameRemoteReferences(this.deps, from, to);
         } catch (e) {
-            this.deps.logger.warn(`remote 이름 변경 DB 갱신 실패, 이름 되돌림: code=${f_Code(e)}`);
+            this.deps.logger.warn(
+                `remote 이름 변경 DB 갱신 실패, 이름 되돌림: code=${errorCodeOf(e)}`,
+            );
             throw await this.rollback(rt, from, to, e, left);
         }
         this.deps.logger.info(
@@ -426,7 +424,7 @@ export class clsRemoteRenameService {
             );
             return r;
         } catch (e) {
-            this.deps.logger.warn(`remote 이름 ${label} 세션 시작 실패: code=${f_Code(e)}`);
+            this.deps.logger.warn(`remote 이름 ${label} 세션 시작 실패: code=${errorCodeOf(e)}`);
             if (e instanceof clsAppError) throw f_NoDetail(e);
             throw new clsAppError(
                 "RCLONE_FAILED",

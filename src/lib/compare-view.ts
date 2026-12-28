@@ -138,14 +138,18 @@ function f_SortValue(e: itfDiffEntry, key: typCompareSortKey): number | null {
  */
 export function selectRowIndexes(
     entries: readonly itfDiffEntry[],
-    v: itfCompareViewState,
+    v: Omit<itfCompareViewState, "layout">,
 ): number[] {
     const q = f_Key(v.query.trim());
     const rows: number[] = [];
     for (let i = 0; i < entries.length; i += 1) {
         const e = entries[i]!;
         if (!v.chips[e.status]) continue;
-        if (q && !f_Key(e.path).includes(q) && !(e.dest && f_Key(e.dest.path).includes(q)))
+        if (
+            q &&
+            !f_Key(e.path).includes(q) &&
+            !(e.dest && e.dest.path !== e.path && f_Key(e.dest.path).includes(q))
+        )
             continue;
         rows.push(i);
     }

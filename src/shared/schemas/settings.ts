@@ -8,7 +8,7 @@
 import { z } from "zod";
 
 // ========== Internal imports ==========
-import { PATH_MAX_INPUT, PATH_MAX_STORED } from "@/shared/option-limits";
+import { PATH_MAX_INPUT, PATH_MAX_STORED, SETTINGS_NUMBER_LIMITS } from "@/shared/option-limits";
 import { zExcludes, zJobRunOptions } from "@/shared/schemas/job";
 import type { typDeepPartial } from "@/shared/schemas/common";
 
@@ -16,7 +16,6 @@ export const zThemeMode = z.enum(["system", "light", "dark"]);
 export type typThemeMode = z.infer<typeof zThemeMode>;
 
 export const zJobDefaults = zJobRunOptions.extend({ excludes: zExcludes });
-export type typJobDefaults = z.infer<typeof zJobDefaults>;
 
 export const zSettings = z.object({
     version: z.literal(1),
@@ -27,15 +26,38 @@ export const zSettings = z.object({
         caseInsensitivePaths: z.boolean(),
     }),
     safety: z.object({
-        deleteConfirmFiles: z.number().int().min(0).max(1_000_000),
-        deleteConfirmPercent: z.number().min(0).max(100),
-        autoMaxDeletes: z.number().int().min(0).max(1_000_000),
-        compareMaxAgeMinutes: z.number().int().min(1).max(1440),
+        deleteConfirmFiles: z
+            .number()
+            .int()
+            .min(SETTINGS_NUMBER_LIMITS.deleteConfirmFiles.min)
+            .max(SETTINGS_NUMBER_LIMITS.deleteConfirmFiles.max),
+        deleteConfirmPercent: z
+            .number()
+            .min(SETTINGS_NUMBER_LIMITS.deleteConfirmPercent.min)
+            .max(SETTINGS_NUMBER_LIMITS.deleteConfirmPercent.max),
+        autoMaxDeletes: z
+            .number()
+            .int()
+            .min(SETTINGS_NUMBER_LIMITS.autoMaxDeletes.min)
+            .max(SETTINGS_NUMBER_LIMITS.autoMaxDeletes.max),
+        compareMaxAgeMinutes: z
+            .number()
+            .int()
+            .min(SETTINGS_NUMBER_LIMITS.compareMaxAgeMinutes.min)
+            .max(SETTINGS_NUMBER_LIMITS.compareMaxAgeMinutes.max),
     }),
     scheduler: z.object({ paused: z.boolean() }),
     logs: z.object({
-        retentionDays: z.number().int().min(1).max(365),
-        historyLimit: z.number().int().min(100).max(5000),
+        retentionDays: z
+            .number()
+            .int()
+            .min(SETTINGS_NUMBER_LIMITS.retentionDays.min)
+            .max(SETTINGS_NUMBER_LIMITS.retentionDays.max),
+        historyLimit: z
+            .number()
+            .int()
+            .min(SETTINGS_NUMBER_LIMITS.historyLimit.min)
+            .max(SETTINGS_NUMBER_LIMITS.historyLimit.max),
     }),
     ui: z.object({
         theme: zThemeMode,

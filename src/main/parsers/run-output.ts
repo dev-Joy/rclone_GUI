@@ -215,95 +215,97 @@ function f_AttachDiagnostic(
     return deleteDiagnostic ? { ...outcome, deleteDiagnostic } : outcome;
 }
 
-/**
- * 종료 결과 → 상태. 취소 > exit 3 > exit 7 > exit 0(오류 수로 success/partial) > Go 충돌 표지 >
- * exit 1 + 신호 표지 > 외부 종료 집합 > NTSTATUS 충돌 > 그 밖의 실패 (INT-005 FR-7, §6.4)
- */
-export function decideRunOutcome(input: itfRunOutcomeInput): itfRunOutcome {
+function f_DecideOutcome(input: itfRunOutcomeInput, exitCode: number | null): itfRunOutcome {
     const { stats, errorLines, hint } = input;
-    const exitCode = toInt32ExitCode(input.exitCode);
-    const f_Done = (outcome: itfRunOutcome): itfRunOutcome =>
-        f_AttachDiagnostic(outcome, input, exitCode);
     if (input.canceled) {
-        return f_Done({
+        return {
             status: "canceled",
             error: {
                 code: "CANCELED",
                 message: "실행을 중지했습니다. 이미 복사된 파일은 대상에 남습니다.",
             },
-        });
+        };
     }
     if (exitCode === 3) {
-        return f_Done({
+        return {
             status: "failed",
             error: f_Error(
                 "PATH_NOT_FOUND",
                 "원본 또는 대상 폴더를 찾지 못했습니다. 경로를 확인하세요.",
                 errorLines,
             ),
-        });
+        };
     }
     if (exitCode === 7) {
-        return f_Done({
+        return {
             status: "failed",
             error: f_Error(
                 "MAX_DELETE_EXCEEDED",
                 "삭제 안전 한도를 넘어 중단했습니다. 일부 파일은 이미 반영되었을 수 있습니다.",
                 errorLines,
             ),
-        });
+        };
     }
     if (exitCode === 0) {
         const errors = stats?.errors ?? 0;
         if (errors > 0) {
-            return f_Done({
+            return {
                 status: "partial",
                 error: f_Error(
                     "RCLONE_FAILED",
                     `오류 ${errors}건이 있었습니다. 로그를 확인하세요.`,
                     errorLines,
                 ),
-            });
+            };
         }
-        return f_Done({ status: "success", error: null });
+        return { status: "success", error: null };
     }
     const shown = formatExitCode(exitCode);
     // Go 충돌 표지는 종료 코드와 상관없이 충돌로 본다(주로 exit 2)
     if (f_HasGoCrashMarker(input.stderrTail)) {
-        return f_Done({
+        return {
             status: "failed",
             error: f_Error("RCLONE_CRASHED", f_CrashedMessage(shown, hint), errorLines),
-        });
+        };
     }
     // 중단 신호는 rclone이 직접 남긴 기록이므로 오류 줄과 상관없이 외부 종료로 본다(FR-3a)
     if (exitCode === 1 && f_HasSignalMarker(input.stderrTail)) {
-        return f_Done({
+        return {
             status: "failed",
             error: f_Error("RCLONE_KILLED", f_SignalMessage(shown, hint), errorLines),
-        });
+        };
     }
     const abnormal = classifyAbnormalExit(exitCode);
     // 오류 줄이 있으면 원인을 단정하지 않고 일반 실패로 둔다(FR-6)
     if (abnormal === "killed" && errorLines.length === 0) {
-        return f_Done({
+        return {
             status: "failed",
             error: f_Error("RCLONE_KILLED", f_KilledMessage(shown, hint), errorLines),
-        });
+        };
     }
     if (abnormal === "crash") {
-        return f_Done({
+        return {
             status: "failed",
             error: f_Error("RCLONE_CRASHED", f_CrashedMessage(shown, hint), errorLines),
-        });
+        };
     }
-    return f_Done({
+    return {
         status: "failed",
         error: f_Error(
             "RCLONE_FAILED",
             `rclone이 오류로 끝났습니다(exit ${shown}).${hint ? ` ${hint}` : ""}`,
             errorLines,
         ),
-    });
+    };
+}
+
+/**
+ * 종료 결과 → 상태. 취소 > exit 3 > exit 7 > exit 0(오류 수로 success/partial) > Go 충돌 표지 >
+ * exit 1 + 신호 표지 > 외부 종료 집합 > NTSTATUS 충돌 > 그 밖의 실패 (INT-005 FR-7, §6.4)
+ */
+export function decideRunOutcome(input: itfRunOutcomeInput): itfRunOutcome {
+    const exitCode = toInt32ExitCode(input.exitCode);
+    return f_AttachDiagnostic(f_DecideOutcome(input, exitCode), input, exitCode);
 }
 
 export interface itfResidualDirsInput {

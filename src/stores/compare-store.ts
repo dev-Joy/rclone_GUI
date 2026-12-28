@@ -10,11 +10,10 @@
 import { create } from "zustand";
 
 // ========== Internal imports ==========
-import { getApi, unwrap } from "@/lib/api";
+import { callApi, getApi, unwrap } from "@/lib/api";
 import { DEFAULT_COMPARE_VIEW, type itfCompareViewState } from "@/lib/compare-view";
-import { ERROR_MESSAGES } from "@/shared/errors";
 import { createLatestGate } from "@/shared/latest-request";
-import type { typApiResult, typAppErrorPayload } from "@/shared/schemas/common";
+import type { typAppErrorPayload } from "@/shared/schemas/common";
 import type { itfCompareActive, itfCompareResult } from "@/shared/types/compare";
 import { useToastStore } from "@/stores/toast-store";
 
@@ -43,14 +42,6 @@ interface itfCompareState {
 }
 
 const gate = createLatestGate();
-
-/** IPC 자체가 실패(창 종료 등)해도 envelope로 돌려준다 */
-function f_Call<T>(pending: Promise<typApiResult<T>>): Promise<typApiResult<T>> {
-    return pending.catch((): typApiResult<T> => ({
-        ok: false,
-        error: { code: "INTERNAL", message: ERROR_MESSAGES.INTERNAL },
-    }));
-}
 
 /**
  * 진행 중인 비교. 이벤트가 오기 전이라도 이 창이 run을 기다리면 그 작업으로 본다.
@@ -84,14 +75,14 @@ export const useCompareStore = create<itfCompareState>((set, get) => ({
             view: cur.jobId === jobId ? cur.view : { ...cur.view, query: "" },
         });
         if (jobId === null) return;
-        const r = await f_Call(getApi().compare.get(jobId));
+        const r = await callApi(getApi().compare.get(jobId));
         if (!isLatest()) return;
         set({ loading: false, result: r.ok ? r.data : null });
         if (!r.ok) useToastStore.getState().push("error", r.error.message);
     },
     run: async (jobId) => {
         set((s) => ({ runningJobId: jobId, error: s.jobId === jobId ? null : s.error }));
-        const r = await f_Call(getApi().compare.run(jobId));
+        const r = await callApi(getApi().compare.run(jobId));
         set({ runningJobId: null });
         const isCurrent = get().jobId === jobId;
         if (r.ok) {
@@ -114,7 +105,7 @@ export const useCompareStore = create<itfCompareState>((set, get) => ({
     cancel: async () => {
         const jobId = get().active?.jobId ?? get().runningJobId;
         if (jobId === null) return;
-        await f_Call(getApi().compare.cancel(jobId));
+        await callApi(getApi().compare.cancel(jobId));
     },
     setView: (patch) => set((s) => ({ view: { ...s.view, ...patch } })),
     subscribe: () => {

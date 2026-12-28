@@ -22,7 +22,7 @@ import {
     buildListRemotesArgs,
     buildListRemotesLongArgs,
 } from "@/main/rclone/command-builder";
-import { clsProcessSpawnError, type typRunRclone } from "@/main/rclone/process";
+import { toRcloneSpawnError, type typRunRclone } from "@/main/rclone/process";
 import type { typConfigSource } from "@/shared/ipc-contract";
 import { parsePath } from "@/shared/path-utils";
 import type { typAppErrorPayload } from "@/shared/schemas/common";
@@ -138,74 +138,51 @@ export async function resolveConfig(
     return { path: null, exists: false, source: "none", warnings, problem: null };
 }
 
+/** remote 목록 명령을 실행해 stdout을 돌려준다. 실패는 모두 clsAppError */
+async function f_RunListRemotes(
+    binary: string,
+    args: readonly string[],
+    deps: Pick<itfConfigDeps, "run">,
+): Promise<string> {
+    let r;
+    try {
+        r = await deps.run(binary, args, { timeoutMs: RCLONE_TIMEOUTS.listRemotes });
+    } catch (e) {
+        throw toRcloneSpawnError(e);
+    }
+    if (r.timedOut) {
+        throw new clsAppError("RCLONE_FAILED", "리모트 목록 조회가 시간 안에 끝나지 않았습니다.");
+    }
+    if (r.exitCode !== 0) {
+        const hint = hintForRcloneError(r.stderrTail, null);
+        throw new clsAppError(
+            "RCLONE_FAILED",
+            `리모트 목록을 읽지 못했습니다(exit ${r.exitCode}).${hint ? ` ${hint}` : ""}`,
+            summarizeStderr(r.stderrTail),
+        );
+    }
+    if (r.stdoutTruncated) {
+        throw new clsAppError("RCLONE_FAILED", "리모트 목록이 너무 커서 읽지 못했습니다.");
+    }
+    return r.stdout;
+}
+
 /** `rclone listremotes` 결과 이름 목록 */
 export async function listRemotes(
     binary: string,
     configPath: string | null,
     deps: Pick<itfConfigDeps, "run">,
 ): Promise<string[]> {
-    let r;
-    try {
-        r = await deps.run(binary, buildListRemotesArgs(configPath), {
-            timeoutMs: RCLONE_TIMEOUTS.listRemotes,
-        });
-    } catch (e) {
-        if (e instanceof clsProcessSpawnError) {
-            throw new clsAppError(
-                e.errno === "ENOENT" ? "RCLONE_NOT_FOUND" : "RCLONE_NOT_EXECUTABLE",
-            );
-        }
-        throw e;
-    }
-    if (r.timedOut) {
-        throw new clsAppError("RCLONE_FAILED", "리모트 목록 조회가 시간 안에 끝나지 않았습니다.");
-    }
-    if (r.exitCode !== 0) {
-        const hint = hintForRcloneError(r.stderrTail, null);
-        throw new clsAppError(
-            "RCLONE_FAILED",
-            `리모트 목록을 읽지 못했습니다(exit ${r.exitCode}).${hint ? ` ${hint}` : ""}`,
-            summarizeStderr(r.stderrTail),
-        );
-    }
-    if (r.stdoutTruncated) {
-        throw new clsAppError("RCLONE_FAILED", "리모트 목록이 너무 커서 읽지 못했습니다.");
-    }
-    return parseListRemotes(r.stdout);
+    return parseListRemotes(await f_RunListRemotes(binary, buildListRemotesArgs(configPath), deps));
 }
 
-/** `rclone listremotes --long` 결과(이름 + 종류). 오류 처리는 listRemotes와 같다 */
+/** `rclone listremotes --long` 결과(이름 + 종류) */
 export async function listRemotesLong(
     binary: string,
     configPath: string | null,
     deps: Pick<itfConfigDeps, "run">,
 ): Promise<itfRemoteTypeRow[]> {
-    let r;
-    try {
-        r = await deps.run(binary, buildListRemotesLongArgs(configPath), {
-            timeoutMs: RCLONE_TIMEOUTS.listRemotes,
-        });
-    } catch (e) {
-        if (e instanceof clsProcessSpawnError) {
-            throw new clsAppError(
-                e.errno === "ENOENT" ? "RCLONE_NOT_FOUND" : "RCLONE_NOT_EXECUTABLE",
-            );
-        }
-        throw e;
-    }
-    if (r.timedOut) {
-        throw new clsAppError("RCLONE_FAILED", "리모트 목록 조회가 시간 안에 끝나지 않았습니다.");
-    }
-    if (r.exitCode !== 0) {
-        const hint = hintForRcloneError(r.stderrTail, null);
-        throw new clsAppError(
-            "RCLONE_FAILED",
-            `리모트 목록을 읽지 못했습니다(exit ${r.exitCode}).${hint ? ` ${hint}` : ""}`,
-            summarizeStderr(r.stderrTail),
-        );
-    }
-    if (r.stdoutTruncated) {
-        throw new clsAppError("RCLONE_FAILED", "리모트 목록이 너무 커서 읽지 못했습니다.");
-    }
-    return parseListRemotesLong(r.stdout);
+    return parseListRemotesLong(
+        await f_RunListRemotes(binary, buildListRemotesLongArgs(configPath), deps),
+    );
 }

@@ -9,7 +9,6 @@ import {
     intervalMinutesFrom,
     intervalUnitOf,
     isDraftEqual,
-    jobToDraft,
     nextSelectionAfterRemove,
     parseExcludesText,
     serverErrorToCheck,
@@ -18,7 +17,7 @@ import {
     validateJobDraft,
 } from "@/lib/job-form";
 import { createDefaultSettings, createJobDraft } from "@/shared/defaults";
-import { zJob, zJobDraft, type typJob, type typJobDraft } from "@/shared/schemas/job";
+import { jobToDraft, zJob, zJobDraft, type typJob, type typJobDraft } from "@/shared/schemas/job";
 
 function f_Draft(over: Partial<typJobDraft> = {}): typJobDraft {
     return {

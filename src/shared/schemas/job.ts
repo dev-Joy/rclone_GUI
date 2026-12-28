@@ -17,6 +17,9 @@ import {
     EXCLUDE_PATTERN_MAX_LEN,
     EXCLUDES_TOTAL_MAX,
     JOB_EXCLUDES_MAX,
+    JOB_NAME_MAX,
+    JOB_NOTES_MAX,
+    JOB_NUMBER_LIMITS,
     PATH_MAX_INPUT,
     PATH_MAX_STORED,
 } from "@/shared/option-limits";
@@ -45,13 +48,25 @@ export type typSyncScope = z.infer<typeof zSyncScope>;
 export const zExcludePatternIds = z.array(z.uuid()).max(EXCLUDES_TOTAL_MAX);
 
 export const zJobRunOptions = z.object({
-    checkers: z.number().int().min(1).max(64),
-    transfers: z.number().int().min(1).max(32),
+    checkers: z
+        .number()
+        .int()
+        .min(JOB_NUMBER_LIMITS.checkers.min)
+        .max(JOB_NUMBER_LIMITS.checkers.max),
+    transfers: z
+        .number()
+        .int()
+        .min(JOB_NUMBER_LIMITS.transfers.min)
+        .max(JOB_NUMBER_LIMITS.transfers.max),
     fastList: z.boolean(),
     skipLinks: z.boolean(),
     ignoreErrors: z.boolean(),
     checkHashes: z.boolean(),
-    modtimeToleranceMs: z.number().int().min(0).max(600_000),
+    modtimeToleranceMs: z
+        .number()
+        .int()
+        .min(JOB_NUMBER_LIMITS.modtimeToleranceMs.min)
+        .max(JOB_NUMBER_LIMITS.modtimeToleranceMs.max),
     preflightBeforeDestructive: z.boolean(),
 });
 export type typJobRunOptions = z.infer<typeof zJobRunOptions>;
@@ -83,7 +98,11 @@ export const zWeekdays = z.number().int().min(0).max(WEEKDAYS_ALL);
  */
 export const zAutoSyncInput = z.object({
     enabled: z.boolean(),
-    intervalMinutes: z.number().int().min(1).max(10_080),
+    intervalMinutes: z
+        .number()
+        .int()
+        .min(JOB_NUMBER_LIMITS.intervalMinutes.min)
+        .max(JOB_NUMBER_LIMITS.intervalMinutes.max),
     allowDeletes: z.boolean(),
     kind: zScheduleKind,
     timeOfDay: zTimeOfDay,
@@ -102,7 +121,7 @@ export const zAutoSync = zAutoSyncInput.extend({
 });
 export type typAutoSyncOptions = z.infer<typeof zAutoSync>;
 
-const zJobName = z.string().trim().min(1, "이름을 입력하세요.").max(80);
+const zJobName = z.string().trim().min(1, "이름을 입력하세요.").max(JOB_NAME_MAX);
 const zPathStored = z.string().trim().min(1, "경로를 입력하세요.").max(PATH_MAX_STORED);
 const zPathInput = z
     .string()
@@ -112,7 +131,7 @@ const zPathInput = z
 
 const zJobDraftShape = {
     name: zJobName,
-    notes: z.string().max(4000),
+    notes: z.string().max(JOB_NOTES_MAX),
     source: zPathInput,
     destination: zPathInput,
     mode: zRunMode,
@@ -190,6 +209,32 @@ export const zJob = zJobStoredDraft.extend({
     lastRun: zJobLastRun.nullable(),
 });
 export type typJob = z.infer<typeof zJob>;
+
+/** 저장된 Job에서 편집 가능한 필드만 뽑는다 (id·rev·lastRun·nextRunAt 등 제외) */
+export function jobToDraft(job: typJob): typJobDraft {
+    return {
+        name: job.name,
+        notes: job.notes,
+        source: job.source,
+        destination: job.destination,
+        mode: job.mode,
+        scope: job.scope,
+        excludes: [...job.excludes],
+        excludePatternIds: [...job.excludePatternIds],
+        options: { ...job.options },
+        configPathOverride: job.configPathOverride,
+        backupDir: job.backupDir,
+        autoSync: {
+            enabled: job.autoSync.enabled,
+            intervalMinutes: job.autoSync.intervalMinutes,
+            allowDeletes: job.autoSync.allowDeletes,
+            kind: job.autoSync.kind,
+            timeOfDay: job.autoSync.timeOfDay,
+            weekdays: job.autoSync.weekdays,
+            backend: job.autoSync.backend,
+        },
+    };
+}
 
 export const zJobsFile = z.object({
     version: z.literal(1),

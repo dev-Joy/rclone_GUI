@@ -41,7 +41,7 @@
 import { randomUUID } from "node:crypto";
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errorCodeOf } from "@/main/lib/app-error";
 import { redactSecrets, type clsLogger } from "@/main/lib/logger";
 import { detectDeleteSkip, parseLogLine, removedDirPath } from "@/main/parsers/log-parser";
 import { hintForRcloneError } from "@/main/parsers/rclone-env-parser";
@@ -71,7 +71,6 @@ import type { clsCompareService } from "@/main/services/compare-service";
 import { writeExcludeFile, type itfExcludeFileHandle } from "@/main/services/exclude-file";
 import {
     assertBackupMovable,
-    remoteNameOf,
     remoteNamesOfJob,
     resolveJobContext,
     type itfJobContext,
@@ -86,7 +85,7 @@ import type { clsExcludeStore } from "@/main/store/exclude-store";
 import type { clsHistoryStore } from "@/main/store/history-store";
 import type { clsJobStore } from "@/main/store/job-store";
 import { formatExitCodeForLog, toInt32ExitCode } from "@/shared/exit-code";
-import { joinBackupPath } from "@/shared/path-utils";
+import { joinBackupPath, remoteNameOfPath } from "@/shared/path-utils";
 import { checkPlanSafety, isLargeDelete, needsPreflight } from "@/shared/run-gates";
 import {
     checkPreflight,
@@ -963,7 +962,7 @@ export class clsRunService {
             errorLines: active.errorLines,
             hint: hintForRcloneError(
                 result.stderrTail,
-                remoteNameOf(ctx.src) ?? remoteNameOf(ctx.dst),
+                remoteNameOfPath(ctx.src) ?? remoteNameOfPath(ctx.dst),
             ),
             stderrTail: result.stderrTail,
             mode: ctx.job.mode,
@@ -1248,7 +1247,7 @@ export class clsRunService {
     }
 
     private warn(message: string, e: unknown): void {
-        const code = e instanceof clsAppError ? e.code : "INTERNAL";
+        const code = errorCodeOf(e);
         this.deps.logger.warn(`${message} code=${code}`);
     }
 

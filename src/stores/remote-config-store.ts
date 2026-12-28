@@ -11,8 +11,7 @@
 import { create } from "zustand";
 
 // ========== Internal imports ==========
-import { errorText, getApi } from "@/lib/api";
-import { ERROR_MESSAGES } from "@/shared/errors";
+import { callApi, errorText, getApi } from "@/lib/api";
 import type { typApiResult } from "@/shared/schemas/common";
 import type {
     typRemoteConfigCreateInput,
@@ -64,14 +63,6 @@ interface itfRemoteConfigState {
     subscribe: () => () => void;
 }
 
-/** IPC 자체가 실패해도 envelope로 돌려준다 */
-function f_Call<T>(pending: Promise<typApiResult<T>>): Promise<typApiResult<T>> {
-    return pending.catch((): typApiResult<T> => ({
-        ok: false,
-        error: { code: "INTERNAL", message: ERROR_MESSAGES.INTERNAL },
-    }));
-}
-
 export const useRemoteConfigStore = create<itfRemoteConfigState>((set, get) => ({
     providers: null,
     providersLoading: false,
@@ -106,11 +97,11 @@ export const useRemoteConfigStore = create<itfRemoteConfigState>((set, get) => (
     },
     update: (input) => getApi().remoteConfig.update(input),
     remove: (input) => getApi().remoteConfig.remove(input),
-    renamePreview: (name) => f_Call(getApi().remoteConfig.renamePreview({ name })),
+    renamePreview: (name) => callApi(getApi().remoteConfig.renamePreview({ name })),
     rename: async (input) => {
         set({ renaming: true });
         try {
-            const r = await f_Call(getApi().remoteConfig.rename(input));
+            const r = await callApi(getApi().remoteConfig.rename(input));
             // main이 끝날 때 이미 다시 감지했으므로 캐시된 감지 결과를 받는다
             await Promise.all([
                 useRcloneEnvStore.getState().detect(false),

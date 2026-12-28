@@ -14,13 +14,12 @@
 import { create } from "zustand";
 
 // ========== Internal imports ==========
-import { getApi, unwrap } from "@/lib/api";
+import { callApi, getApi, unwrap } from "@/lib/api";
 import { appendTail, runStatusText } from "@/lib/run-view";
 import { describeDeleteDiagnostic } from "@/shared/delete-residual";
-import { ERROR_MESSAGES } from "@/shared/errors";
 import { mayLeavePartial, PARTIAL_LEFT_NOTICE } from "@/shared/partial-files";
 import { expectedDeleteDirs, expectedDeletes } from "@/shared/run-plan";
-import type { typApiResult, typAppErrorPayload } from "@/shared/schemas/common";
+import type { typAppErrorPayload } from "@/shared/schemas/common";
 import type { typRunRecord, typStartRunInput } from "@/shared/schemas/run";
 import type {
     itfDryRunSummary,
@@ -68,14 +67,6 @@ interface itfRunState {
 
 export interface itfRunConfirm {
     largeDeletes: boolean;
-}
-
-/** IPC 자체가 실패(창 종료 등)해도 envelope로 돌려준다 */
-function f_Call<T>(pending: Promise<typApiResult<T>>): Promise<typApiResult<T>> {
-    return pending.catch((): typApiResult<T> => ({
-        ok: false,
-        error: { code: "INTERNAL", message: ERROR_MESSAGES.INTERNAL },
-    }));
 }
 
 /** 실제 실행 입력: 화면에 있는 그 작업의 비교 결과에서 토큰·삭제 예정 수(파일·폴더)를 넣는다 */
@@ -171,7 +162,7 @@ export const useRunStore = create<itfRunState>((set, get) => {
         driftNotice: null,
         start: async (jobId, dryRun, confirm) => {
             set({ startingJobId: jobId, error: null });
-            const r = await f_Call(getApi().run.start(f_Input(jobId, dryRun, confirm)));
+            const r = await callApi(getApi().run.start(f_Input(jobId, dryRun, confirm)));
             set({ startingJobId: null });
             if (r.ok) return true;
             set({ error: { jobId, dryRun, at: new Date().toISOString(), payload: r.error } });
@@ -207,7 +198,7 @@ export const useRunStore = create<itfRunState>((set, get) => {
             const a = get().active;
             if (!a || a.cancelRequested) return;
             set({ active: { ...a, cancelRequested: true } });
-            await f_Call(getApi().run.cancel(a.runId));
+            await callApi(getApi().run.cancel(a.runId));
         },
         subscribe: () => {
             const api = getApi();

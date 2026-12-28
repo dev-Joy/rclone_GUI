@@ -15,7 +15,7 @@ import { existsSync } from "node:fs";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errorMessageOf } from "@/main/lib/app-error";
 
 export type typSqlValue = string | number | bigint | null | Uint8Array;
 /** 이름 있는 파라미터. SQL의 $id 는 { id } 로 넘긴다 */
@@ -56,7 +56,7 @@ const WRAP_MESSAGE = "데이터를 저장하거나 읽지 못했습니다.";
 
 function f_Wrap(e: unknown): Error {
     if (e instanceof clsAppError) return e;
-    const message = e instanceof Error ? e.message : String(e);
+    const message = errorMessageOf(e);
     const code =
         typeof e === "object" && e !== null && "errcode" in e
             ? Number((e as { errcode: unknown }).errcode)

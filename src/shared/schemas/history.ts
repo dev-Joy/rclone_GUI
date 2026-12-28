@@ -8,6 +8,7 @@
 import { z } from "zod";
 
 // ========== Internal imports ==========
+import { HISTORY_LIMIT_MAX } from "@/shared/option-limits";
 import { zRunTrigger } from "@/shared/schemas/common";
 import { LOG_TAIL_MAX_BYTES } from "@/shared/types/history";
 
@@ -16,7 +17,7 @@ export const zHistoryListInput = z
         jobId: z.uuid().optional(),
         /** 지정하면 해당 trigger의 기록만 반환(미지정 시 전체) */
         triggers: z.array(zRunTrigger).min(1).max(3).optional(),
-        limit: z.number().int().min(1).max(5000).optional(),
+        limit: z.number().int().min(1).max(HISTORY_LIMIT_MAX).optional(),
         /** 앞에서 건너뛸 개수(페이지). 없으면 0 */
         offset: z.number().int().min(0).max(1_000_000).optional(),
     })
@@ -32,7 +33,5 @@ export const zHistoryReadLogInput = z
         tailBytes: z.number().int().min(1).max(LOG_TAIL_MAX_BYTES).optional(),
     })
     .strict();
-export type typHistoryReadLogInput = z.infer<typeof zHistoryReadLogInput>;
 
 export const zHistoryClearInput = z.object({ deleteLogs: z.boolean() }).strict();
-export type typHistoryClearInput = z.infer<typeof zHistoryClearInput>;

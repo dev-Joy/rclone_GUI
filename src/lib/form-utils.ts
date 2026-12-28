@@ -8,6 +8,9 @@
 // ========== External imports ==========
 import type { z } from "zod";
 
+// ========== Internal imports ==========
+import { EXCLUDE_PATTERN_MAX_LEN, JOB_EXCLUDES_MAX } from "@/shared/option-limits";
+
 export interface itfNumberRange {
     min: number;
     max: number;
@@ -39,11 +42,12 @@ export function excludesIssueText(
     if (relPath.length === 0) {
         if (issue.code === "custom") return issue.message;
         return issue.code === "too_big"
-            ? "제외 규칙은 100개까지 쓸 수 있습니다."
+            ? `제외 규칙은 ${JOB_EXCLUDES_MAX}개까지 쓸 수 있습니다.`
             : "제외 규칙을 확인하세요.";
     }
     const line = typeof relPath[0] === "number" ? `${relPath[0] + 1}번째 줄: ` : "";
-    if (issue.code === "too_big") return `${line}제외 규칙 한 줄은 512자까지 쓸 수 있습니다.`;
+    if (issue.code === "too_big")
+        return `${line}제외 규칙 한 줄은 ${EXCLUDE_PATTERN_MAX_LEN}자까지 쓸 수 있습니다.`;
     if (issue.code === "too_small") return `${line}빈 제외 규칙이 있습니다.`;
     return `${line}${issue.message}`;
 }

@@ -2,6 +2,14 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.106] - 2026-12-28
+
+### Changed
+
+- 여러 곳에 중복되던 IPC 호출·rclone 오류 변환·출력 줄 읽기·숫자 한계 코드를 공용 함수와 상수로 통합
+- 실행 중 이력·비교·사이드바 화면의 불필요한 재렌더와 비교 엔진·평면 보기의 불필요한 계산 제거
+- 사용하지 않는 함수·상수·타입·CSS 삭제
+
 ## [0.1.105] - 2026-12-28
 
 ### Changed

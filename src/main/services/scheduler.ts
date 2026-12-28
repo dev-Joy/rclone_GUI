@@ -17,7 +17,7 @@
  */
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errorCodeOf } from "@/main/lib/app-error";
 import type { clsLogger } from "@/main/lib/logger";
 import type { clsRunService, itfAutoOutcome } from "@/main/services/run-service";
 import type { clsJobStore, itfJobBookkeeping } from "@/main/store/job-store";
@@ -189,7 +189,7 @@ export class clsScheduler {
                     }
                     return;
                 }
-                const code = e instanceof clsAppError ? e.code : "INTERNAL";
+                const code = errorCodeOf(e);
                 this.deps.logger.warn(`자동 실행을 시작하지 못함: job=${job.id} code=${code}`);
                 // 같은 오류로 tick마다 반복하지 않도록 다음 예약으로 미룬다
                 await this.book(job.id, {
@@ -300,7 +300,7 @@ export class clsScheduler {
         try {
             await this.deps.jobs.setBookkeeping(jobId, b);
         } catch (e) {
-            const code = e instanceof clsAppError ? e.code : "INTERNAL";
+            const code = errorCodeOf(e);
             this.deps.logger.warn(`예약 기록 실패: job=${jobId} code=${code}`);
         }
     }

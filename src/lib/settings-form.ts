@@ -12,6 +12,7 @@ import {
     stableStringify,
     type itfNumberRange,
 } from "@/lib/form-utils";
+import { JOB_NUMBER_LIMITS, SETTINGS_NUMBER_LIMITS } from "@/shared/option-limits";
 import {
     zSettings,
     zSettingsPathInput,
@@ -39,15 +40,15 @@ export interface itfSettingsFormCheck {
 }
 
 export const SETTINGS_NUMBER_RANGES = {
-    "defaults.checkers": { min: 1, max: 64, int: true },
-    "defaults.transfers": { min: 1, max: 32, int: true },
-    "defaults.modtimeToleranceMs": { min: 0, max: 600_000, int: true },
-    "safety.deleteConfirmFiles": { min: 0, max: 1_000_000, int: true },
-    "safety.deleteConfirmPercent": { min: 0, max: 100, int: false },
-    "safety.autoMaxDeletes": { min: 0, max: 1_000_000, int: true },
-    "safety.compareMaxAgeMinutes": { min: 1, max: 1440, int: true },
-    "logs.retentionDays": { min: 1, max: 365, int: true },
-    "logs.historyLimit": { min: 100, max: 5000, int: true },
+    "defaults.checkers": { ...JOB_NUMBER_LIMITS.checkers, int: true },
+    "defaults.transfers": { ...JOB_NUMBER_LIMITS.transfers, int: true },
+    "defaults.modtimeToleranceMs": { ...JOB_NUMBER_LIMITS.modtimeToleranceMs, int: true },
+    "safety.deleteConfirmFiles": { ...SETTINGS_NUMBER_LIMITS.deleteConfirmFiles, int: true },
+    "safety.deleteConfirmPercent": { ...SETTINGS_NUMBER_LIMITS.deleteConfirmPercent, int: false },
+    "safety.autoMaxDeletes": { ...SETTINGS_NUMBER_LIMITS.autoMaxDeletes, int: true },
+    "safety.compareMaxAgeMinutes": { ...SETTINGS_NUMBER_LIMITS.compareMaxAgeMinutes, int: true },
+    "logs.retentionDays": { ...SETTINGS_NUMBER_LIMITS.retentionDays, int: true },
+    "logs.historyLimit": { ...SETTINGS_NUMBER_LIMITS.historyLimit, int: true },
 } as const satisfies Record<string, itfNumberRange>;
 
 type typNumberField = keyof typeof SETTINGS_NUMBER_RANGES;

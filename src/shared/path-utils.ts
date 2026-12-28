@@ -153,10 +153,15 @@ export function remoteParentOf(p: itfParsedPath): { parent: string; name: string
     };
 }
 
+/** 해석한 경로가 remote면 remote 이름("gdrive"), 아니면 null */
+export function remoteNameOfPath(p: itfParsedPath): string | null {
+    return p.kind === "remote" ? p.root.slice(0, -1) : null;
+}
+
 /** 경로가 가리키는 remote 이름(":" 제외). remote 경로가 아니거나 해석되지 않으면 null */
 export function remoteNameOf(raw: string): string | null {
     const r = parsePath(raw);
-    return r.ok && r.path.kind === "remote" ? r.path.root.slice(0, -1) : null;
+    return r.ok ? remoteNameOfPath(r.path) : null;
 }
 
 /**

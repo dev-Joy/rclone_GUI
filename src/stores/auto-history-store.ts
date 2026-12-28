@@ -10,11 +10,10 @@
 import { create } from "zustand";
 
 // ========== Internal imports ==========
-import { getApi } from "@/lib/api";
+import { callApi, getApi } from "@/lib/api";
 import { DEFAULT_AUTO_HISTORY_FILTER, type itfAutoHistoryFilter } from "@/lib/history-view";
-import { ERROR_MESSAGES } from "@/shared/errors";
 import { createLatestGate } from "@/shared/latest-request";
-import type { typApiResult, typRunTrigger } from "@/shared/schemas/common";
+import type { typRunTrigger } from "@/shared/schemas/common";
 import type { typRunRecord } from "@/shared/schemas/run";
 import type { itfRunLogView } from "@/shared/types/history";
 import { HISTORY_FETCH_LIMIT } from "@/stores/history-store";
@@ -48,14 +47,6 @@ const NO_SELECTION = { selectedId: null, log: null, logLoading: false, logError:
 const listGate = createLatestGate();
 const logGate = createLatestGate();
 
-/** IPC 자체가 실패(창 종료 등)해도 envelope로 돌려준다 */
-function f_Call<T>(pending: Promise<typApiResult<T>>): Promise<typApiResult<T>> {
-    return pending.catch((): typApiResult<T> => ({
-        ok: false,
-        error: { code: "INTERNAL", message: ERROR_MESSAGES.INTERNAL },
-    }));
-}
-
 export const useAutoHistoryStore = create<itfAutoHistoryState>((set, get) => ({
     records: [],
     loading: false,
@@ -65,7 +56,7 @@ export const useAutoHistoryStore = create<itfAutoHistoryState>((set, get) => ({
     load: async () => {
         const isLatest = listGate.next();
         set({ loading: true, error: null });
-        const r = await f_Call(
+        const r = await callApi(
             getApi().history.list({ triggers: AUTO_HISTORY_TRIGGERS, limit: HISTORY_FETCH_LIMIT }),
         );
         if (!isLatest()) return;
@@ -97,7 +88,7 @@ export const useAutoHistoryStore = create<itfAutoHistoryState>((set, get) => ({
         }
         const isLatest = logGate.next();
         set({ selectedId: runId, log: null, logLoading: true, logError: null });
-        const r = await f_Call(getApi().history.readLog(runId));
+        const r = await callApi(getApi().history.readLog(runId));
         if (!isLatest()) return;
         if (r.ok) set({ log: r.data, logLoading: false });
         else set({ logLoading: false, logError: r.error.message });

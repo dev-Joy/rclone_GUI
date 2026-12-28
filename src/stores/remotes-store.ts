@@ -11,8 +11,7 @@
 import { create } from "zustand";
 
 // ========== Internal imports ==========
-import { errorText, getApi, unwrap } from "@/lib/api";
-import { ERROR_MESSAGES } from "@/shared/errors";
+import { callApi, errorText, getApi, unwrap } from "@/lib/api";
 import type { itfPathProbe } from "@/shared/ipc-contract";
 import { createLatestGate } from "@/shared/latest-request";
 import type { typApiResult } from "@/shared/schemas/common";
@@ -36,14 +35,6 @@ interface itfRemotesState {
     test: (input: typRemoteIdInput) => Promise<typApiResult<itfPathProbe>>;
 }
 
-/** IPC 자체가 실패해도 envelope로 돌려준다 */
-function f_Call<T>(pending: Promise<typApiResult<T>>): Promise<typApiResult<T>> {
-    return pending.catch((): typApiResult<T> => ({
-        ok: false,
-        error: { code: "INTERNAL", message: ERROR_MESSAGES.INTERNAL },
-    }));
-}
-
 export const useRemotesStore = create<itfRemotesState>((set, get) => {
     /** 늦게 온 이전 목록 응답이 최신 목록을 덮지 않게 한다 */
     const gate = createLatestGate();
@@ -65,25 +56,20 @@ export const useRemotesStore = create<itfRemotesState>((set, get) => {
             }
         },
         create: async (input) => {
-            const r = await f_Call(getApi().remotes.create(input));
+            const r = await callApi(getApi().remotes.create(input));
             if (r.ok) await get().load();
             return r;
         },
         update: async (input) => {
-            const r = await f_Call(getApi().remotes.update(input));
+            const r = await callApi(getApi().remotes.update(input));
             if (r.ok) await get().load();
             return r;
         },
         remove: async (input) => {
-            const r = await f_Call(getApi().remotes.remove(input));
+            const r = await callApi(getApi().remotes.remove(input));
             if (r.ok) await get().load();
             return r;
         },
-        test: (input) => f_Call(getApi().remotes.test(input)),
+        test: (input) => callApi(getApi().remotes.test(input)),
     };
 });
-
-/** 별칭 순 목록 */
-export function selectBookmarks(s: Pick<itfRemotesState, "items">): itfRemoteBookmark[] {
-    return s.items;
-}

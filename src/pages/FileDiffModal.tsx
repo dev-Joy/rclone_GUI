@@ -350,6 +350,22 @@ function FileDiffBody(iProps: {
     const rows = view === null ? EMPTY_ROWS : view.rows;
     const hunks = useMemo(() => (isDiff ? listHunks(rows) : EMPTY_HUNKS), [isDiff, rows]);
     const markers = useMemo(() => toMarkerRatios(hunks, rows.length), [hunks, rows.length]);
+    // 스크롤마다 다시 그려지므로 표시 요소는 한 번만 만든다
+    const markerHunks = useMemo(
+        () =>
+            markers.map((marker, i) => (
+                <span
+                    className={styles.markerHunk}
+                    key={`hunk-${i}`}
+                    data-marker="hunk"
+                    style={{
+                        top: `${marker.top * 100}%`,
+                        height: `${Math.max(marker.height * 100, 0.5)}%`,
+                    }}
+                />
+            )),
+        [markers],
+    );
     const {
         ref: scrollRef,
         attachRef,
@@ -492,17 +508,7 @@ function FileDiffBody(iProps: {
                             aria-label="차이 위치 막대"
                             onClick={h_MarkerClick}
                         >
-                            {markers.map((marker, i) => (
-                                <span
-                                    className={styles.markerHunk}
-                                    key={`hunk-${i}`}
-                                    data-marker="hunk"
-                                    style={{
-                                        top: `${marker.top * 100}%`,
-                                        height: `${Math.max(marker.height * 100, 0.5)}%`,
-                                    }}
-                                />
-                            ))}
+                            {markerHunks}
                             <span
                                 className={styles.markerView}
                                 style={{

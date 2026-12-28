@@ -42,6 +42,7 @@ import { setupAppPaths } from "@/main/app-paths";
 import trayIconPath from "@/main/assets/tray.png?asset";
 import { registerIpc } from "@/main/ipc/register";
 import { HIDDEN_ARG, parseLaunchArgs } from "@/main/launch-args";
+import { errorMessageOf } from "@/main/lib/app-error";
 import { clsLogger } from "@/main/lib/logger";
 import { clsRcloneEnv } from "@/main/rclone/detect";
 import { clsActivityLock } from "@/main/services/activity-lock";
@@ -276,9 +277,13 @@ function f_OpenWindow(hidden: boolean): void {
     });
 }
 
+/** 창이 있으면 이벤트를 보낸다(닫혔거나 헤드리스면 아무것도 하지 않음) */
+function f_Send(channel: string, payload: unknown): void {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+}
+
 function f_SendState(state: itfSchedulerState): void {
-    const w = mainWindow;
-    if (w && !w.isDestroyed()) w.webContents.send(IPC_EVENTS.schedulerState, state);
+    f_Send(IPC_EVENTS.schedulerState, state);
     tray?.update(state);
 }
 
@@ -448,7 +453,7 @@ async function f_Retention(): Promise<void> {
 /** 시작 실패 오류 창(E2E는 창이 테스트를 멈추므로 띄우지 않는다) */
 function f_ShowStartError(e: unknown): void {
     if (E2E) return;
-    const message = e instanceof Error ? e.message : String(e);
+    const message = errorMessageOf(e);
     try {
         dialog.showErrorBox(
             "rcloneGUI를 시작하지 못했습니다",
@@ -609,11 +614,7 @@ async function f_InitCore(): Promise<itfServices> {
             smokeOptIn: process.env.RCLONEGUI_OS_SCHEDULER_TEST === "1",
         }),
         logger,
-        onStatus: (st) => {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send(IPC_EVENTS.schedulerOsStatus, st);
-            }
-        },
+        onStatus: (st) => f_Send(IPC_EVENTS.schedulerOsStatus, st),
     });
     const settings = new clsSettingsStore(db, f_AddNotice, (s, prev) => f_ApplySettings(s, prev));
     await settings.load();
@@ -623,7 +624,7 @@ async function f_InitCore(): Promise<itfServices> {
         caseInsensitive: () => settings.get().compare.caseInsensitivePaths,
         onNotice: f_AddNotice,
         onChange: (list) => {
-            mainWindow?.webContents.send(IPC_EVENTS.jobsChanged, { jobs: list });
+            f_Send(IPC_EVENTS.jobsChanged, { jobs: list });
             scheduler?.emitState();
             // 생성·수정·삭제·복제·백엔드 변경 모두 이 한 경로로 등록·삭제한다(바뀐 것만)
             osScheduler.syncJobs(list);
@@ -633,9 +634,7 @@ async function f_InitCore(): Promise<itfServices> {
     // 작업 그룹(INT-008 FR-17). 그룹이 바뀌면 groups:changed로 알린다
     const groups = new clsGroupStore({
         db,
-        onChange: (list) => {
-            mainWindow?.webContents.send(IPC_EVENTS.groupsChanged, { groups: list });
-        },
+        onChange: (list) => f_Send(IPC_EVENTS.groupsChanged, { groups: list }),
     });
     groups.load();
     const excludeStore = new clsExcludeStore({ db });
@@ -685,11 +684,7 @@ async function f_InitCore(): Promise<itfServices> {
         bookmarks: remoteStore,
         osScheduler,
         logger,
-        emit: (e) => {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send(IPC_EVENTS.remoteConfigAuthProgress, e);
-            }
-        },
+        emit: (e) => f_Send(IPC_EVENTS.remoteConfigAuthProgress, e),
     });
     const compare = new clsCompareService({
         jobs,
@@ -701,11 +696,7 @@ async function f_InitCore(): Promise<itfServices> {
         excludes: excludeStore,
         excludeFileDir,
         logger,
-        emit: (e) => {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send(IPC_EVENTS.compareProgress, e);
-            }
-        },
+        emit: (e) => f_Send(IPC_EVENTS.compareProgress, e),
     });
     // remote 이름 변경은 앱 전체 배타 잠금 안에서만 한다(INT-20261228-131814)
     const remoteRename = new clsRemoteRenameService({
@@ -741,9 +732,7 @@ async function f_InitCore(): Promise<itfServices> {
         features: remoteService,
         logger,
         emit: (e) => {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send(IPC_EVENTS.runEvent, e);
-            }
+            f_Send(IPC_EVENTS.runEvent, e);
             if (e.type === "started" || e.type === "finished") scheduler?.emitState();
         },
     });

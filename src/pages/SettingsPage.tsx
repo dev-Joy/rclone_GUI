@@ -18,8 +18,8 @@ import ZBCField from "@/components/ZBCField";
 import ZBCInput from "@/components/ZBCInput";
 import ZBCModal from "@/components/ZBCModal";
 import ZBCSelect from "@/components/ZBCSelect";
-import { errorText, getApi, unwrap } from "@/lib/api";
 import { numberText, toNumber } from "@/lib/form-utils";
+import { openLogsFolder } from "@/lib/open-logs-folder";
 import {
     isSettingsEqual,
     settingsToPatch,
@@ -139,13 +139,13 @@ export default function SettingsPage(props: itfSettingsPageProps) {
     }
 
     const ready = settings !== null && draft !== null;
-    const dirtyNow = ready && !isSettingsEqual(draft, settings);
+    const dirty = ready && !isSettingsEqual(draft, settings);
 
     // ========== Effect (부수 효과) ==========
     // 화면을 떠나기 전 확인(ui-store.leaveSettings)이 볼 수 있게 변경 여부를 올린다
     useEffect(() => {
-        setSettingsDirty(dirtyNow);
-    }, [dirtyNow, setSettingsDirty]);
+        setSettingsDirty(dirty);
+    }, [dirty, setSettingsDirty]);
     useEffect(() => () => setSettingsDirty(false), [setSettingsDirty]);
     useEffect(() => {
         if (!ready || !settingsFocusFieldId) return;
@@ -173,7 +173,6 @@ export default function SettingsPage(props: itfSettingsPageProps) {
 
     // ========== 내부 변수 (_V) ==========
     const check = validateSettingsDraft(draft);
-    const dirty = dirtyNow;
     const err = (field: typSettingsFormField) =>
         showErrors ? (check.fieldErrors[field] ?? null) : null;
     const { excludes: defaultExcludes, ...defaultOptions } = draft.defaults;
@@ -222,11 +221,6 @@ export default function SettingsPage(props: itfSettingsPageProps) {
         }
     };
     const h_Save = () => void f_Save();
-    const h_OpenLogs = () => {
-        unwrap(getApi().app.openLogsFolder()).catch((e: unknown) =>
-            pushToast("error", errorText(e)),
-        );
-    };
 
     const f_NumberField = (spec: typNumberSpec) => {
         const id = `settings-${spec.group}-${spec.key}`;
@@ -406,7 +400,7 @@ export default function SettingsPage(props: itfSettingsPageProps) {
                         이력을 지웁니다(진행 중인 실행은 남김).
                     </p>
                     <div className={styles.buttons}>
-                        <ZBCButton onClick={h_OpenLogs}>로그 폴더 열기</ZBCButton>
+                        <ZBCButton onClick={openLogsFolder}>로그 폴더 열기</ZBCButton>
                         <ZBCButton variant="danger" onClick={h_AskClear}>
                             이력 비우기…
                         </ZBCButton>

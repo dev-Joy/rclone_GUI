@@ -11,16 +11,15 @@
 import { create } from "zustand";
 
 // ========== Internal imports ==========
-import {
-    isDraftEqual,
-    jobToDraft,
-    sortJobs,
-    validateJobDraft,
-    type itfJobFormCheck,
-} from "@/lib/job-form";
+import { isDraftEqual, sortJobs, validateJobDraft } from "@/lib/job-form";
 import { createJobDraft } from "@/shared/defaults";
 import type { typApiResult, typAppErrorPayload } from "@/shared/schemas/common";
-import type { typJob, typJobDraft, typJobRunOptions } from "@/shared/schemas/job";
+import {
+    jobToDraft,
+    type typJob,
+    type typJobDraft,
+    type typJobRunOptions,
+} from "@/shared/schemas/job";
 import type { typSettings } from "@/shared/schemas/settings";
 import { useJobsStore } from "@/stores/jobs-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -115,13 +114,6 @@ export function selectDirty(s: itfJobEditorState): boolean {
         s.baseline !== null &&
         (!isDraftEqual(s.draft, s.baseline) || s.groupId !== s.baseGroupId)
     );
-}
-
-export function selectCheck(
-    s: itfJobEditorState,
-    caseInsensitive: boolean,
-): itfJobFormCheck | null {
-    return s.draft ? validateJobDraft(s.draft, caseInsensitive) : null;
 }
 
 export const useJobEditorStore = create<itfJobEditorState>((set, get) => ({

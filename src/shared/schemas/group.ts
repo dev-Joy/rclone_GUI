@@ -33,9 +33,13 @@ export interface itfGroup {
     updatedAt: typIsoDateString;
 }
 
+/** 목록 순서: position, 같으면 이름 */
+export function sortGroups(groups: readonly itfGroup[]): itfGroup[] {
+    return groups.toSorted((a, b) => a.position - b.position || a.name.localeCompare(b.name, "ko"));
+}
+
 /** groups:delete 입력 */
 export const zGroupDeleteInput = z.object({ id: zGroupId });
 
 /** jobs:setGroup 입력. groupId가 null이면 그룹 없음 */
 export const zJobSetGroupInput = z.object({ id: z.uuid(), groupId: zGroupId.nullable() });
-export type typJobSetGroupInput = z.infer<typeof zJobSetGroupInput>;

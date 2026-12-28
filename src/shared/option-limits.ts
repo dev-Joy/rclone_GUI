@@ -10,8 +10,6 @@
 export const PATH_MAX_STORED = 4096;
 /** 새로 저장하는 경로 입력 한도 */
 export const PATH_MAX_INPUT = 4096;
-/** 일반 옵션 문자열 한도(예약) */
-export const OPTION_STRING_MAX = 256;
 /** 제외 패턴 한 개 길이 */
 export const EXCLUDE_PATTERN_MAX_LEN = 512;
 /** 작업 전용 제외 패턴 수 */
@@ -34,3 +32,25 @@ export const LIST_DIR_PAGE = 200;
 export const WIN_CMDLINE_MAX = 32_767;
 /** 명령줄 추정 오차 여유 */
 export const CMDLINE_SAFETY_MARGIN = 512;
+/** 작업 이름 길이 */
+export const JOB_NAME_MAX = 80;
+/** 작업 메모 길이 */
+export const JOB_NOTES_MAX = 4000;
+/** 실행 이력 최대 보관 수(한 번에 받는 수도 같다) */
+export const HISTORY_LIMIT_MAX = 5000;
+/** 작업 숫자 항목 범위(저장 검사와 화면 문구가 같이 쓴다) */
+export const JOB_NUMBER_LIMITS = {
+    checkers: { min: 1, max: 64 },
+    transfers: { min: 1, max: 32 },
+    modtimeToleranceMs: { min: 0, max: 600_000 },
+    intervalMinutes: { min: 1, max: 10_080 },
+} as const;
+/** 설정 숫자 항목 범위(저장 검사와 화면 문구가 같이 쓴다) */
+export const SETTINGS_NUMBER_LIMITS = {
+    deleteConfirmFiles: { min: 0, max: 1_000_000 },
+    deleteConfirmPercent: { min: 0, max: 100 },
+    autoMaxDeletes: { min: 0, max: 1_000_000 },
+    compareMaxAgeMinutes: { min: 1, max: 1440 },
+    retentionDays: { min: 1, max: 365 },
+    historyLimit: { min: 100, max: HISTORY_LIMIT_MAX },
+} as const;

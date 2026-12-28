@@ -19,7 +19,7 @@ import { copyFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errorMessageOf } from "@/main/lib/app-error";
 import type { clsLogger } from "@/main/lib/logger";
 import { fileStamp } from "@/main/lib/time";
 import { migrateSchema } from "@/main/store/db-schema";
@@ -145,7 +145,7 @@ async function f_Recover(
             throw new clsAppError(
                 "STORE_ERROR",
                 undefined,
-                `복구 표시를 만들지 못함: ${e instanceof Error ? e.message : String(e)}`,
+                `복구 표시를 만들지 못함: ${errorMessageOf(e)}`,
             );
         }
     }
@@ -161,7 +161,7 @@ async function f_Recover(
             throw new clsAppError(
                 "STORE_ERROR",
                 undefined,
-                `손상 파일을 옮기지 못함: ${e instanceof Error ? e.message : String(e)}`,
+                `손상 파일을 옮기지 못함: ${errorMessageOf(e)}`,
             );
         }
         moved.push(to);

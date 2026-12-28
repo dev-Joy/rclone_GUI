@@ -27,9 +27,11 @@ import { clsAppError, toErrorPayload } from "@/main/lib/app-error";
 import { nowIso } from "@/main/lib/time";
 import { clsSqliteError, type clsSqliteDb } from "@/main/store/sqlite-db";
 import type { itfAppNotice } from "@/shared/ipc-contract";
+import { JOB_NAME_MAX } from "@/shared/option-limits";
 import { checkBackupDir, checkPathPair, replaceRemoteName } from "@/shared/path-utils";
 import { nextRunAfterEdit } from "@/shared/schedule";
 import {
+    jobToDraft,
     zJob,
     zJobDraft,
     zJobPatch,
@@ -38,7 +40,6 @@ import {
     type typJobPatch,
 } from "@/shared/schemas/job";
 
-export const MAX_JOB_NAME = 80;
 export const COPY_SUFFIX = " (복사)";
 
 export interface itfJobBookkeeping {
@@ -94,32 +95,6 @@ function f_Row(job: typJob): Record<string, string | number> {
 /** 연결 id 정규화: 중복 제거·정렬(읽을 때 순서와 같게) */
 function f_NormalizeIds(ids: readonly string[]): string[] {
     return [...new Set(ids)].toSorted();
-}
-
-/** 저장 입력 재검사용 초안(편집 가능한 필드만) */
-function f_DraftOf(job: typJob): typJobDraft {
-    return {
-        name: job.name,
-        notes: job.notes,
-        source: job.source,
-        destination: job.destination,
-        mode: job.mode,
-        scope: job.scope,
-        excludes: job.excludes,
-        excludePatternIds: job.excludePatternIds,
-        options: job.options,
-        configPathOverride: job.configPathOverride,
-        backupDir: job.backupDir,
-        autoSync: {
-            enabled: job.autoSync.enabled,
-            intervalMinutes: job.autoSync.intervalMinutes,
-            allowDeletes: job.autoSync.allowDeletes,
-            kind: job.autoSync.kind,
-            timeOfDay: job.autoSync.timeOfDay,
-            weekdays: job.autoSync.weekdays,
-            backend: job.autoSync.backend,
-        },
-    };
 }
 
 /** 없는 공용 패턴을 연결하려던 FK 오류면 VALIDATION으로 바꾼다 */
@@ -282,7 +257,7 @@ export class clsJobStore {
             updatedAt: now,
         };
         // 저장할 때만 새 한도로 막는다(예전 값이 한도를 넘어도 읽기·관리 기록은 계속된다)
-        zJobDraft.parse(f_DraftOf(next));
+        zJobDraft.parse(jobToDraft(next));
         this.assertPaths(next);
         return this.replace(next, true);
     }
@@ -297,7 +272,7 @@ export class clsJobStore {
     async duplicate(id: string): Promise<typJob> {
         const src = this.get(id);
         const now = nowIso();
-        const base = src.name.slice(0, MAX_JOB_NAME - COPY_SUFFIX.length);
+        const base = src.name.slice(0, JOB_NAME_MAX - COPY_SUFFIX.length);
         const copy: typJob = {
             ...structuredClone(src),
             id: randomUUID(),
@@ -354,7 +329,7 @@ export class clsJobStore {
                 updatedAt: now,
             };
             try {
-                zJobDraft.parse(f_DraftOf(next));
+                zJobDraft.parse(jobToDraft(next));
                 this.assertPaths(next);
                 out.push(zJob.parse(next));
             } catch (e) {

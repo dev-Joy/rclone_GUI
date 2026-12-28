@@ -14,8 +14,7 @@
 import { create } from "zustand";
 
 // ========== Internal imports ==========
-import { errorText, getApi, unwrap } from "@/lib/api";
-import { ERROR_MESSAGES } from "@/shared/errors";
+import { callApi, errorText, getApi, unwrap } from "@/lib/api";
 import type { typApiResult } from "@/shared/schemas/common";
 import type { itfExcludePatternUsage, typExcludePattern } from "@/shared/schemas/excludes";
 
@@ -36,14 +35,6 @@ interface itfExcludesState {
     remove: (id: string, confirmedJobIds: string[]) => Promise<typApiResult<null>>;
 }
 
-/** IPC 자체가 실패해도 envelope로 돌려준다 */
-function f_Call<T>(pending: Promise<typApiResult<T>>): Promise<typApiResult<T>> {
-    return pending.catch((): typApiResult<T> => ({
-        ok: false,
-        error: { code: "INTERNAL", message: ERROR_MESSAGES.INTERNAL },
-    }));
-}
-
 export const useExcludesStore = create<itfExcludesState>((set, get) => ({
     items: [],
     loaded: false,
@@ -56,18 +47,18 @@ export const useExcludesStore = create<itfExcludesState>((set, get) => ({
         }
     },
     create: async (pattern) => {
-        const r = await f_Call(getApi().excludes.create(pattern));
+        const r = await callApi(getApi().excludes.create(pattern));
         if (r.ok) await get().load();
         return r;
     },
     update: async (id, pattern, confirmedJobIds) => {
-        const r = await f_Call(getApi().excludes.update({ id, pattern, confirmedJobIds }));
+        const r = await callApi(getApi().excludes.update({ id, pattern, confirmedJobIds }));
         // 성공·확인 목록 변경 모두 목록을 다시 불러 화면을 맞춘다
         if (r.ok || r.error.code === "CONFIRM_REQUIRED") await get().load();
         return r;
     },
     remove: async (id, confirmedJobIds) => {
-        const r = await f_Call(getApi().excludes.remove({ id, confirmedJobIds }));
+        const r = await callApi(getApi().excludes.remove({ id, confirmedJobIds }));
         if (r.ok || r.error.code === "CONFIRM_REQUIRED") await get().load();
         return r;
     },

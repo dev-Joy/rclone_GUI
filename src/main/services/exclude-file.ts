@@ -15,7 +15,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errorMessageOf } from "@/main/lib/app-error";
 
 export const EXCLUDE_FILE_DIR = "exclude-files";
 
@@ -26,10 +26,6 @@ export interface itfExcludeFileHandle {
     path: string;
     /** 파일을 지운다(없어도 됨, 여러 번 불러도 됨) */
     dispose(): Promise<void>;
-}
-
-function f_Message(e: unknown): string {
-    return e instanceof Error ? e.message : String(e);
 }
 
 /** 제외 파일을 만들고 확인한다. 실패하면 지우고 STORE_ERROR */
@@ -59,7 +55,11 @@ export async function writeExcludeFile(
         }
     } catch (e) {
         await dispose();
-        throw new clsAppError("STORE_ERROR", "제외 패턴 파일을 만들지 못했습니다.", f_Message(e));
+        throw new clsAppError(
+            "STORE_ERROR",
+            "제외 패턴 파일을 만들지 못했습니다.",
+            errorMessageOf(e),
+        );
     }
     return { path, dispose };
 }

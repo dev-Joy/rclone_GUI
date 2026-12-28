@@ -16,7 +16,12 @@ import {
     stableStringify,
     type itfNumberRange,
 } from "@/lib/form-utils";
-import { PATH_MAX_INPUT } from "@/shared/option-limits";
+import {
+    JOB_NAME_MAX,
+    JOB_NOTES_MAX,
+    JOB_NUMBER_LIMITS,
+    PATH_MAX_INPUT,
+} from "@/shared/option-limits";
 import { BACKUP_DIR_LABEL, checkBackupDir, checkPathPair } from "@/shared/path-utils";
 import { driveLetterRemoteWarning, looksLikeDriveLetterRemotePath } from "@/shared/remote-name";
 import { BACKUP_DIR_NOTE_TEXT, SYNC_IGNORE_ERRORS_TEXT } from "@/shared/run-gates";
@@ -54,10 +59,10 @@ export interface itfJobFormCheck {
 }
 
 export const JOB_NUMBER_RANGES = {
-    "options.checkers": { min: 1, max: 64, int: true },
-    "options.transfers": { min: 1, max: 32, int: true },
-    "options.modtimeToleranceMs": { min: 0, max: 600_000, int: true },
-    "autoSync.intervalMinutes": { min: 1, max: 10_080, int: true },
+    "options.checkers": { ...JOB_NUMBER_LIMITS.checkers, int: true },
+    "options.transfers": { ...JOB_NUMBER_LIMITS.transfers, int: true },
+    "options.modtimeToleranceMs": { ...JOB_NUMBER_LIMITS.modtimeToleranceMs, int: true },
+    "autoSync.intervalMinutes": { ...JOB_NUMBER_LIMITS.intervalMinutes, int: true },
 } as const satisfies Record<string, itfNumberRange>;
 
 type typNumberField = keyof typeof JOB_NUMBER_RANGES;
@@ -110,9 +115,9 @@ function f_StringIssueText(field: typJobFormField, issue: z.core.$ZodIssue): str
     const big = issue.code === "too_big";
     switch (field) {
         case "name":
-            return big ? "이름은 80자 이내로 입력하세요." : "이름을 입력하세요.";
+            return big ? `이름은 ${JOB_NAME_MAX}자 이내로 입력하세요.` : "이름을 입력하세요.";
         case "notes":
-            return "메모는 4000자 이내로 입력하세요.";
+            return `메모는 ${JOB_NOTES_MAX}자 이내로 입력하세요.`;
         case "source":
         case "destination":
         case "backupDir":
@@ -170,32 +175,6 @@ function f_MapIssue(
         return { field: head, text: f_StringIssueText(head, issue) };
     }
     return null;
-}
-
-/** 저장된 Job에서 편집 가능한 필드만 뽑는다 (id·rev·lastRun·nextRunAt 등 제외) */
-export function jobToDraft(job: typJob): typJobDraft {
-    return {
-        name: job.name,
-        notes: job.notes,
-        source: job.source,
-        destination: job.destination,
-        mode: job.mode,
-        scope: job.scope,
-        excludes: [...job.excludes],
-        excludePatternIds: [...job.excludePatternIds],
-        options: { ...job.options },
-        configPathOverride: job.configPathOverride,
-        backupDir: job.backupDir,
-        autoSync: {
-            enabled: job.autoSync.enabled,
-            intervalMinutes: job.autoSync.intervalMinutes,
-            allowDeletes: job.autoSync.allowDeletes,
-            kind: job.autoSync.kind,
-            timeOfDay: job.autoSync.timeOfDay,
-            weekdays: job.autoSync.weekdays,
-            backend: job.autoSync.backend,
-        },
-    };
 }
 
 /** 편집 가능한 값이 같은지 (dirty 판정). excludes 순서까지 비교 */

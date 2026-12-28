@@ -10,9 +10,8 @@
 import { create } from "zustand";
 
 // ========== Internal imports ==========
-import { errorText, getApi, unwrap } from "@/lib/api";
+import { callApi, errorText, getApi, unwrap } from "@/lib/api";
 import { nextSelectionAfterRemove, sortJobs } from "@/lib/job-form";
-import { ERROR_MESSAGES } from "@/shared/errors";
 import type { typApiResult } from "@/shared/schemas/common";
 import type { typJob, typJobDraft, typJobPatch } from "@/shared/schemas/job";
 
@@ -37,14 +36,6 @@ interface itfJobsState {
     setGroup: (id: string, groupId: string | null) => Promise<typApiResult<typJob>>;
     /** main 이벤트 구독. 해제 함수를 돌려준다 */
     subscribe: () => () => void;
-}
-
-/** IPC 자체가 실패(창 종료 등)해도 envelope로 돌려준다 */
-function f_Call<T>(pending: Promise<typApiResult<T>>): Promise<typApiResult<T>> {
-    return pending.catch((): typApiResult<T> => ({
-        ok: false,
-        error: { code: "INTERNAL", message: ERROR_MESSAGES.INTERNAL },
-    }));
 }
 
 function f_Upsert(jobs: readonly typJob[], job: typJob): typJob[] {
@@ -81,18 +72,18 @@ export const useJobsStore = create<itfJobsState>((set, get) => ({
     },
     select: (id) => set({ selectedJobId: id }),
     create: async (draft) => {
-        const r = await f_Call(getApi().jobs.create(draft));
+        const r = await callApi(getApi().jobs.create(draft));
         if (r.ok) set((s) => ({ jobs: f_Upsert(s.jobs, r.data), selectedJobId: r.data.id }));
         return r;
     },
     update: async (id, patch) => {
-        const r = await f_Call(getApi().jobs.update(id, patch));
+        const r = await callApi(getApi().jobs.update(id, patch));
         if (r.ok) set((s) => ({ jobs: f_Upsert(s.jobs, r.data) }));
         return r;
     },
     remove: async (id) => {
         const next = nextSelectionAfterRemove(sortJobs(get().jobs), id);
-        const r = await f_Call(getApi().jobs.remove(id));
+        const r = await callApi(getApi().jobs.remove(id));
         if (r.ok) {
             set((s) => ({
                 jobs: s.jobs.filter((j) => j.id !== id),
@@ -102,12 +93,12 @@ export const useJobsStore = create<itfJobsState>((set, get) => ({
         return r;
     },
     duplicate: async (id) => {
-        const r = await f_Call(getApi().jobs.duplicate(id));
+        const r = await callApi(getApi().jobs.duplicate(id));
         if (r.ok) set((s) => ({ jobs: f_Upsert(s.jobs, r.data), selectedJobId: r.data.id }));
         return r;
     },
     setGroup: async (id, groupId) => {
-        const r = await f_Call(getApi().jobs.setGroup(id, groupId));
+        const r = await callApi(getApi().jobs.setGroup(id, groupId));
         if (r.ok) set((s) => ({ jobs: f_Upsert(s.jobs, r.data) }));
         return r;
     },

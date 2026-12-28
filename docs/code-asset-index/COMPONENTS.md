@@ -3,7 +3,7 @@
 - 생성일시: 2026-11-18 16:39:43
 - 감지된 환경: React / TypeScript
 - 스캔 대상 디렉터리: `src/components`, `src/lib`, `src/main/lib`, `src/main/services`, `src/shared`, `src/shared/schemas`, `src/shared/types`
-- 총 인덱싱 자산: 524 건
+- 총 인덱싱 자산: 515 건
 
 > 이 카탈로그는 AI 에이전트와 개발자가 기존 공통 자산을 재사용하고 중복 구현을 방지하기 위한 인덱스입니다.
 > 신규 컴포넌트/함수/훅 작성 전 반드시 아래 목록을 대조하고 적극 재사용하십시오.
@@ -40,6 +40,7 @@
 
 | 함수 / 심볼 | 정의 파일 | 시그니처 / 요약 |
 | :--- | :--- | :--- |
+| `callApi` | [`src/lib/api.ts`](../../src/lib/api.ts) | callApi<T>(pending: Promise<typApiResult<T>>) - IPC 자체가 실패(창 종료 등)해도 envelope로 돌려준다 |
 | `errorText` | [`src/lib/api.ts`](../../src/lib/api.ts) | errorText(e: unknown) - 사용자에게 보일 오류 문구 |
 | `getApi` | [`src/lib/api.ts`](../../src/lib/api.ts) | getApi() - 공통 함수/유틸리티 |
 | `unwrap` | [`src/lib/api.ts`](../../src/lib/api.ts) | unwrap<T>(pending: Promise<typApiResult<T>>) - 실패 envelope를 clsApiError로 바꾼다 |
@@ -68,6 +69,7 @@
 | `filterHistory` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | filterHistory(...) - 공통 함수/유틸리티 |
 | `historyCounts` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | historyCounts(r: Pick<typRunRecord, "stats" \| "plan" \| "dryRun">) - 표의 결과 요약. 예: "복사 3 · 삭제 1 · 1.5 KB · 오류 0". 통계가 없으면 계획, 둘 다 없으면 "-" |
 | `historyKind` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | historyKind(r: Pick<typRunRecord, "dryRun" \| "trigger">) - 미리보기 > 자동(앱·Windows 예약) > 수동 |
+| `historyMessage` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | historyMessage(r: Pick<typRunRecord, "error" \| "stats">) - 표의 내용 칸: 실패 사유(없으면 rclone이 남긴 마지막 오류, 둘 다 없으면 "-") |
 | `nextAutoRunText` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | nextAutoRunText(...) - 다음 자동 실행 문구(상단 막대). formatTime은 ISO → 표시 시각 |
 | `statusTone` | [`src/lib/history-view.ts`](../../src/lib/history-view.ts) | statusTone(status: typRunStatus) - 공통 함수/유틸리티 |
 | `convertIntervalUnit` | [`src/lib/job-form.ts`](../../src/lib/job-form.ts) | convertIntervalUnit(minutes: number, to: typIntervalUnit) - 단위를 바꿀 때 분 값. 분 → 시간은 가장 가까운 시간(최소 1시간)으로 맞춘다 |
@@ -76,7 +78,6 @@
 | `intervalMinutesFrom` | [`src/lib/job-form.ts`](../../src/lib/job-form.ts) | intervalMinutesFrom(value: number, unit: typIntervalUnit) - 입력 단위의 숫자를 분으로(NaN은 그대로 두어 검증이 잡게 한다) |
 | `intervalUnitOf` | [`src/lib/job-form.ts`](../../src/lib/job-form.ts) | intervalUnitOf(minutes: number) - 저장된 분 값에 맞는 입력 단위: 60의 배수면 시간 |
 | `isDraftEqual` | [`src/lib/job-form.ts`](../../src/lib/job-form.ts) | isDraftEqual(a: typJobDraft, b: typJobDraft) - 편집 가능한 값이 같은지 (dirty 판정). excludes 순서까지 비교 |
-| `jobToDraft` | [`src/lib/job-form.ts`](../../src/lib/job-form.ts) | jobToDraft(job: typJob) - 저장된 Job에서 편집 가능한 필드만 뽑는다 (id·rev·lastRun·nextRunAt 등 제외) |
 | `nextSelectionAfterRemove` | [`src/lib/job-form.ts`](../../src/lib/job-form.ts) | nextSelectionAfterRemove(...) - 삭제 후 선택할 id (정렬 순서의 다음 → 이전 → null) |
 | `parseExcludesText` | [`src/lib/job-form.ts`](../../src/lib/job-form.ts) | parseExcludesText(text: string) - textarea 문자열 → excludes (trim, 빈 줄 제거, 순서 유지) |
 | `serverErrorToCheck` | [`src/lib/job-form.ts`](../../src/lib/job-form.ts) | serverErrorToCheck(error: typAppErrorPayload) - main 오류 envelope를 폼 오류로. SAFETY_BLOCKED/PATH_INVALID 메시지의 "원본:"/"대상:"/"백업 폴더:" 접두사는 해당 필드로, 나머지는 formErrors |
@@ -94,6 +95,7 @@
 | `runBarText` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | runBarText(i: itfRunBarInput) - 하단 실행 막대 문장. 비교 결과 있음 → headline = realRunConfirmText(" (총 …)" 없이), |
 | `runPanelShown` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | runPanelShown(...) - 오른쪽(탭 본문)에 실행 진행·결과를 보여야 하는지. 우선순위: 이 작업 실제 실행 진행 중 → true / 이 작업 비교 진행 중 → false / |
 | `syncButtonText` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | syncButtonText(i: itfRunBarInput & { realReady: boolean }) - toolbar의 실행 단추(#job-sync) 문구와 비활성 여부. 비교 결과 없음 → "동기화 — 먼저 [비교]를 누르세요"(꺼짐). 복사 작업이면 "복사"로 시작한다. |
+| `openLogsFolder` | [`src/lib/open-logs-folder.ts`](../../src/lib/open-logs-folder.ts) | openLogsFolder() - "로그 폴더 열기" 공용 동작. 실패하면 오류 토스트를 띄운다 |
 | `pathKindBadge` | [`src/lib/path-display.ts`](../../src/lib/path-display.ts) | pathKindBadge(raw: string) - 입력 원문의 배지. 빈 값은 null, 형식 오류는 { text: "형식 오류", kind: null } |
 | `shortenPath` | [`src/lib/path-display.ts`](../../src/lib/path-display.ts) | shortenPath(path: string, max = 36) - 긴 경로를 가운데를 "…"로 줄여 앞뒤를 남긴다(작업 목록 표시용). max 이하면 그대로. 앞 ceil((max-1)/2)자, 뒤 floor((max-1)/2)자를 남긴다. |
 | `browserChild` | [`src/lib/remote-browser.ts`](../../src/lib/remote-browser.ts) | browserChild(...) - 현재 경로 아래 폴더 이름 하나를 덧붙인 경로. 이름이 안전하지 않거나 기준 밖이면 null |
@@ -121,6 +123,9 @@
 | `validateSettingsDraft` | [`src/lib/settings-form.ts`](../../src/lib/settings-form.ts) | validateSettingsDraft(s: typSettings) - 공통 함수/유틸리티 |
 | `emptyDirQueryRoot` | [`src/lib/use-empty-dir-support.ts`](../../src/lib/use-empty-dir-support.ts) | emptyDirQueryRoot(destination: string) - 조회 키: 해석되는 remote 경로면 remote 루트("name:"), 아니면 null(로컬·UNC·입력 중). 순수 |
 | `computeRowWindow` | [`src/lib/virtual-rows.ts`](../../src/lib/virtual-rows.ts) | computeRowWindow(...) - 공통 함수/유틸리티 |
+| `errnoOf` | [`src/main/lib/app-error.ts`](../../src/main/lib/app-error.ts) | errnoOf(e: unknown) - 오류의 errno 코드 문자열. 없으면 "UNKNOWN" |
+| `errorCodeOf` | [`src/main/lib/app-error.ts`](../../src/main/lib/app-error.ts) | errorCodeOf(e: unknown) - clsAppError면 그 코드, 아니면 "INTERNAL" |
+| `errorMessageOf` | [`src/main/lib/app-error.ts`](../../src/main/lib/app-error.ts) | errorMessageOf(e: unknown) - Error면 message, 아니면 String(e) |
 | `fail` | [`src/main/lib/app-error.ts`](../../src/main/lib/app-error.ts) | fail(e: unknown) - 공통 함수/유틸리티 |
 | `ok` | [`src/main/lib/app-error.ts`](../../src/main/lib/app-error.ts) | ok<T>(data: T) - 공통 함수/유틸리티 |
 | `toErrorPayload` | [`src/main/lib/app-error.ts`](../../src/main/lib/app-error.ts) | toErrorPayload(e: unknown) - 공통 함수/유틸리티 |
@@ -141,7 +146,6 @@
 | `isExcludeFileName` | [`src/main/services/exclude-file.ts`](../../src/main/services/exclude-file.ts) | isExcludeFileName(name: string) - 앱이 만든 제외 파일 이름인지(테스트·로그 확인용) |
 | `writeExcludeFile` | [`src/main/services/exclude-file.ts`](../../src/main/services/exclude-file.ts) | writeExcludeFile(...) - 제외 파일을 만들고 확인한다. 실패하면 지우고 STORE_ERROR |
 | `assertBackupMovable` | [`src/main/services/job-context.ts`](../../src/main/services/job-context.ts) | assertBackupMovable(...) - 백업 폴더를 쓸 수 있는 저장소인지(INT-003 FR-36). 백업 폴더가 없으면 통과. 로컬·UNC는 checkBackupDir(같은 드라이브·공유)로 충분해 조회하지 않는다. |
-| `remoteNameOf` | [`src/main/services/job-context.ts`](../../src/main/services/job-context.ts) | remoteNameOf(p: itfParsedPath) - remote 경로면 remote 이름("gdrive"), 아니면 null (오류 안내 문구용) |
 | `remoteNamesOfJob` | [`src/main/services/job-context.ts`](../../src/main/services/job-context.ts) | remoteNamesOfJob(job: Pick<typJob, "source" \| "destination">) - 작업의 원본·대상이 쓰는 remote 이름(중복 제거). 로컬·UNC만 쓰면 빈 배열 |
 | `resolveJobContext` | [`src/main/services/job-context.ts`](../../src/main/services/job-context.ts) | resolveJobContext(...) - 작업의 경로·rclone·설정 파일을 확인해 실행 문맥을 만든다. 실패: 경로 오류(PATH_INVALID·SAFETY_BLOCKED 등), RCLONE_*, CONFIG_REQUIRED. |
 | `deleteRunLogs` | [`src/main/services/log-retention.ts`](../../src/main/services/log-retention.ts) | deleteRunLogs(...) - 이름이 맞는 실행 로그만 지운다. 지운 개수 |
@@ -170,7 +174,6 @@
 | `weekdaysXml` | [`src/main/services/os-scheduler.ts`](../../src/main/services/os-scheduler.ts) | weekdaysXml(mask: number) - 요일 마스크(bit0 = 일요일, schedule.ts와 같음) → `<Sunday /><Monday />…` |
 | `xmlEscape` | [`src/main/services/os-scheduler.ts`](../../src/main/services/os-scheduler.ts) | xmlEscape(text: string) - 공통 함수/유틸리티 |
 | `computePlanToken` | [`src/main/services/plan-token.ts`](../../src/main/services/plan-token.ts) | computePlanToken(input: itfPlanTokenInput) - sha256(고정 순서 배열의 JSON) hex 앞 32자 |
-| `autoSyncCount` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | autoSyncCount(usage: itfRemoteUsage) - 삭제 확인 창의 버튼 문구에 쓰는 수 |
 | `mergeRemoteParameters` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | mergeRemoteParameters(...) - providers 정의에 맞춰 값·비밀을 합치고 모양을 검사한다. 문제가 있으면 VALIDATION |
 | `usageJobOf` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | usageJobOf(job) - 작업을 참조 목록 한 줄(id·이름·예약 종류)로 바꾼다 |
 | `countResidualDirs` | [`src/main/services/residual-dirs.ts`](../../src/main/services/residual-dirs.ts) | countResidualDirs(input: itfCountResidualInput) - 지우려던 폴더 중 대상에 아직 있는 수(읽기 전용 lsjson). 확인하지 못했으면 null |
@@ -216,6 +219,7 @@
 | `pathKey` | [`src/shared/path-utils.ts`](../../src/shared/path-utils.ts) | pathKey(p: itfParsedPath, caseInsensitive: boolean) - 비교·중복 검사용 키 |
 | `remoteParentOf` | [`src/shared/path-utils.ts`](../../src/shared/path-utils.ts) | remoteParentOf(p: itfParsedPath) - remote 경로의 부모와 이름. 맨 앞 / 는 보존한다. "rr:a/b" → { parent: "rr:a", name: "b" }, "rr:/a" → { parent: "rr:/", name: "a" }, "rr:" → null |
 | `remoteNameOf` | [`src/shared/path-utils.ts`](../../src/shared/path-utils.ts) | remoteNameOf(raw: string) - 경로 원문이 가리키는 remote 이름. remote 경로가 아니면 null |
+| `remoteNameOfPath` | [`src/shared/path-utils.ts`](../../src/shared/path-utils.ts) | remoteNameOfPath(p: itfParsedPath) - remote 경로면 remote 이름("gdrive"), 아니면 null |
 | `replaceRemoteName` | [`src/shared/path-utils.ts`](../../src/shared/path-utils.ts) | replaceRemoteName(raw, from, to) - remote 이름이 from과 정확히 같을 때만 이름 부분을 바꾼다. 아니면 null |
 | `driveLetterRemoteWarning` | [`src/shared/remote-name.ts`](../../src/shared/remote-name.ts) | driveLetterRemoteWarning(names: readonly string[]) - 경고 문구. 빈 배열이면 null |
 | `findDriveLetterRemotes` | [`src/shared/remote-name.ts`](../../src/shared/remote-name.ts) | findDriveLetterRemotes(remotes: readonly string[]) - 목록 중 한 글자 이름만 원래 순서대로 |
@@ -258,6 +262,8 @@
 | `diffLines` | [`src/shared/text-diff.ts`](../../src/shared/text-diff.ts) | diffLines(...) - 두 줄 목록의 줄 단위 diff. 같음·삭제·추가 연산을 앞에서부터 순서대로 돌려준다. 공통 앞뒤 줄은 먼저 잘라내고 가운데만 계산하며, 편집 거리 D가 maxEdits를 넘으면 null(FR-12). |
 | `splitLines` | [`src/shared/text-diff.ts`](../../src/shared/text-diff.ts) | splitLines(text: string) - 텍스트를 줄로 나눈다. `\r\n`·`\n`·`\r` 을 모두 줄바꿈으로 보고, 끝에 붙은 빈 줄 하나는 버린다("a\n" → ["a"]). 빈 문자열은 줄 0개다. |
 | `toSideBySide` | [`src/shared/text-diff.ts`](../../src/shared/text-diff.ts) | toSideBySide(ops: readonly typDiffOp[]) - 연산 목록을 좌우 2열 행으로 접는다(FR-7). 이어진 삭제·추가 묶음은 앞에서부터 하나씩 짝지어 changed로 만들고, 남는 줄은 delete(왼쪽만)· |
+| `sortGroups` | [`src/shared/schemas/group.ts`](../../src/shared/schemas/group.ts) | sortGroups(groups: readonly itfGroup[]) - 목록 순서: position, 같으면 이름 |
+| `jobToDraft` | [`src/shared/schemas/job.ts`](../../src/shared/schemas/job.ts) | jobToDraft(job: typJob) - 저장된 Job에서 편집 가능한 필드만 뽑는다 (id·rev·lastRun·nextRunAt 등 제외) |
 
 ## 4. Shared Services & Clients
 
@@ -449,8 +455,6 @@
 | `typRunPhase` | [`src/shared/schemas/common.ts`](../../src/shared/schemas/common.ts) | type typRunPhase - 타입 별칭 정의 |
 | `typRunStatus` | [`src/shared/schemas/common.ts`](../../src/shared/schemas/common.ts) | type typRunStatus - 타입 별칭 정의 |
 | `typRunTrigger` | [`src/shared/schemas/common.ts`](../../src/shared/schemas/common.ts) | type typRunTrigger - 타입 별칭 정의 |
-| `typCompareFileDiffInput` | [`src/shared/schemas/compare.ts`](../../src/shared/schemas/compare.ts) | type typCompareFileDiffInput - 타입 별칭 정의 |
-| `typCompareJobInput` | [`src/shared/schemas/compare.ts`](../../src/shared/schemas/compare.ts) | type typCompareJobInput - 타입 별칭 정의 |
 | `itfExcludePatternUsage` | [`src/shared/schemas/excludes.ts`](../../src/shared/schemas/excludes.ts) | interface itfExcludePatternUsage - 인터페이스 정의 |
 | `itfExcludeUser` | [`src/shared/schemas/excludes.ts`](../../src/shared/schemas/excludes.ts) | interface itfExcludeUser - 패턴을 쓰는 작업 |
 | `typExcludeDeleteInput` | [`src/shared/schemas/excludes.ts`](../../src/shared/schemas/excludes.ts) | type typExcludeDeleteInput - 타입 별칭 정의 |
@@ -458,11 +462,8 @@
 | `typExcludeUpdateInput` | [`src/shared/schemas/excludes.ts`](../../src/shared/schemas/excludes.ts) | type typExcludeUpdateInput - 타입 별칭 정의 |
 | `itfGroup` | [`src/shared/schemas/group.ts`](../../src/shared/schemas/group.ts) | interface itfGroup - 인터페이스 정의 |
 | `typGroupSaveInput` | [`src/shared/schemas/group.ts`](../../src/shared/schemas/group.ts) | type typGroupSaveInput - 타입 별칭 정의 |
-| `typJobSetGroupInput` | [`src/shared/schemas/group.ts`](../../src/shared/schemas/group.ts) | type typJobSetGroupInput - 타입 별칭 정의 |
-| `typHistoryClearInput` | [`src/shared/schemas/history.ts`](../../src/shared/schemas/history.ts) | type typHistoryClearInput - 타입 별칭 정의 |
 | `typHistoryGetInput` | [`src/shared/schemas/history.ts`](../../src/shared/schemas/history.ts) | type typHistoryGetInput - 타입 별칭 정의 |
 | `typHistoryListInput` | [`src/shared/schemas/history.ts`](../../src/shared/schemas/history.ts) | type typHistoryListInput - 타입 별칭 정의 |
-| `typHistoryReadLogInput` | [`src/shared/schemas/history.ts`](../../src/shared/schemas/history.ts) | type typHistoryReadLogInput - 타입 별칭 정의 |
 | `typAutoSyncOptions` | [`src/shared/schemas/job.ts`](../../src/shared/schemas/job.ts) | type typAutoSyncOptions - 타입 별칭 정의 |
 | `typJob` | [`src/shared/schemas/job.ts`](../../src/shared/schemas/job.ts) | type typJob - 타입 별칭 정의 |
 | `typJobDraft` | [`src/shared/schemas/job.ts`](../../src/shared/schemas/job.ts) | type typJobDraft - 타입 별칭 정의 |
@@ -472,8 +473,6 @@
 | `typScheduleBackend` | [`src/shared/schemas/job.ts`](../../src/shared/schemas/job.ts) | type typScheduleBackend - 타입 별칭 정의 |
 | `typScheduleKind` | [`src/shared/schemas/job.ts`](../../src/shared/schemas/job.ts) | type typScheduleKind - 타입 별칭 정의 |
 | `typSyncScope` | [`src/shared/schemas/job.ts`](../../src/shared/schemas/job.ts) | type typSyncScope - 타입 별칭 정의 |
-| `typListRemotesInput` | [`src/shared/schemas/rclone.ts`](../../src/shared/schemas/rclone.ts) | type typListRemotesInput - 타입 별칭 정의 |
-| `typRcloneDetectInput` | [`src/shared/schemas/rclone.ts`](../../src/shared/schemas/rclone.ts) | type typRcloneDetectInput - 타입 별칭 정의 |
 | `typTestPathInput` | [`src/shared/schemas/rclone.ts`](../../src/shared/schemas/rclone.ts) | type typTestPathInput - 타입 별칭 정의 |
 | `typRemoteConfigAnswerInput` | [`src/shared/schemas/remote-config.ts`](../../src/shared/schemas/remote-config.ts) | type typRemoteConfigAnswerInput - 타입 별칭 정의 |
 | `typRemoteConfigCreateInput` | [`src/shared/schemas/remote-config.ts`](../../src/shared/schemas/remote-config.ts) | type typRemoteConfigCreateInput - 타입 별칭 정의 |
@@ -488,21 +487,13 @@
 | `typRemoteUpdateInput` | [`src/shared/schemas/remotes.ts`](../../src/shared/schemas/remotes.ts) | type typRemoteUpdateInput - 타입 별칭 정의 |
 | `typActiveRunFile` | [`src/shared/schemas/run.ts`](../../src/shared/schemas/run.ts) | type typActiveRunFile - 타입 별칭 정의 |
 | `typHistoryFile` | [`src/shared/schemas/run.ts`](../../src/shared/schemas/run.ts) | type typHistoryFile - 타입 별칭 정의 |
-| `typRunCommandInput` | [`src/shared/schemas/run.ts`](../../src/shared/schemas/run.ts) | type typRunCommandInput - 타입 별칭 정의 |
-| `typRunIdInput` | [`src/shared/schemas/run.ts`](../../src/shared/schemas/run.ts) | type typRunIdInput - 타입 별칭 정의 |
 | `typRunPlan` | [`src/shared/schemas/run.ts`](../../src/shared/schemas/run.ts) | type typRunPlan - 타입 별칭 정의 |
 | `typRunRecord` | [`src/shared/schemas/run.ts`](../../src/shared/schemas/run.ts) | type typRunRecord - 타입 별칭 정의 |
 | `typRunStats` | [`src/shared/schemas/run.ts`](../../src/shared/schemas/run.ts) | type typRunStats - 타입 별칭 정의 |
 | `typStartRunInput` | [`src/shared/schemas/run.ts`](../../src/shared/schemas/run.ts) | type typStartRunInput - 타입 별칭 정의 |
-| `typRunJobAdditionalData` | [`src/shared/schemas/scheduler.ts`](../../src/shared/schemas/scheduler.ts) | type typRunJobAdditionalData - 타입 별칭 정의 |
-| `typSchedulerSetPausedInput` | [`src/shared/schemas/scheduler.ts`](../../src/shared/schemas/scheduler.ts) | type typSchedulerSetPausedInput - 타입 별칭 정의 |
-| `typJobDefaults` | [`src/shared/schemas/settings.ts`](../../src/shared/schemas/settings.ts) | type typJobDefaults - 타입 별칭 정의 |
 | `typSettings` | [`src/shared/schemas/settings.ts`](../../src/shared/schemas/settings.ts) | type typSettings - 타입 별칭 정의 |
 | `typSettingsPatch` | [`src/shared/schemas/settings.ts`](../../src/shared/schemas/settings.ts) | type typSettingsPatch - 타입 별칭 정의 |
 | `typThemeMode` | [`src/shared/schemas/settings.ts`](../../src/shared/schemas/settings.ts) | type typThemeMode - 타입 별칭 정의 |
-| `typCopyTextInput` | [`src/shared/schemas/system.ts`](../../src/shared/schemas/system.ts) | type typCopyTextInput - 타입 별칭 정의 |
-| `typDialogFilter` | [`src/shared/schemas/system.ts`](../../src/shared/schemas/system.ts) | type typDialogFilter - 타입 별칭 정의 |
-| `typOpenExternalInput` | [`src/shared/schemas/system.ts`](../../src/shared/schemas/system.ts) | type typOpenExternalInput - 타입 별칭 정의 |
 | `typPickDirectoryInput` | [`src/shared/schemas/system.ts`](../../src/shared/schemas/system.ts) | type typPickDirectoryInput - 타입 별칭 정의 |
 | `typPickFileInput` | [`src/shared/schemas/system.ts`](../../src/shared/schemas/system.ts) | type typPickFileInput - 타입 별칭 정의 |
 | `itfSideBySideRow` | [`src/shared/text-diff.ts`](../../src/shared/text-diff.ts) | interface itfSideBySideRow - 인터페이스 정의 |

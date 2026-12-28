@@ -11,16 +11,11 @@
  */
 
 // ========== External imports ==========
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 
 // ========== Internal imports ==========
 import { collectFolderPaths } from "@/lib/compare-tree";
-import {
-    dirSummaryText,
-    selectRowIndexes,
-    type itfCompareViewState,
-    type typCompareSortKey,
-} from "@/lib/compare-view";
+import { dirSummaryText, selectRowIndexes, type typCompareSortKey } from "@/lib/compare-view";
 import { buildDiffHeader, type itfDiffHeader } from "@/lib/file-diff-view";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { typJob } from "@/shared/schemas/job";
@@ -55,7 +50,7 @@ function f_PhaseText(a: itfCompareActive): string {
     }
 }
 
-export default function CompareView(props: itfCompareViewProps) {
+function CompareView(props: itfCompareViewProps) {
     const { job } = props;
 
     // ========== hook & state 변수 선언 ==========
@@ -94,12 +89,12 @@ export default function CompareView(props: itfCompareViewProps) {
     const { chips, sortKey, sortDir } = view;
     const rows = useMemo(() => {
         if (!shown) return [];
-        const v: itfCompareViewState = { chips, sortKey, sortDir, query, layout: view.layout };
-        return selectRowIndexes(shown.entries, v);
-    }, [shown, chips, sortKey, sortDir, query, view.layout]);
+        return selectRowIndexes(shown.entries, { chips, sortKey, sortDir, query });
+    }, [shown, chips, sortKey, sortDir, query]);
+    // 트리 보기의 펼치기·접기에만 쓴다
     const folderPaths = useMemo(
-        () => (shown ? collectFolderPaths(shown.entries, rows) : []),
-        [shown, rows],
+        () => (shown && view.layout === "tree" ? collectFolderPaths(shown.entries, rows) : []),
+        [shown, rows, view.layout],
     );
     const dirText = shown
         ? dirSummaryText(shown.summary, shown.mode, shown.destCanHaveEmptyDirs)
@@ -239,3 +234,6 @@ export default function CompareView(props: itfCompareViewProps) {
         </section>
     );
 }
+
+// 실행 중 부모(JobWorkspace)가 진행 이벤트마다 다시 그려져도 job이 같으면 그리지 않는다
+export default memo(CompareView);

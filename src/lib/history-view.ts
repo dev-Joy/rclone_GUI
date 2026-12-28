@@ -173,6 +173,11 @@ export function historyCounts(r: Pick<typRunRecord, "stats" | "plan" | "dryRun">
     return "-";
 }
 
+/** 표의 내용 칸: 실패 사유(없으면 rclone이 남긴 마지막 오류, 둘 다 없으면 "-") */
+export function historyMessage(r: Pick<typRunRecord, "error" | "stats">): string {
+    return r.error?.message ?? r.stats?.lastError ?? "-";
+}
+
 /** 다음 자동 실행 문구(상단 막대). formatTime은 ISO → 표시 시각 */
 export function nextAutoRunText(
     state: itfSchedulerState | null,

@@ -13,13 +13,12 @@
 // ========== External imports ==========
 import { randomBytes } from "node:crypto";
 import type { ChildProcess } from "node:child_process";
-import { StringDecoder } from "node:string_decoder";
 
 // ========== Internal imports ==========
 import { clsAppError } from "@/main/lib/app-error";
 import { buildRcdArgs } from "@/main/rclone/command-builder";
 import { RCLONE_TIMEOUTS } from "@/main/rclone/config";
-import { killProcessTree, spawnRcloneChecked } from "@/main/rclone/process";
+import { createLineReader, killProcessTree, spawnRcloneChecked } from "@/main/rclone/process";
 import type { typErrorCode } from "@/shared/errors";
 
 /** 이 세션이 부를 수 있는 rc 경로 */
@@ -27,10 +26,10 @@ const ALLOWED_RC_PATHS = new Set(["/config/create", "/config/update", "/core/qui
 /** rclone이 알리는 rc 서버 주소 */
 const START_LINE_RE = /Serving remote control on (http:\/\/127\.0\.0\.1:\d+\/)/;
 /** OAuth 대기 주소(127.0.0.1만 통과) */
-const AUTH_URL_RE = /https?:\/\/127\.0\.0\.1:\d+\/auth[^\s"'<>]*/;
+export const AUTH_URL_RE = /https?:\/\/127\.0\.0\.1:\d+\/auth[^\s"'<>]*/;
 /** OAuth 리디렉트 포트(53682)를 다른 프로그램이 쓰는 경우 */
-const AUTH_PORT_RE = /53682/;
-const BIND_ERROR_RE = /bind|address already in use|Only one usage of each socket address/i;
+export const AUTH_PORT_RE = /53682/;
+export const BIND_ERROR_RE = /bind|address already in use|Only one usage of each socket address/i;
 const KILL_WAIT_MS = 5_000;
 
 export interface itfRcSessionOptions {
@@ -49,24 +48,6 @@ export interface itfRcPostOptions {
     timeoutMs?: number;
     /** 시간 초과일 때 던질 코드(기본 RCLONE_FAILED) */
     timeoutCode?: typErrorCode;
-}
-
-function f_LineReader(onLine: (line: string) => void) {
-    const decoder = new StringDecoder("utf8");
-    let rest = "";
-    const emit = (part: string) => onLine(part.endsWith("\r") ? part.slice(0, -1) : part);
-    return {
-        push: (chunk: Buffer) => {
-            const parts = (rest + decoder.write(chunk)).split("\n");
-            rest = parts.pop() ?? "";
-            for (const part of parts) emit(part);
-        },
-        flush: () => {
-            const last = rest + decoder.end();
-            rest = "";
-            if (last !== "") emit(last);
-        },
-    };
 }
 
 function f_SanitizeTail(text: string): string {
@@ -127,7 +108,7 @@ export class clsRcSession {
         let stderrTail = "";
         let lastAuthUrl: string | null = null;
 
-        const lines = f_LineReader((line) => {
+        const lines = createLineReader((line) => {
             stderrTail = f_SanitizeTail(`${stderrTail}${line}\n`);
             const m = START_LINE_RE.exec(line);
             if (m && !settled) {
@@ -185,26 +166,6 @@ export class clsRcSession {
             if (child.pid !== undefined) await killProcessTree(child.pid);
             throw e;
         }
-    }
-
-    /** 테스트용: 실제 프로세스 없이 시작한 것으로 만든다 */
-    static forTest(options: {
-        base: string;
-        fetchImpl: typeof fetch;
-        child?: ChildProcess;
-        exitPromise?: Promise<void>;
-    }): clsRcSession {
-        return new clsRcSession({
-            binaryPath: "rclone",
-            configPath: null,
-            spawn: spawnRcloneChecked,
-            fetchImpl: options.fetchImpl,
-            child: options.child ?? ({} as ChildProcess),
-            base: options.base,
-            user: "u",
-            pass: "p",
-            exitPromise: options.exitPromise ?? Promise.resolve(),
-        });
     }
 
     get url(): string {

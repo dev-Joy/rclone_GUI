@@ -30,7 +30,7 @@ import {
 } from "@/main/rclone/command-builder";
 import { RCLONE_TIMEOUTS } from "@/main/rclone/config";
 import type { clsRcloneEnv } from "@/main/rclone/detect";
-import { clsProcessSpawnError, runRclone, type typRunRclone } from "@/main/rclone/process";
+import { runRclone, toRcloneSpawnError, type typRunRclone } from "@/main/rclone/process";
 import { clsRcSession } from "@/main/rclone/rc-session";
 import { remoteNamesOfJob } from "@/main/services/job-context";
 import { clsRemoteAuthSession } from "@/main/services/remote-auth-session";
@@ -77,6 +77,16 @@ export interface itfRemoteConfigServiceDeps {
 
 type typDeps = Omit<itfRemoteConfigServiceDeps, "run"> & { run: typRunRclone };
 
+/** OAuth 세션(추가·재인증) 하나를 시작하는 데 필요한 값 */
+interface itfAuthRunOptions {
+    name: string;
+    type: string;
+    mode: "create" | "reconnect";
+    binaryPath: string;
+    configPath: string | null;
+    parameters: Record<string, string>;
+}
+
 /** 참조 목록의 작업 한 줄 */
 export function usageJobOf(job: Pick<typJob, "id" | "name" | "autoSync">): itfRemoteUsageJob {
     return {
@@ -84,11 +94,6 @@ export function usageJobOf(job: Pick<typJob, "id" | "name" | "autoSync">): itfRe
         name: job.name,
         autoSync: !job.autoSync.enabled ? "off" : job.autoSync.backend === "os" ? "os" : "app",
     };
-}
-
-/** 삭제 확인 창의 버튼 문구에 쓰는 수 */
-export function autoSyncCount(usage: itfRemoteUsage): number {
-    return usage.jobs.filter((j) => j.autoSync !== "off").length;
 }
 
 /** providers 정의에 맞춰 값·비밀을 합치고 모양을 검사한다. 문제가 있으면 VALIDATION */
@@ -217,28 +222,17 @@ export class clsRemoteConfigService {
             const parameters = mergeRemoteParameters(provider, input.values, input.secrets, true);
             const configPath = await this.deps.rcloneEnv.resolveConfigFor(null);
             if (provider.oauth) {
-                const session = this.f_NewSession({
-                    name: input.name,
-                    type: input.type,
-                    mode: "create",
-                    binaryPath: rt.binaryPath,
-                    configPath,
-                    parameters,
-                });
-                this.auth = session;
-                session.start();
-                const result = await session.done;
-                this.auth = null;
-                if (result.phase !== "done") {
-                    throw new clsAppError(
-                        result.phase === "timeout"
-                            ? "AUTH_TIMEOUT"
-                            : result.phase === "canceled"
-                              ? "CANCELED"
-                              : "RCLONE_FAILED",
-                        result.message ?? "리모트 인증을 마치지 못했습니다.",
-                    );
-                }
+                await this.f_RunAuth(
+                    {
+                        name: input.name,
+                        type: input.type,
+                        mode: "create",
+                        binaryPath: rt.binaryPath,
+                        configPath,
+                        parameters,
+                    },
+                    "리모트 인증을 마치지 못했습니다.",
+                );
                 return { name: input.name, oauth: true };
             }
 
@@ -391,12 +385,7 @@ export class clsRemoteConfigService {
                     { timeoutMs: RCLONE_TIMEOUTS.remoteConfig },
                 );
             } catch (e) {
-                if (e instanceof clsProcessSpawnError) {
-                    throw new clsAppError(
-                        e.errno === "ENOENT" ? "RCLONE_NOT_FOUND" : "RCLONE_NOT_EXECUTABLE",
-                    );
-                }
-                throw e;
+                throw toRcloneSpawnError(e);
             }
             if (r.timedOut || r.exitCode !== 0) {
                 throw new clsAppError(
@@ -417,28 +406,17 @@ export class clsRemoteConfigService {
             const rt = await this.deps.rcloneEnv.require();
             await this.f_AssertExists(name);
             const configPath = await this.deps.rcloneEnv.resolveConfigFor(null);
-            const session = this.f_NewSession({
-                name,
-                type: "",
-                mode: "reconnect",
-                binaryPath: rt.binaryPath,
-                configPath,
-                parameters: {},
-            });
-            this.auth = session;
-            session.start();
-            const result = await session.done;
-            this.auth = null;
-            if (result.phase !== "done") {
-                throw new clsAppError(
-                    result.phase === "timeout"
-                        ? "AUTH_TIMEOUT"
-                        : result.phase === "canceled"
-                          ? "CANCELED"
-                          : "RCLONE_FAILED",
-                    result.message ?? "재인증을 마치지 못했습니다.",
-                );
-            }
+            await this.f_RunAuth(
+                {
+                    name,
+                    type: "",
+                    mode: "reconnect",
+                    binaryPath: rt.binaryPath,
+                    configPath,
+                    parameters: {},
+                },
+                "재인증을 마치지 못했습니다.",
+            );
             return { name };
         });
     }
@@ -466,14 +444,25 @@ export class clsRemoteConfigService {
         this.auth = null;
     }
 
-    private f_NewSession(opts: {
-        name: string;
-        type: string;
-        mode: "create" | "reconnect";
-        binaryPath: string;
-        configPath: string | null;
-        parameters: Record<string, string>;
-    }): clsRemoteAuthSession {
+    /** OAuth 흐름을 끝까지 돌린다. 끝나기 전 멈추면 이유에 맞는 오류를 던진다 */
+    private async f_RunAuth(opts: itfAuthRunOptions, failMessage: string): Promise<void> {
+        const session = this.f_NewSession(opts);
+        this.auth = session;
+        session.start();
+        const result = await session.done;
+        this.auth = null;
+        if (result.phase === "done") return;
+        throw new clsAppError(
+            result.phase === "timeout"
+                ? "AUTH_TIMEOUT"
+                : result.phase === "canceled"
+                  ? "CANCELED"
+                  : "RCLONE_FAILED",
+            result.message ?? failMessage,
+        );
+    }
+
+    private f_NewSession(opts: itfAuthRunOptions): clsRemoteAuthSession {
         return new clsRemoteAuthSession({
             ...opts,
             emit: this.deps.emit,
@@ -504,12 +493,7 @@ export class clsRemoteConfigService {
                 timeoutMs: RCLONE_TIMEOUTS.providers,
             });
         } catch (e) {
-            if (e instanceof clsProcessSpawnError) {
-                throw new clsAppError(
-                    e.errno === "ENOENT" ? "RCLONE_NOT_FOUND" : "RCLONE_NOT_EXECUTABLE",
-                );
-            }
-            throw e;
+            throw toRcloneSpawnError(e);
         }
         if (r.timedOut || r.exitCode !== 0 || r.stdoutTruncated) {
             throw new clsAppError(

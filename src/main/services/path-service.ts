@@ -12,13 +12,13 @@
 import { opendir, stat } from "node:fs/promises";
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errnoOf } from "@/main/lib/app-error";
 import { clsLsjsonParseError, parseLsjsonEntries } from "@/main/parsers/lsjson-parser";
 import { hintForRcloneError, summarizeStderr } from "@/main/parsers/rclone-env-parser";
 import { buildProbeListArgs } from "@/main/rclone/command-builder";
 import { RCLONE_TIMEOUTS } from "@/main/rclone/config";
 import type { clsRcloneEnv } from "@/main/rclone/detect";
-import { clsProcessSpawnError, runRclone, type typRunRclone } from "@/main/rclone/process";
+import { runRclone, toRcloneSpawnError, type typRunRclone } from "@/main/rclone/process";
 import type { itfPathProbe } from "@/shared/ipc-contract";
 import {
     canonicalLocation,
@@ -59,11 +59,6 @@ const MSG = {
     gateBusy:
         "이전 확인이 아직 끝나지 않았습니다(응답 없는 경로). 네트워크·WSL 상태를 확인한 뒤 잠시 후 다시 시도하세요.",
 } as const;
-
-function f_Code(e: unknown): string {
-    if (e && typeof e === "object" && "code" in e && typeof e.code === "string") return e.code;
-    return "UNKNOWN";
-}
 
 export interface itfFsGateOptions {
     /** 동시에 끝나지 않은 fs 호출 상한. 기본 2(libuv 스레드 4개 중 2개는 저장·로그용으로 남긴다) */
@@ -200,7 +195,7 @@ export class clsPathService {
             if (pending === null) return gateBusy;
             st = await pending;
         } catch (e) {
-            const code = f_Code(e);
+            const code = errnoOf(e);
             if (code === "EACCES" || code === "EPERM") {
                 return { ...base, exists: true, readable: false, message: "접근 권한이 없습니다." };
             }
@@ -257,12 +252,7 @@ export class clsPathService {
                 timeoutMs: RCLONE_TIMEOUTS.probe,
             });
         } catch (e) {
-            if (e instanceof clsProcessSpawnError) {
-                throw new clsAppError(
-                    e.errno === "ENOENT" ? "RCLONE_NOT_FOUND" : "RCLONE_NOT_EXECUTABLE",
-                );
-            }
-            throw e;
+            throw toRcloneSpawnError(e);
         }
         if (r.timedOut) {
             throw new clsAppError(

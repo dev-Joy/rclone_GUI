@@ -13,7 +13,6 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 // ========== Internal imports ==========
-import { jobToDraft } from "@/lib/job-form";
 import {
     clsOsRunQueue,
     precheckJobPaths,
@@ -21,6 +20,7 @@ import {
     type typHeadlessExitCode,
 } from "@/main/services/os-run-queue";
 import { TIME_LIMIT_CANCELED_TEXT } from "@/main/services/run-service";
+import { jobToDraft } from "@/shared/schemas/job";
 import { HAS_RCLONE, makeEnv, makeRoot, snapshotTree, writeFile } from "./run-harness";
 
 const { root, conf } = makeRoot("rclonegui-auto-run-");

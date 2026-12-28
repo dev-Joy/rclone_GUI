@@ -9,11 +9,12 @@ import { ZodError } from "zod";
 import { redactSecrets } from "@/main/lib/logger";
 import { migrateSchema } from "@/main/store/db-schema";
 import { clsHistoryStore } from "@/main/store/history-store";
-import { clsJobStore, COPY_SUFFIX, MAX_JOB_NAME } from "@/main/store/job-store";
+import { clsJobStore, COPY_SUFFIX } from "@/main/store/job-store";
 import { clsSettingsStore, deepMerge } from "@/main/store/settings-store";
 import { clsSqliteDb } from "@/main/store/sqlite-db";
 import type { itfAppNotice } from "@/shared/ipc-contract";
 import { createDefaultSettings, createJobDraft } from "@/shared/defaults";
+import { JOB_NAME_MAX } from "@/shared/option-limits";
 import type { typJobDraft } from "@/shared/schemas/job";
 import type { typRunRecord } from "@/shared/schemas/run";
 
@@ -330,14 +331,14 @@ describe("clsJobStore", () => {
 
     it("duplicate: 새 id·rev 0·이력 초기화, 이름 80자 제한", async () => {
         const jobs = await f_Jobs();
-        const long = await jobs.create(f_Draft({ name: "가".repeat(MAX_JOB_NAME) }));
+        const long = await jobs.create(f_Draft({ name: "가".repeat(JOB_NAME_MAX) }));
         await jobs.setBookkeeping(long.id, {
             lastRun: { runId: null, at: long.createdAt, status: "success" },
         });
         const copy = await jobs.duplicate(long.id);
         expect(copy.id).not.toBe(long.id);
         expect(copy).toMatchObject({ rev: 0, lastRun: null });
-        expect(copy.name.length).toBe(MAX_JOB_NAME);
+        expect(copy.name.length).toBe(JOB_NAME_MAX);
         expect(copy.name.endsWith(COPY_SUFFIX)).toBe(true);
     });
 

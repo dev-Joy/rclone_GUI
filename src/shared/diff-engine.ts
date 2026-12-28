@@ -112,6 +112,7 @@ function f_Ancestors(key: string): string[] {
 }
 
 function f_ConflictRoot(key: string, roots: ReadonlySet<string>): string | null {
+    if (roots.size === 0) return null;
     if (roots.has(key)) return key;
     for (const a of f_Ancestors(key)) if (roots.has(a)) return a;
     return null;

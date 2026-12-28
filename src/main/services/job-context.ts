@@ -17,7 +17,13 @@ import {
     type itfEffectiveExcludes,
 } from "@/main/services/effective-excludes";
 import type { clsExcludeStore } from "@/main/store/exclude-store";
-import { checkBackupDir, checkRunPaths, parsePath, type itfParsedPath } from "@/shared/path-utils";
+import {
+    checkBackupDir,
+    checkRunPaths,
+    parsePath,
+    remoteNameOf,
+    type itfParsedPath,
+} from "@/shared/path-utils";
 import type { typJob } from "@/shared/schemas/job";
 import type { typSettings } from "@/shared/schemas/settings";
 
@@ -51,18 +57,12 @@ function f_Parse(raw: string): itfParsedPath {
     return r.path;
 }
 
-/** remote 경로면 remote 이름("gdrive"), 아니면 null (오류 안내 문구용) */
-export function remoteNameOf(p: itfParsedPath): string | null {
-    return p.kind === "remote" ? p.root.slice(0, -1) : null;
-}
-
 /** 작업의 원본·대상이 쓰는 remote 이름(중복 제거). 로컬·UNC만 쓰면 빈 배열 */
 export function remoteNamesOfJob(job: Pick<typJob, "source" | "destination">): string[] {
     const names = new Set<string>();
     for (const raw of [job.source, job.destination]) {
-        const r = parsePath(raw);
-        if (!r.ok || r.path.kind !== "remote") continue;
-        names.add(r.path.root.slice(0, -1));
+        const name = remoteNameOf(raw);
+        if (name !== null) names.add(name);
     }
     return [...names];
 }

@@ -10,8 +10,8 @@
 // ========== Internal imports ==========
 import ZBCButton from "@/components/ZBCButton";
 import ZBCModal from "@/components/ZBCModal";
-import { errorText, getApi, unwrap } from "@/lib/api";
 import { HISTORY_KIND_LABEL, historyKind } from "@/lib/history-view";
+import { openLogsFolder } from "@/lib/open-logs-folder";
 import { shortenPath } from "@/lib/path-display";
 import { runStatusText } from "@/lib/run-view";
 import { describeDeleteDiagnostic } from "@/shared/delete-residual";
@@ -21,7 +21,6 @@ import { mayLeavePartial, PARTIAL_LEFT_NOTICE } from "@/shared/partial-files";
 import type { typRunRecord } from "@/shared/schemas/run";
 import type { itfRunLogView } from "@/shared/types/history";
 import { useHistoryStore } from "@/stores/history-store";
-import { useToastStore } from "@/stores/toast-store";
 import RunLogTail from "./RunLogTail";
 import RunStatsGrid from "./RunStatsGrid";
 import styles from "./HistoryDetail.module.css";
@@ -39,18 +38,8 @@ export interface itfHistoryDetailModalProps {
 export function HistoryDetailModal(props: itfHistoryDetailModalProps) {
     const { record: rec, log, logLoading, logError, onClose } = props;
 
-    // ========== hook & state 변수 선언 ==========
-    const pushToast = useToastStore((s) => s.push);
-
     // ========== 내부 변수 (_V) ==========
     const deleteNotice = rec ? describeDeleteDiagnostic(rec) : null;
-
-    // ========== 이벤트 핸들러 및 내부 함수 ==========
-    const h_OpenLogs = () => {
-        unwrap(getApi().app.openLogsFolder()).catch((e: unknown) =>
-            pushToast("error", errorText(e)),
-        );
-    };
 
     return (
         <ZBCModal
@@ -60,7 +49,7 @@ export function HistoryDetailModal(props: itfHistoryDetailModalProps) {
             onClose={onClose}
             footer={
                 <>
-                    <ZBCButton onClick={h_OpenLogs}>로그 폴더 열기</ZBCButton>
+                    <ZBCButton onClick={openLogsFolder}>로그 폴더 열기</ZBCButton>
                     <ZBCButton variant="primary" onClick={onClose} initialFocus>
                         닫기
                     </ZBCButton>

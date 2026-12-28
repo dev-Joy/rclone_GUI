@@ -9,7 +9,7 @@
 // ========== Internal imports ==========
 import { shortenPath } from "@/lib/path-display";
 import { formatLocalDateTime } from "@/shared/format";
-import { parsePath } from "@/shared/path-utils";
+import { remoteNameOf } from "@/shared/path-utils";
 import { scheduleText } from "@/shared/schedule";
 import type { typRunStatus } from "@/shared/schemas/common";
 import type { typJob } from "@/shared/schemas/job";
@@ -93,9 +93,8 @@ export function missingRemoteNames(
     const known = new Set(remotes.map((n) => n.toLowerCase()));
     const out: string[] = [];
     for (const raw of [job.source, job.destination]) {
-        const r = parsePath(raw);
-        if (!r.ok || r.path.kind !== "remote") continue;
-        const name = r.path.root.slice(0, -1);
+        const name = remoteNameOf(raw);
+        if (name === null) continue;
         if (!known.has(name.toLowerCase()) && !out.includes(name)) out.push(name);
     }
     return out;

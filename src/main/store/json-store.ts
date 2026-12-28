@@ -15,7 +15,7 @@ import { dirname } from "node:path";
 import type { z } from "zod";
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, errorMessageOf } from "@/main/lib/app-error";
 import { clsMutex } from "@/main/lib/mutex";
 import { fileStamp } from "@/main/lib/time";
 import type { itfAppNotice } from "@/shared/ipc-contract";
@@ -82,7 +82,7 @@ export async function writeJsonAtomic(file: string, value: unknown): Promise<voi
         await renameWithRetry(tmp, file);
     } catch (e) {
         await rm(tmp, { force: true }).catch(() => undefined);
-        throw new clsAppError("STORE_ERROR", undefined, e instanceof Error ? e.message : String(e));
+        throw new clsAppError("STORE_ERROR", undefined, errorMessageOf(e));
     }
 }
 

@@ -13,6 +13,7 @@ import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 
 // ========== Internal imports ==========
+import { clsAppError, errnoOf } from "@/main/lib/app-error";
 import {
     assertAllowedCommand,
     assertCommandLength,
@@ -83,6 +84,12 @@ export class clsProcessSpawnError extends Error {
     }
 }
 
+/** 프로세스를 시작하지 못한 오류면 rclone 실행 파일 오류(clsAppError)로 바꾸고, 아니면 그대로 돌려준다 */
+export function toRcloneSpawnError(e: unknown): unknown {
+    if (!(e instanceof clsProcessSpawnError)) return e;
+    return new clsAppError(e.errno === "ENOENT" ? "RCLONE_NOT_FOUND" : "RCLONE_NOT_EXECUTABLE");
+}
+
 export const DEFAULT_MAX_STDOUT_BYTES = 16 * 1024 * 1024;
 export const DEFAULT_STDERR_TAIL_BYTES = 20 * 1024;
 /** 종료 요청 뒤 close 이벤트를 기다리는 최대 시간 */
@@ -92,7 +99,7 @@ const KILL_WAIT_MS = 5_000;
 const KEEP_RCLONE_ENV = new Set(["RCLONE_CONFIG_PASS", "RCLONE_PASSWORD_COMMAND"]);
 
 /** 청크를 줄로 나눈다. 마지막 줄은 flush()에서 넘긴다 */
-function f_LineReader(onLine: ((line: string) => void) | undefined) {
+export function createLineReader(onLine: ((line: string) => void) | undefined) {
     const decoder = new StringDecoder("utf8");
     let rest = "";
     const emit = (part: string) => onLine?.(part.endsWith("\r") ? part.slice(0, -1) : part);
@@ -110,11 +117,6 @@ function f_LineReader(onLine: ((line: string) => void) | undefined) {
             if (last !== "") emit(last);
         },
     };
-}
-
-function f_Errno(e: unknown): string {
-    if (e && typeof e === "object" && "code" in e && typeof e.code === "string") return e.code;
-    return "UNKNOWN";
 }
 
 /** 프로세스 트리를 강제 종료한다. 이미 끝난 프로세스는 무시한다 */
@@ -162,8 +164,8 @@ export const runProcess: typRunProcess = (file, args, opts) => {
         let settled = false;
         let timer: NodeJS.Timeout | undefined;
         let killTimer: NodeJS.Timeout | undefined;
-        const outLines = f_LineReader(opts.onStdoutLine);
-        const errLines = f_LineReader(opts.onStderrLine);
+        const outLines = createLineReader(opts.onStdoutLine);
+        const errLines = createLineReader(opts.onStderrLine);
 
         const f_Result = (
             code: number | null,
@@ -244,7 +246,7 @@ export const runProcess: typRunProcess = (file, args, opts) => {
             if (spawned || settled) return;
             settled = true;
             f_Cleanup();
-            reject(new clsProcessSpawnError(f_Errno(e), `프로세스를 시작하지 못했습니다: ${file}`));
+            reject(new clsProcessSpawnError(errnoOf(e), `프로세스를 시작하지 못했습니다: ${file}`));
         });
         child.stdout.on("data", (chunk: Buffer) => {
             outLines.push(chunk);

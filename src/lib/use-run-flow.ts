@@ -77,8 +77,7 @@ export function useRunFlow(): itfRunFlow {
     const compareResult = useCompareStore((s) => s.result);
     const compareActive = useCompareStore((s) => s.active);
     const compareRunningJobId = useCompareStore((s) => s.runningJobId);
-    const runActive = useRunStore((s) => s.active);
-    const runStartingJobId = useRunStore((s) => s.startingJobId);
+    const runningJobId = useRunStore((s) => s.active?.jobId ?? s.startingJobId);
     const caseInsensitive = useSettingsStore(
         (s) => s.settings?.compare.caseInsensitivePaths ?? true,
     );
@@ -95,7 +94,7 @@ export function useRunFlow(): itfRunFlow {
             dirty: editorJobId === job.id && editorDirty,
             caseInsensitive,
             comparing: runningCompare(compareActive, compareRunningJobId),
-            runningJobId: runActive?.jobId ?? runStartingJobId,
+            runningJobId,
             dryRun: false,
             compare: compareResult,
             maxAgeMinutes,

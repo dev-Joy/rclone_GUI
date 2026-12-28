@@ -27,7 +27,12 @@ import { hintForRcloneError, summarizeStderr } from "@/main/parsers/rclone-env-p
 import { buildBackendFeaturesArgs, buildListDirsArgs } from "@/main/rclone/command-builder";
 import { RCLONE_TIMEOUTS } from "@/main/rclone/config";
 import type { clsRcloneEnv } from "@/main/rclone/detect";
-import { clsProcessSpawnError, runRclone, type typRunRclone } from "@/main/rclone/process";
+import {
+    clsProcessSpawnError,
+    runRclone,
+    toRcloneSpawnError,
+    type typRunRclone,
+} from "@/main/rclone/process";
 import type { clsActivityLock } from "@/main/services/activity-lock";
 import type { clsPathService } from "@/main/services/path-service";
 import type { clsRemoteOps } from "@/main/services/remote-ops";
@@ -130,12 +135,7 @@ export class clsRemoteService {
                     { timeoutMs: RCLONE_TIMEOUTS.listDir },
                 );
             } catch (e) {
-                if (e instanceof clsProcessSpawnError) {
-                    throw new clsAppError(
-                        e.errno === "ENOENT" ? "RCLONE_NOT_FOUND" : "RCLONE_NOT_EXECUTABLE",
-                    );
-                }
-                throw e;
+                throw toRcloneSpawnError(e);
             }
             if (r.timedOut) {
                 throw new clsAppError(
