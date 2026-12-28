@@ -6,8 +6,10 @@ import {
     driveLetterRemoteWarning,
     findDriveLetterRemotes,
     isDriveLetterRemoteName,
+    isNumericRemoteName,
     looksLikeDriveLetterRemotePath,
     validateNewRemoteName,
+    validateRenameRemoteName,
 } from "@/shared/remote-name";
 
 describe("한 글자 리모트 이름", () => {
@@ -75,5 +77,44 @@ describe("새 리모트 이름 검사(INT-006 FR-5)", () => {
     it("기존 이름과 대소문자만 달라도 거부한다", () => {
         expect(validateNewRemoteName("AB", ["ab"])).toContain("이미 있습니다");
         expect(validateNewRemoteName("ab2", ["ab"])).toBeNull();
+    });
+});
+
+describe("리모트 이름 변경 검사 (INT-20261228-131814 AC-2)", () => {
+    it.each([
+        ["2", true],
+        ["+5", true],
+        ["-5", true],
+        [" 12 ", true],
+        ["2a", false],
+        ["1.5", false],
+        ["", false],
+    ])("isNumericRemoteName(%j) → %s", (name, expected) => {
+        expect(isNumericRemoteName(name)).toBe(expected);
+    });
+
+    it.each([
+        ["old-a", "new-a"],
+        ["x", "new-a"],
+        ["내 드라이브", "a.b+c@d_e-f"],
+        ["old-a", "2a"],
+    ])("%j → %j는 바꿀 수 있다", (from, to) => {
+        expect(validateRenameRemoteName(from, to, [from, "wrap"])).toBeNull();
+    });
+
+    it.each([
+        ["2", "new-a", "목록 번호"],
+        ["old-a", "123", "숫자로만"],
+        ["old-a", "+12", "숫자로만"],
+        ["old-a", "한글", "영문"],
+        ["old-a", "OLD-A", "대소문자만"],
+        ["old-a", "old-a", "지금 이름과"],
+        ["old-a", "wrap", "이미 있습니다"],
+        ["old-a", "WRAP", "이미 있습니다"],
+        ["old-a", "x", "두 글자"],
+        ["old-a", "a b", "공백"],
+        ["old-a", "a\nb", "글자·숫자"],
+    ])("%j → %j는 거부한다", (from, to, contains) => {
+        expect(validateRenameRemoteName(from, to, [from, "wrap"])).toContain(contains);
     });
 });

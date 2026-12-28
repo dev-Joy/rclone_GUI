@@ -307,7 +307,6 @@ async function f_ProbeKillOnTransfer(name, args, killer = f_KillTaskkillTree) {
     console.log(`[${name}] exit=${code ?? signal}  rclone ${f_Sanitize(args.join(" "))}`);
 }
 
-/** 폴더 안 파일 이름(하위 폴더 포함, / 구분) */
 // ---- INT-20261228-131814 T-01: remote 이름 변경(config-rename) 도우미. 출력 원문은 저장·출력하지 않는다 ----
 
 /** 사용자 RCLONE_* 환경 변수를 뺀 환경에 extra만 더한다 */
@@ -418,17 +417,22 @@ async function f_RenameSession({ confPath, from, to, env, ignoreNameCheck = fals
     let sentToAt = 0;
     let latencyMs = null;
     let selectedOther = false;
+    let killed = false; // kill 단계까지 가서 실제로 강제 종료했는지
+    let eofSent = false;
     for (const [stage, want, stopRe, label, text] of steps) {
         if (stage === "menuBack" && kill) {
             if (kill.via === "terminate") {
                 // 타이머 해상도(약 15ms)보다 촘촘히 나누려고 바쁜 대기를 쓴다
                 while (performance.now() - sentToAt < kill.delayMs);
                 child.kill("SIGKILL"); // Windows에서는 TerminateProcess
+                killed = true;
             } else if (kill.via === "eof") {
                 child.stdin.end();
+                eofSent = true;
             } else {
                 if (kill.delayMs > 0) await new Promise((res) => setTimeout(res, kill.delayMs));
                 await f_KillTaskkillTree(child.pid);
+                killed = true;
             }
             stages[stage] = kill.via === "eof" ? "eof" : "killed";
             break;
@@ -449,12 +453,13 @@ async function f_RenameSession({ confPath, from, to, env, ignoreNameCheck = fals
         f_Send(label, text);
         if (label === "to") sentToAt = performance.now();
     }
-    if (sent.at(-1) === "q" || kill?.via === "eof") {
+    if (sent.at(-1) === "q" || eofSent) {
         const timer = setTimeout(() => void f_KillTaskkillTree(child.pid), RENAME_STAGE_TIMEOUT_MS);
         await done;
         clearTimeout(timer);
-    } else if (!closed) {
-        if (!kill) await f_KillTaskkillTree(child.pid);
+    } else if (!closed && !killed) {
+        // 강제 종료 시험이어도 그 단계 전에 멈췄으면 자식이 살아 있다
+        await f_KillTaskkillTree(child.pid);
     }
     const exitCode = await done;
     return { stages, sent, exitCode, latencyMs, selectedOther, out, err };
@@ -493,6 +498,7 @@ function f_ConfState(after, before, from, to) {
     return "partial";
 }
 
+/** 폴더 안 파일 이름(하위 폴더 포함, / 구분) */
 function f_ListFiles(dir) {
     return readdirSync(dir, { recursive: true, withFileTypes: true })
         .filter((d) => d.isFile())

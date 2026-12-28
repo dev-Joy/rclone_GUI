@@ -192,6 +192,33 @@ export function buildRcdArgs(configPath: string | null): string[] {
     return f_Finish(args);
 }
 
+/**
+ * rclone config(대화형) — remote 이름 변경 전용 세션(config-rename-session.ts)만 쓴다(안전 규칙 1 예외).
+ * ALLOWED_COMMANDS는 앞부분만 비교해 넣으면 config show·dump까지 열리므로 assertConfigRenameArgs로만 확인한다.
+ */
+export function buildConfigRenameArgs(configPath: string): string[] {
+    const args = ["config", NO_ASK_PASSWORD, "--config", configPath];
+    assertNoBlockedFlags(args);
+    assertConfigRenameArgs(args);
+    return args;
+}
+
+/** `config --ask-password=false --config <경로>`와 정확히 같지 않으면 clsCommandBlockedError를 던진다 */
+export function assertConfigRenameArgs(args: readonly string[]): void {
+    const path = args[3];
+    const exact =
+        args.length === 4 &&
+        args[0] === "config" &&
+        args[1] === NO_ASK_PASSWORD &&
+        args[2] === "--config" &&
+        path !== undefined &&
+        path.trim() !== "" &&
+        !path.startsWith("-");
+    if (!exact) {
+        throw new clsCommandBlockedError("config", "이름 변경 전용 인자와 정확히 같지 않음");
+    }
+}
+
 /** rclone listremotes */
 export function buildListRemotesArgs(configPath: string | null): string[] {
     const args = ["listremotes", NO_ASK_PASSWORD];

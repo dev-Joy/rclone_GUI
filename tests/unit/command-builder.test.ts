@@ -7,10 +7,12 @@ import {
     BLOCKED_FLAGS,
     assertAllowedCommand,
     assertCommandLength,
+    assertConfigRenameArgs,
     assertNoBlockedFlags,
     buildBackendFeaturesArgs,
     buildCatArgs,
     buildConfigFileArgs,
+    buildConfigRenameArgs,
     buildListDirsArgs,
     buildListRemotesArgs,
     buildListRemotesLongArgs,
@@ -605,6 +607,34 @@ describe("제외 패턴 전달 (INT-002 T-09)", () => {
         expect(() => assertCommandLength(bin, ["lsjson", "\\".repeat(16_200)])).toThrow(
             expect.objectContaining({ code: "VALIDATION" }),
         );
+    });
+});
+
+describe("이름 변경 전용 인자 (INT-20261228-131814 AC-16)", () => {
+    const CONF = "C:\\tmp\\rclone.conf";
+    const OK = ["config", "--ask-password=false", "--config", CONF];
+
+    it("정해진 인자만 만들고, 공용 허용 목록으로는 통과하지 못한다", () => {
+        expect(buildConfigRenameArgs(CONF)).toEqual(OK);
+        expect(() => assertAllowedCommand(OK)).toThrow(clsCommandBlockedError);
+    });
+
+    it.each([
+        [["config"]],
+        [["config", "--ask-password=false"]],
+        [["config", "show", "--config", CONF]],
+        [["config", "dump", "--ask-password=false", "--config", CONF]],
+        [["config", "--config", CONF, "--ask-password=false"]],
+        [["config", "--ask-password=true", "--config", CONF]],
+        [[...OK, "show"]],
+        [["config", "--ask-password=false", "--config", ""]],
+        [["config", "--ask-password=false", "--config", "--dump=auth"]],
+    ])("%j 는 거부", (args) => {
+        expect(() => assertConfigRenameArgs(args)).toThrow(clsCommandBlockedError);
+    });
+
+    it("빈 경로로는 만들 수 없다", () => {
+        expect(() => buildConfigRenameArgs(" ")).toThrow(clsCommandBlockedError);
     });
 });
 

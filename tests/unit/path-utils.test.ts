@@ -13,6 +13,8 @@ import {
     mntPathToWindows,
     parsePath,
     pathKey,
+    remoteNameOf,
+    replaceRemoteName,
 } from "@/shared/path-utils";
 
 function f_Ok(raw: string) {
@@ -80,6 +82,32 @@ describe("parsePath 분류·정규화", () => {
         expect(isRemoteAbsolute(f_Ok("sftp:"))).toBe(false);
         expect(isRemoteAbsolute(f_Ok("C:\\a"))).toBe(false);
         expect(isRemoteAbsolute(f_Ok("\\\\srv\\sh\\a"))).toBe(false);
+    });
+});
+
+describe("replaceRemoteName (INT-20261228-131814 FR-5)", () => {
+    it.each([
+        ["old-a:rel/b", "new-a:rel/b"],
+        ["old-a:/abs/b", "new-a:/abs/b"],
+        ["old-a:", "new-a:"],
+        ["old-a:a//b\\c/", "new-a:a//b\\c/"],
+        ["old-a:old-a:x", "new-a:old-a:x"],
+    ])("%j → %j (이름만 바꾸고 나머지는 원문 그대로)", (raw, expected) => {
+        expect(replaceRemoteName(raw, "old-a", "new-a")).toBe(expected);
+    });
+
+    it.each(["OLD-A:x", "old-abc:x", "C:\\old-a\\x", "\\\\old-a\\share\\x", "", "old-a:../x"])(
+        "%j는 바꾸지 않는다",
+        (raw) => {
+            expect(replaceRemoteName(raw, "old-a", "new-a")).toBeNull();
+        },
+    );
+
+    it("한 글자 이름과 드라이브 경로를 구분한다", () => {
+        expect(replaceRemoteName("x:dir", "x", "new-a")).toBe("new-a:dir");
+        expect(replaceRemoteName("x:\\dir", "x", "new-a")).toBeNull();
+        expect(remoteNameOf("x:\\dir")).toBeNull();
+        expect(remoteNameOf("a b:dir")).toBe("a b");
     });
 });
 

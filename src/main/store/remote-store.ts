@@ -180,16 +180,50 @@ export class clsRemoteStore {
             path: composeRemotePath(remoteName, basePath),
             updatedAt: nowIso(),
         };
-        const { changes } = this.db.run(SQL_UPDATE, {
-            id: next.id,
-            alias: next.alias,
-            remoteName: next.remoteName,
-            basePath: next.basePath,
-            updatedAt: next.updatedAt,
-        });
-        if (changes === 0) throw new clsAppError("NOT_FOUND", "리모트 북마크를 찾을 수 없습니다.");
+        this.writeUpdate(next);
         this.items = this.items.map((x) => (x.id === next.id ? next : x)).toSorted(f_Compare);
         return next;
+    }
+
+    /**
+     * remote 이름 변경 준비(쓰기 없음): remote 이름이 from과 정확히 같은 북마크의 새 값.
+     * 저장 검사를 통과하지 못하면 별칭이 든 오류를 던진다.
+     */
+    prepareRemoteRename(from: string, to: string): itfRemoteBookmark[] {
+        const now = nowIso();
+        return this.items
+            .filter((x) => x.remoteName === from)
+            .map((cur) => {
+                try {
+                    const remoteName = f_RemoteName(to);
+                    const basePath = f_BasePath(remoteName, cur.basePath);
+                    return {
+                        ...cur,
+                        remoteName,
+                        basePath,
+                        path: composeRemotePath(remoteName, basePath),
+                        updatedAt: now,
+                    };
+                } catch (e) {
+                    if (!(e instanceof clsAppError)) throw e;
+                    throw new clsAppError(
+                        e.code,
+                        `북마크 ‘${cur.alias}’를 새 이름으로 바꿀 수 없습니다. ${e.message}`,
+                        e.detail,
+                    );
+                }
+            });
+    }
+
+    /** 바깥 트랜잭션 안에서 부른다: 준비한 북마크 행을 쓴다 */
+    writeRemoteRename(items: readonly itfRemoteBookmark[]): void {
+        for (const item of items) this.writeUpdate(item);
+    }
+
+    /** 커밋 뒤 부른다: 캐시를 바꾼다(별칭은 그대로라 순서도 그대로) */
+    adoptRemoteRename(items: readonly itfRemoteBookmark[]): void {
+        const byId = new Map(items.map((x) => [x.id, x]));
+        this.items = this.items.map((x) => byId.get(x.id) ?? x);
     }
 
     remove(id: string): void {
@@ -197,5 +231,16 @@ export class clsRemoteStore {
         const { changes } = this.db.run(SQL_DELETE, { id });
         if (changes === 0) throw new clsAppError("NOT_FOUND", "리모트 북마크를 찾을 수 없습니다.");
         this.items = this.items.filter((x) => x.id !== id);
+    }
+
+    private writeUpdate(item: itfRemoteBookmark): void {
+        const { changes } = this.db.run(SQL_UPDATE, {
+            id: item.id,
+            alias: item.alias,
+            remoteName: item.remoteName,
+            basePath: item.basePath,
+            updatedAt: item.updatedAt,
+        });
+        if (changes === 0) throw new clsAppError("NOT_FOUND", "리모트 북마크를 찾을 수 없습니다.");
     }
 }

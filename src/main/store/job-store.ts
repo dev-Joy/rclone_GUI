@@ -12,6 +12,8 @@
  * - 그룹(groupId)은 jobs.group_id 열이 원본이다(INT-008 FR-17). jobs.data에는 넣지 않고, 그룹 지정·해제는
  *   setGroup으로만 바꾼다(rev/updatedAt을 올리지 않아 비교 계획 토큰이 무효가 되지 않는다).
  * - 저장 입력은 병합 뒤 zJobDraft(새 한도)로 다시 검사한다. 읽기·관리 필드 기록은 zJob(읽기 한도).
+ * - remote 이름 변경은 여러 작업과 북마크를 한 트랜잭션으로 쓰므로 준비·쓰기·캐시 반영·알림을 나눠 두고
+ *   remote-rename.ts의 renameRemoteReferences가 묶어 부른다.
  *
  * @author dev-Joy 2026-10-28
  */
@@ -21,11 +23,11 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 // ========== Internal imports ==========
-import { clsAppError } from "@/main/lib/app-error";
+import { clsAppError, toErrorPayload } from "@/main/lib/app-error";
 import { nowIso } from "@/main/lib/time";
 import { clsSqliteError, type clsSqliteDb } from "@/main/store/sqlite-db";
 import type { itfAppNotice } from "@/shared/ipc-contract";
-import { checkBackupDir, checkPathPair } from "@/shared/path-utils";
+import { checkBackupDir, checkPathPair, replaceRemoteName } from "@/shared/path-utils";
 import { nextRunAfterEdit } from "@/shared/schedule";
 import {
     zJob,
@@ -134,6 +136,17 @@ function f_MapLinkError(e: unknown): unknown {
         );
     }
     return e;
+}
+
+/** 저장 검사 오류에 작업 이름을 붙인다(ZodError는 VALIDATION으로) */
+function f_WithJobName(e: unknown, name: string): unknown {
+    if (!(e instanceof clsAppError || e instanceof z.ZodError)) return e;
+    const p = toErrorPayload(e);
+    return new clsAppError(
+        p.code,
+        `작업 ‘${name}’의 경로를 새 이름으로 바꿀 수 없습니다. ${p.message}`,
+        p.detail,
+    );
 }
 
 /** data 열 → 작업. 그룹은 group_id 열 값이 원본이다. JSON·스키마가 맞지 않으면 null */
@@ -315,6 +328,59 @@ export class clsJobStore {
                     b.lastAutoRunAt === undefined ? job.autoSync.lastAutoRunAt : b.lastAutoRunAt,
             },
         });
+    }
+
+    /**
+     * remote 이름 변경 준비(쓰기 없음): 기본 conf를 쓰고 원본·대상·백업 폴더가 from을 정확히 가리키는 작업의 새 값.
+     * rev +1·updatedAt만 함께 바꾸고 예약 필드(nextRunAt 등)는 그대로 둔다.
+     * 저장 검사를 통과하지 못하면 작업 이름이 든 오류를 던진다.
+     */
+    prepareRemoteRename(from: string, to: string): typJob[] {
+        const now = nowIso();
+        const out: typJob[] = [];
+        for (const job of this.jobs) {
+            if (job.configPathOverride !== null) continue;
+            const source = replaceRemoteName(job.source, from, to);
+            const destination = replaceRemoteName(job.destination, from, to);
+            const backupDir =
+                job.backupDir === null ? null : replaceRemoteName(job.backupDir, from, to);
+            if (source === null && destination === null && backupDir === null) continue;
+            const next: typJob = {
+                ...job,
+                source: source ?? job.source,
+                destination: destination ?? job.destination,
+                backupDir: backupDir ?? job.backupDir,
+                rev: job.rev + 1,
+                updatedAt: now,
+            };
+            try {
+                zJobDraft.parse(f_DraftOf(next));
+                this.assertPaths(next);
+                out.push(zJob.parse(next));
+            } catch (e) {
+                throw f_WithJobName(e, job.name);
+            }
+        }
+        return out;
+    }
+
+    /** 바깥 트랜잭션 안에서 부른다: 준비한 작업 행을 쓴다(제외 패턴 연결·그룹은 건드리지 않음) */
+    writeRemoteRename(jobs: readonly typJob[]): void {
+        for (const job of jobs) {
+            const { changes } = this.db.run(SQL_UPDATE, f_Row(job));
+            if (changes === 0) throw new clsAppError("NOT_FOUND", "작업을 찾을 수 없습니다.");
+        }
+    }
+
+    /** 커밋 뒤 부른다: 캐시만 바꾼다(알림은 notifyChange) */
+    adoptRemoteRename(jobs: readonly typJob[]): void {
+        const byId = new Map(jobs.map((j) => [j.id, j]));
+        this.jobs = this.jobs.map((j) => byId.get(j.id) ?? j);
+    }
+
+    /** 지금 목록으로 onChange를 부른다 */
+    notifyChange(): void {
+        this.opts.onChange?.(this.jobs);
     }
 
     /** 원본·대상(S1~S4a)과, sync면 백업 폴더(INT-003 FR-24)를 검사한다. copy의 백업 폴더 값은 무시한다 */

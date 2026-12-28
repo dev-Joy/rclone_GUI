@@ -72,3 +72,39 @@ export function validateNewRemoteName(
     }
     return null;
 }
+
+/** 숫자로만 된 이름(부호 포함). rclone config는 목록 번호로 해석해 다른 remote를 고를 수 있다 */
+const NUMERIC_NAME = /^[+-]?\d+$/;
+/** 작업·북마크 경로에 쓸 수 있는 글자(path-utils의 remote 이름 규칙에서 공백 제외) */
+const ASCII_NAME = /^[\w.+@-]+$/;
+
+/** 숫자로만 된 remote 이름인지. 앞뒤 공백은 rclone이 입력에서 떼므로 무시한다 */
+export function isNumericRemoteName(name: string): boolean {
+    return NUMERIC_NAME.test(name.trim());
+}
+
+/**
+ * remote 이름 변경(from → to)을 검사한다(INT-20261228-131814 FR-4). 문제가 없으면 null, 있으면 이유.
+ * validateNewRemoteName에 더해 숫자로만 된 이름(옛 이름·새 이름), 대소문자만 바꾸기, ASCII가 아닌 새 이름을 막는다.
+ * from이 existing에 있는지는 보지 않는다(호출부가 확인).
+ */
+export function validateRenameRemoteName(
+    from: string,
+    to: string,
+    existing: readonly string[],
+): string | null {
+    if (isNumericRemoteName(from)) {
+        return "숫자로만 된 이름은 rclone이 목록 번호로 해석할 수 있어 앱에서 바꿀 수 없습니다.";
+    }
+    if (from === to) return "지금 이름과 같습니다. 다른 이름을 입력하세요.";
+    if (from.toLowerCase() === to.toLowerCase()) {
+        return "대소문자만 다른 이름으로는 바꿀 수 없습니다.";
+    }
+    if (isNumericRemoteName(to)) return "숫자로만 된 이름은 쓸 수 없습니다.";
+    const issue = validateNewRemoteName(to, existing);
+    if (issue !== null) return issue;
+    if (!ASCII_NAME.test(to)) {
+        return "작업·북마크에서 쓸 수 있도록 영문·숫자·_ - . + @만 입력하세요.";
+    }
+    return null;
+}

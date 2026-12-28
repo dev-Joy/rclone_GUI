@@ -153,6 +153,21 @@ export function remoteParentOf(p: itfParsedPath): { parent: string; name: string
     };
 }
 
+/** 경로가 가리키는 remote 이름(":" 제외). remote 경로가 아니거나 해석되지 않으면 null */
+export function remoteNameOf(raw: string): string | null {
+    const r = parsePath(raw);
+    return r.ok && r.path.kind === "remote" ? r.path.root.slice(0, -1) : null;
+}
+
+/**
+ * remote 이름이 from과 정확히(대소문자까지) 같을 때만 to로 바꾼 경로를 돌려주고, 아니면 null.
+ * ":" 뒤는 정규화하지 않고 원문 그대로 둔다(`name:/abs`와 `name:rel`은 다른 위치).
+ */
+export function replaceRemoteName(raw: string, from: string, to: string): string | null {
+    if (remoteNameOf(raw) !== from) return null;
+    return to + raw.trim().slice(from.length);
+}
+
 /** 경로 원문을 분류하고 정규화한다. 지원하지 않는 형태는 이유와 함께 거부한다. */
 export function parsePath(raw: string): typParseResult {
     const display = raw.trim();
