@@ -1,7 +1,7 @@
 ---
 id: INT-20261228-131815
 title: 공용 제외 패턴에서 #·;로 시작하는 패턴 허용
-status: planned
+status: done
 priority: P3
 created: 2026-12-28
 updated: 2026-12-28
@@ -53,7 +53,12 @@ updated_at: 2026-12-28T13:18:15+09:00
 - 없음
 
 ## 작업 (Tasks)
-- [ ] T-01 [P1] v4 마이그레이션과 테스트
-- [ ] T-02 [P1] 공용 패턴 검사 완화 (depends: T-01)
-- [ ] T-03 [P2] 화면 안내 정리 (depends: T-02)
-- [ ] T-04 [P2] 테스트·CHANGELOG (depends: T-03)
+- [x] T-01 [P1] v4 마이그레이션과 테스트 (2026-12-28)
+- [x] T-02 [P1] 공용 패턴 검사 완화 (2026-12-28) (depends: T-01)
+- [x] T-03 [P2] 화면 안내 정리 (2026-12-28) (depends: T-02)
+- [x] T-04 [P2] 테스트·CHANGELOG (2026-12-28) (depends: T-03)
+
+## 결과
+- 2026-12-28 완료: 공용 목록에서 `#`·`;` 시작 패턴을 쓸 수 있게 하고 작업 전용 안내를 없앴다. 저장소는 v4로 올리며 기존 패턴과 작업 연결을 유지한다(v4 저장소는 이전 버전 앱에서 열리지 않음).
+- Windows 필수 검사(`check` 91파일 1,597·`format:check`·`test:int` 85·`test:e2e` 34·`build:win`) 통과, 정합성 2-pass 모두 `PASS_WITH_NOTES`(차단 0건). `drive-app.mjs`의 기존 실패 5건은 커밋 뒤 별도 변경으로 고친다.
+- 상세: [result.md](result.md)

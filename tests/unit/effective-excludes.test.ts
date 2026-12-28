@@ -8,6 +8,8 @@ import { resolveEffectiveExcludes } from "@/main/services/effective-excludes";
 const LIB = new Map([
     ["id-b", "b/**"],
     ["id-a", "a/**"],
+    ["id-hash", "#a"],
+    ["id-semi", ";b"],
 ]);
 const lib = { patternsFor: (ids: readonly string[]) => ids.map((id) => LIB.get(id) ?? "") };
 
@@ -34,6 +36,14 @@ describe("resolveEffectiveExcludes", () => {
             lib,
         );
         expect(r.fileContent).toBe("- #a\n- ;b\n-  lead\n- !a\n- a[ ][ ]\n");
+    });
+
+    it("공용에서 온 #·; 시작 패턴도 다른 패턴과 똑같이 쓴다", () => {
+        const r = resolveEffectiveExcludes(
+            { excludes: [], excludePatternIds: ["id-semi", "id-hash"] },
+            lib,
+        );
+        expect(r.fileContent).toBe("- #a\n- ;b\n");
     });
 
     it("해시: 같은 입력은 같고, 공용 패턴 내용·순서·파일 내용이 바뀌면 달라진다", () => {

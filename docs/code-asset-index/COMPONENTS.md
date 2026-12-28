@@ -3,7 +3,7 @@
 - 생성일시: 2026-11-18 16:39:43
 - 감지된 환경: React / TypeScript
 - 스캔 대상 디렉터리: `src/components`, `src/lib`, `src/main/lib`, `src/main/services`, `src/shared`, `src/shared/schemas`, `src/shared/types`
-- 총 인덱싱 자산: 507 건
+- 총 인덱싱 자산: 506 건
 
 > 이 카탈로그는 AI 에이전트와 개발자가 기존 공통 자산을 재사용하고 중복 구현을 방지하기 위한 인덱스입니다.
 > 신규 컴포넌트/함수/훅 작성 전 반드시 아래 목록을 대조하고 적극 재사용하십시오.
@@ -55,7 +55,6 @@
 | `statusLabel` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | statusLabel(status: typCompareStatus, mode: typRunMode) - 상태 라벨. onlyDest: copy "대상만(유지)", sync "대상만(삭제 예정)" |
 | `statusTone` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | statusTone(status: typCompareStatus, mode: typRunMode) - 공통 함수/유틸리티 |
 | `excludeChangeConfirmText` | [`src/lib/exclude-view.ts`](../../src/lib/exclude-view.ts) | excludeChangeConfirmText(kind: typExcludeChangeKind, userCount: number) - 확인 버튼 문구(일어날 일). 예: "패턴 지우고 작업 3개의 비교 결과 버리기" |
-| `jobOnlyCommentLike` | [`src/lib/exclude-view.ts`](../../src/lib/exclude-view.ts) | jobOnlyCommentLike(patterns: readonly string[]) - 이 작업 전용 패턴 중 공용으로 둘 수 없는 줄(#·; 시작) |
 | `missingPatternIds` | [`src/lib/exclude-view.ts`](../../src/lib/exclude-view.ts) | missingPatternIds(...) - 선택한 id 중 라이브러리에 없는 것(편집 중 지워진 패턴) |
 | `togglePatternId` | [`src/lib/exclude-view.ts`](../../src/lib/exclude-view.ts) | togglePatternId(selected: readonly string[], id: string, on: boolean) - 선택 토글. 결과는 정렬한다(저장소가 정렬해 돌려주므로 변경 여부 비교가 맞게) |
 | `resolveDiffView` | [`src/lib/file-diff-view.ts`](../../src/lib/file-diff-view.ts) | resolveDiffView(data: itfFileDiffData) - 응답 데이터를 화면 표시 모델로 바꾼다(분기 문구·안내·행) |

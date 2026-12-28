@@ -134,6 +134,40 @@ describe.skipIf(!HAS_RCLONE)("--filter-from 파일 방식 (실제 rclone, 임시
         expect(existsSync(env.excludeFileDir) ? readdirSync(env.excludeFileDir) : []).toEqual([]);
     });
 
+    it("공용 #recycle/**: 그 폴더 아래만 빼고 비교·sync하며 대상 쪽 파일도 지우지 않는다(INT-20261228-131815 AC-7)", async () => {
+        const src = join(root, "d", "src");
+        const dst = join(root, "d", "dst");
+        writeFile(join(src, "keep.txt"), "k");
+        writeFile(join(src, "#recycle", "src.txt"), "s");
+        writeFile(join(dst, "#recycle", "old.txt"), "o");
+        writeFile(join(dst, "gone.txt"), "g");
+
+        const env = await makeEnv({
+            root,
+            conf,
+            source: src,
+            destination: dst,
+            mode: "sync",
+            excludes: [],
+            libraryPatterns: ["#recycle/**"],
+        });
+        const { summary, planToken } = await env.compare.run(env.job.id);
+        expect(summary).toMatchObject({ sourceFiles: 1, deleteFiles: 1, deleteDirs: 0 });
+
+        const { runId } = await env.runs.start({
+            jobId: env.job.id,
+            dryRun: false,
+            planToken,
+            confirmedDeletes: summary.deleteFiles,
+            confirmedDeleteDirs: summary.deleteDirs,
+            confirmLargeDeletes: true,
+        });
+        const { record } = await env.waitFinished(runId);
+        expect(record.status).toBe("success");
+        expect(Object.keys(snapshotTree(dst)).toSorted()).toEqual(["#recycle/old.txt", "keep.txt"]);
+        expect(existsSync(env.excludeFileDir) ? readdirSync(env.excludeFileDir) : []).toEqual([]);
+    });
+
     it("끝 공백 패턴은 파일에 [ ]로 쓰여 그 이름만 뺀다(AC-10)", async () => {
         const src = join(root, "c", "src");
         const dst = join(root, "c", "dst");

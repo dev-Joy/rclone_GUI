@@ -31,8 +31,3 @@ export function togglePatternId(selected: readonly string[], id: string, on: boo
     else next.delete(id);
     return [...next].toSorted();
 }
-
-/** 이 작업 전용 패턴 중 공용으로 둘 수 없는 줄(#·; 시작) */
-export function jobOnlyCommentLike(patterns: readonly string[]): string[] {
-    return patterns.filter((p) => p.startsWith("#") || p.startsWith(";"));
-}

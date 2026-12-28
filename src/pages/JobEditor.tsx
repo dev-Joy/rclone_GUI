@@ -518,7 +518,6 @@ export default function JobEditor() {
                             defaults={settings?.defaults.excludes}
                             defaultsLabel="설정 기본값 불러오기"
                             error={err("excludes")}
-                            commentNote
                         />
                     </section>
 

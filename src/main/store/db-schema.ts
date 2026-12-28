@@ -132,10 +132,44 @@ const V3: readonly string[] = [
     "CREATE INDEX jobs_group ON jobs (group_id)",
 ];
 
+/**
+ * v4 (INT-20261228-131815): 공용 제외 패턴의 #·; 시작 금지를 푼다(모든 패턴을 "- <패턴>" 줄로 넘겨 주석으로 읽히지 않는다).
+ * 작업 연결이 있으면 패턴 테이블만 다시 만들 수 없어(외래 키 RESTRICT) 연결 테이블도 함께 다시 만든다.
+ * 새 연결 테이블은 임시 이름 exclude_patterns_v4를 가리켜야 하고, 이름을 바꾸면 참조도 따라 바뀐다. 문장 순서를 바꾸지 않는다.
+ */
+const V4: readonly string[] = [
+    `CREATE TABLE exclude_patterns_v4 (
+        id TEXT PRIMARY KEY,
+        pattern TEXT NOT NULL UNIQUE CHECK (
+            length(pattern) BETWEEN 1 AND 512
+            AND instr(pattern, char(10)) = 0
+            AND instr(pattern, char(13)) = 0
+            AND pattern = trim(pattern)
+        ),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    ) STRICT`,
+    `INSERT INTO exclude_patterns_v4 (id, pattern, created_at, updated_at)
+        SELECT id, pattern, created_at, updated_at FROM exclude_patterns`,
+    `CREATE TABLE job_exclude_patterns_v4 (
+        job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+        pattern_id TEXT NOT NULL REFERENCES exclude_patterns_v4 (id) ON DELETE RESTRICT,
+        PRIMARY KEY (job_id, pattern_id)
+    ) STRICT`,
+    `INSERT INTO job_exclude_patterns_v4 (job_id, pattern_id)
+        SELECT job_id, pattern_id FROM job_exclude_patterns`,
+    "DROP TABLE job_exclude_patterns",
+    "DROP TABLE exclude_patterns",
+    "ALTER TABLE exclude_patterns_v4 RENAME TO exclude_patterns",
+    "ALTER TABLE job_exclude_patterns_v4 RENAME TO job_exclude_patterns",
+    "CREATE INDEX job_exclude_patterns_pattern ON job_exclude_patterns (pattern_id)",
+];
+
 export const MIGRATIONS: readonly itfMigration[] = [
     { version: 1, statements: V1 },
     { version: 2, statements: V2 },
     { version: 3, statements: V3 },
+    { version: 4, statements: V4 },
 ];
 
 export const SCHEMA_VERSION: number = MIGRATIONS[MIGRATIONS.length - 1]?.version ?? 0;

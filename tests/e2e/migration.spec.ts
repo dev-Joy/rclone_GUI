@@ -2,7 +2,8 @@
  * 저장소 이전 E2E (INT-002 T-01). 예전 형식(v1 JSON) fixture로 임시 userData를 채운 뒤 앱을 띄워
  * SQLite(rclonegui-store.sqlite)로 옮겨졌는지, 원본이 *.json.migrated로 남는지,
  * 다시 띄워도 중복으로 가져오지 않는지 확인한다.
- * 스키마 v2 저장소(작업 1건)로 시작해 v3으로 올라가며 pre-v3 백업을 남기는지도 본다(INT-008 AC-12).
+ * 스키마 v2 저장소(작업 1건)로 시작해 v4로 올라가며 pre-v3 백업을 남기고
+ * 공용 제외 패턴·작업 연결이 그대로인지도 본다(INT-008 AC-12, INT-20261228-131815 AC-10).
  * 실제 사용자 데이터는 쓰지 않는다.
  *
  * @author dev-Joy 2026-10-29
@@ -41,6 +42,12 @@ interface itfSeedJob {
 
 let root = "";
 
+/** v2 저장소에 넣어 작업에 연결하는 공용 제외 패턴 */
+const SEED_PATTERNS = [
+    { id: "00000000-0000-4000-8000-0000000000a1", pattern: "node_modules/**" },
+    { id: "00000000-0000-4000-8000-0000000000a2", pattern: "*.tmp" },
+] as const;
+
 /** 예전 JSON fixture의 첫 작업(스키마 zJob을 통과하는 값). data 열에 그대로 넣는다 */
 function f_SeedJob(): itfSeedJob {
     const parsed = JSON.parse(readFileSync(join(FIXTURES, "jobs.json"), "utf8")) as {
@@ -52,19 +59,49 @@ function f_SeedJob(): itfSeedJob {
 }
 
 /**
- * 앱이 만든 v3 저장소를 v2로 되돌린다. v3은 groups 표·jobs.group_id 열·색인만 더하므로
- * 그 셋을 지우고 user_version을 2로 낮추면 v2와 같은 구조가 된다. 작업 1건을 넣고 닫는다.
+ * 앱이 만든 v4 저장소를 v2로 되돌린다. v4가 다시 만든 제외 패턴·연결 표를 v2 정의(#·; 시작 금지 CHECK)로 바꾸고,
+ * v3이 더한 groups 표·jobs.group_id 열·색인을 지운다. 작업 1건과 그 작업에 연결한 패턴을 넣고 닫는다
+ * (연결이 없으면 외래 키 때문에 생기는 이관 실패를 놓친다).
  * 임시 userData 안 파일만 건드린다.
  */
 function f_DowngradeToV2(file: string, seed: itfSeedJob): void {
     const db = new DatabaseSync(file);
     try {
+        db.exec("DROP TABLE job_exclude_patterns");
+        db.exec("DROP TABLE exclude_patterns");
+        db.exec(`CREATE TABLE exclude_patterns (
+            id TEXT PRIMARY KEY,
+            pattern TEXT NOT NULL UNIQUE CHECK (
+                length(pattern) BETWEEN 1 AND 512
+                AND instr(pattern, char(10)) = 0
+                AND instr(pattern, char(13)) = 0
+                AND substr(pattern, 1, 1) NOT IN ('#', ';')
+                AND pattern = trim(pattern)
+            ),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        ) STRICT`);
+        db.exec(`CREATE TABLE job_exclude_patterns (
+            job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+            pattern_id TEXT NOT NULL REFERENCES exclude_patterns (id) ON DELETE RESTRICT,
+            PRIMARY KEY (job_id, pattern_id)
+        ) STRICT`);
+        db.exec("CREATE INDEX job_exclude_patterns_pattern ON job_exclude_patterns (pattern_id)");
         db.exec("DROP INDEX jobs_group");
         db.exec("ALTER TABLE jobs DROP COLUMN group_id");
         db.exec("DROP TABLE groups");
         db.prepare(
             "INSERT INTO jobs (id, name, rev, created_at, updated_at, data) VALUES (?, ?, ?, ?, ?, ?)",
         ).run(seed.id, seed.name, seed.rev, seed.createdAt, seed.updatedAt, JSON.stringify(seed));
+        for (const p of SEED_PATTERNS) {
+            db.prepare(
+                "INSERT INTO exclude_patterns (id, pattern, created_at, updated_at) VALUES (?, ?, ?, ?)",
+            ).run(p.id, p.pattern, seed.createdAt, seed.updatedAt);
+            db.prepare("INSERT INTO job_exclude_patterns (job_id, pattern_id) VALUES (?, ?)").run(
+                seed.id,
+                p.id,
+            );
+        }
         db.exec("PRAGMA user_version = 2");
         // WAL을 본 파일로 합쳐 둔다(앱이 열 때 다시 WAL로 바꾼다)
         db.exec("PRAGMA journal_mode = DELETE");
@@ -79,6 +116,20 @@ function f_UserVersion(file: string): number {
     try {
         const row = db.prepare("PRAGMA user_version").get();
         return Number(row?.user_version ?? 0);
+    } finally {
+        db.close();
+    }
+}
+
+/** 공용 제외 패턴 수·작업 연결 수·외래 키 위반 수. 앱을 닫은 뒤에 읽는다 */
+function f_ExcludeState(file: string): { patterns: number; links: number; violations: number } {
+    const db = new DatabaseSync(file);
+    try {
+        return {
+            patterns: db.prepare("SELECT id FROM exclude_patterns").all().length,
+            links: db.prepare("SELECT job_id FROM job_exclude_patterns").all().length,
+            violations: db.prepare("PRAGMA foreign_key_check").all().length,
+        };
     } finally {
         db.close();
     }
@@ -161,20 +212,20 @@ test("다시 띄워도 중복으로 가져오지 않는다", async () => {
     }
 });
 
-test("v2 저장소를 v3으로 올리고 변경 전 backup(pre-v3)을 남긴다", async () => {
+test("v2 저장소를 v4로 올리고 변경 전 backup(pre-v3)을 남긴다", async () => {
     // 앞 테스트의 root와 섞이지 않게 이 테스트만 임시 폴더를 새로 쓴다
     const seedRoot = mkdtempSync(join(tmpdir(), "rclonegui-e2e-migrate-v2-"));
     const { userData } = preparePaths(seedRoot);
     const dbFile = join(userData, "rclonegui-store.sqlite");
     const seed = f_SeedJob();
     try {
-        // 1) 앱으로 v3 저장소를 만든 뒤 v2로 되돌려 둔다
+        // 1) 앱으로 v4 저장소를 만든 뒤 v2로 되돌려 둔다
         const created = await launchApp({ root: seedRoot });
         await waitForApp(created.page);
         await created.close({ keepFiles: true });
         f_DowngradeToV2(dbFile, seed);
 
-        // 2) 다시 띄우면 v2 → v3으로 올리고, 변경 전 백업을 남기며, 작업을 그대로 읽는다
+        // 2) 다시 띄우면 v2 → v4로 올리고, 변경 전 백업을 남기며, 작업을 그대로 읽는다
         const harness = await launchApp({ root: seedRoot });
         try {
             const { page, paths } = harness;
@@ -191,7 +242,12 @@ test("v2 저장소를 v3으로 올리고 변경 전 backup(pre-v3)을 남긴다"
             await harness.close({ keepFiles: true });
         }
 
-        expect(f_UserVersion(dbFile)).toBe(3);
+        expect(f_UserVersion(dbFile)).toBe(4);
+        expect(f_ExcludeState(dbFile)).toEqual({
+            patterns: SEED_PATTERNS.length,
+            links: SEED_PATTERNS.length,
+            violations: 0,
+        });
     } finally {
         rmSync(seedRoot, { recursive: true, force: true });
     }

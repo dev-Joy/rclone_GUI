@@ -1,5 +1,5 @@
 # Spec: 공용 제외 패턴에서 #·;로 시작하는 패턴 허용
-- Intent: [INT-20261228-131815](intent.md) | Status: planned | 작성일: 2026-12-28
+- Intent: [INT-20261228-131815](intent.md) | Status: done | 작성일: 2026-12-28
 - Intent updated_at: 2026-12-28T13:18:15+09:00
 
 ## 1. 개요

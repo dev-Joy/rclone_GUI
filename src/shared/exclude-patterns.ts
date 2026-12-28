@@ -26,8 +26,6 @@ export function libraryPatternIssue(p: string): string | null {
         return `패턴은 ${EXCLUDE_PATTERN_MAX_LEN}자까지 쓸 수 있습니다.`;
     if (CONTROL_RE.test(p)) return "제어문자(줄바꿈·탭 포함)는 쓸 수 없습니다.";
     if (p !== p.trim()) return "패턴 앞뒤에 공백을 둘 수 없습니다.";
-    if (p.startsWith("#") || p.startsWith(";"))
-        return "공용 패턴은 #·;로 시작할 수 없습니다. 이 작업 전용 패턴으로 쓰세요.";
     return null;
 }
 

@@ -1,6 +1,6 @@
 /**
  * 공용 제외 패턴 E2E (INT-002 T-03). 임시 userData로 앱을 띄워 두 작업이 같은 공용 패턴을 고르고
- * (중복 추가는 기존 패턴 선택), #로 시작하는 패턴은 공용으로 막히며 작업 전용으로는 안내만 보이는지,
+ * (중복 추가는 기존 패턴 선택), #로 시작하는 패턴도 공용으로 추가되고 작업 전용에 써도 안내가 없는지,
  * 쓰는 작업을 보여 주는 확인 창을 거쳐 지우면 두 작업에서 빠지는지 확인한다. rclone은 쓰지 않는다.
  * 공용 패턴 고르기는 작업 편집 모달 안에서만 보이므로 저장할 때마다 편집 모달을 다시 연다.
  *
@@ -66,19 +66,17 @@ test("공용 제외 패턴: 두 작업이 함께 쓰고, 확인 창을 거쳐 �
         await expect(library.getByRole("checkbox", { name: "*.bak" })).toBeChecked();
         await f_Save(page);
 
-        // #로 시작하는 패턴은 공용으로 막는다
+        // #로 시작하는 패턴도 공용으로 추가되고 바로 선택된다
         await openJob(page, "공용 A");
         await library.locator("#job-exclude-library-new").fill("#주석");
         await library.getByRole("button", { name: "공용 패턴 추가" }).click();
-        await expect(library.getByRole("alert")).toContainText(
-            "공용 패턴은 #·;로 시작할 수 없습니다",
-        );
+        await expect(library.locator("legend")).toHaveText("공용 제외 패턴 (2개 선택)");
+        await expect(library.getByRole("checkbox", { name: "#주석" })).toBeChecked();
 
-        // 작업 전용에는 쓸 수 있고 안내만 보인다
+        // 작업 전용에 써도 안내가 없다
         await page.locator("#job-excludes").fill("#keep\nlogs/**");
-        await expect(
-            page.getByText(/#·;로 시작하는 줄 1개는 다른 작업과 공유할 수 없어/),
-        ).toBeVisible();
+        await expect(jobEditor(page).getByText("이 작업에만 쓰는 제외 패턴 (2개)")).toBeVisible();
+        await expect(page.getByText(/이 작업 전용으로만 적용됩니다/)).toHaveCount(0);
         // 되돌릴 수단이 없으므로 변경을 버리고 편집을 닫는다
         await jobEditor(page).getByRole("button", { name: "취소", exact: true }).click();
         const discard = page.getByRole("dialog", { name: "저장하지 않은 변경이 있습니다" });

@@ -46,15 +46,24 @@ describe("clsExcludeStore", () => {
         expect(reloaded.load().map((p) => p.pattern)).toEqual(["A", "a", "b/**"]);
     });
 
-    it("create: #·;·제어문자는 VALIDATION", () => {
+    it("create: 제어문자·빈 값은 VALIDATION", () => {
         const store = new clsExcludeStore({ db: f_Db() });
         store.load();
-        for (const bad of ["#a", ";a", "a\tb", ""]) {
+        for (const bad of ["a\tb", ""]) {
             expect(() => store.create(bad)).toThrow(
                 expect.objectContaining({ code: "VALIDATION" }),
             );
         }
         expect(store.list()).toEqual([]);
+    });
+
+    it("create·update: #·;로 시작하는 패턴도 저장한다", () => {
+        const store = new clsExcludeStore({ db: f_Db() });
+        store.load();
+        expect(store.create("#a")).toMatchObject({ created: true, item: { pattern: "#a" } });
+        const b = store.create("b").item;
+        expect(store.update(b.id, ";a").pattern).toBe(";a");
+        expect(store.list().map((p) => p.pattern)).toEqual(["#a", ";a"]);
     });
 
     it("update: 다른 행과 같으면 VALIDATION, 없는 id는 NOT_FOUND", () => {

@@ -259,6 +259,7 @@
 - (2026-11-17) 설정 모달(dialog)을 열면 위쪽 가운데 토스트가 dialog top layer에 가려짐 → `ZBCToast`를 popover로 띄우고 dialog가 열리고 닫힐 때 다시 올림(설정 모달은 바깥 클릭으로 닫지 않음) [TASK_033 해결]
 - (2026-11-17) 확인 모달(dialog 안 dialog)을 닫으면 close 이벤트가 조부모까지 버블링해 부모 모달까지 닫힘 → `ZBCModal`이 `e.target === e.currentTarget`일 때만 onClose를 부르도록 수정 [TASK_033 해결]
 - (2026-11-17) `drive-app` 확인 도구의 어서션이 Phase 1~3 UI 변경(그룹 머리글·트리/평면 토글·파일 줄 메뉴)을 따라가지 못해 실패 → 어서션을 새 화면 구조에 맞춘 뒤 113건 통과 [TASK_033 해결]
+- (2026-12-28) `drive-app` 확인 도구가 5건 실패(exit 1). 변경 전 HEAD(9646203)에서도 같은 5건이 실패하는 기존 문제 — 복제가 편집 모달 저장 방식으로 바뀐 것(1b6420d)과 copy 단추 문구가 "복사: "로 바뀐 것(e1fe564)을 스크립트가 따라가지 못함 [미해결, TASK_043에서 확인]
 
 [TASK_024] : (2026-11-03) INT-004 작은 파일이 많은 실행에서도 믿을 수 있는 남은 시간 표시 (관련 Intent: INT-004, T-01~T-03)
 - fixture(T-01): 2026-11-03 중단 실행 로그 2,302초·667/1,815에서 stats만 남기고 `msg`·`transferring[].name`·`srcFs`/`dstFs`를 가려 `drive-small-files-progress-partial.stderr.txt`(486줄). 테스트 remote에 작은 파일 200개 + 30MB 1개를 copy해 492.9초·201/201·오류 0으로 끝낸 로그를 같은 방식으로 가리고 30초 뒤 5초 간격으로 줄여 `drive-small-files-progress.stderr.txt`(124줄). 두 파일 모두 remote 이름·사용자 경로·원래 파일 이름 0건 확인
@@ -399,3 +400,12 @@
 - 검증(Windows): `check`(91파일 1,591)·`format:check`(411파일)·`test:e2e`(34 통과, 건너뜀 0, 콘솔 오류 0)·`build:win`(0.1.94) 통과. `test:int`는 main·파서·빌더 변경이 없어 생략.
 - 알려진 점: 서로 다른 한자 약 2만 종이 있는 파일은 첫 열기가 약 2.3초 늦다(비차단). ASCII 한 줄이 약 100만 자를 넘으면 본문 글자가 그려지지 않는다(변경 전부터 있던 문제, 원인 미확인).
 - 게이트: 조건부-실행 / 근거: 저위험 ①·③ 미충족 / 방식: 1-pass / 미검증: 해당 없음 — PASS_WITH_NOTES(수정 필요 0건, 비차단 NOTE 5건)
+
+[TASK_043] : (2026-12-28) [INT-20261228-131815 공용 제외 패턴에서 #·;로 시작하는 패턴 허용] (관련 Intent: INT-20261228-131815, T-01~T-04)
+- DB v4: `exclude_patterns` CHECK에서 `#`·`;` 시작 금지만 뺐다. v2 방식(패턴 테이블만 재생성)은 작업 연결이 있으면 외래 키 오류로 실패해, 연결 테이블 `job_exclude_patterns`까지 함께 재생성해 연결을 유지한다.
+- 검사·화면: `libraryPatternIssue`의 `#`·`;` 거부를 없애고, 작업 전용 입력란의 "이 작업 전용으로만 적용됩니다" 안내와 `jobOnlyCommentLike`·`commentNote`를 지웠다.
+- 동작 변화: v4로 올린 저장소는 이전 버전 앱에서 열리지 않는다.
+- 테스트·문서: 단위·통합·E2E 테스트와 `drive-app.mjs`를 허용 기준·v4로 고쳤다. `README.md`·`MVP_SPEC.md`·`rclone-notes.md`·`COMPONENTS.md`·`CHANGELOG.md` 갱신.
+- 검증(Windows): `check`(91파일 1,597)·`format:check`(411파일)·`test:int`(85 pass/19 skip, 공용 `#recycle/**` 실제 rclone 확인 포함)·`test:e2e`(34 통과, 건너뜀 0, 콘솔 오류 0)·`build:win`(0.1.98) 통과. `smoke:installer`는 실행하지 않음.
+- 알려진 점: `drive-app.mjs`는 5건 실패(exit 1). 변경 전 HEAD(9646203)에서도 같은 5건이 실패하는 기존 문제이고 이번 변경 관련 단언은 통과했다(Errors 섹션에 미해결로 기록).
+- 게이트: 필수(하드) / 근거: ① Tier 3, ③ 마이그레이션 / 방식: 2-pass / 미검증: 해당 없음 — 두 번 모두 PASS_WITH_NOTES(차단 0건)

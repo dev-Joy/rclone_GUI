@@ -95,7 +95,7 @@ INT-002(`docs/intent/done/INT-002-scheduler-sqlite-ux/`)로 바뀐 항목이다.
 
 | 항목 | 이 문서 | 실제 구현 |
 | :--- | :--- | :--- |
-| 저장소 (§5.6) | JSON 파일 | SQLite `rclonegui-store.sqlite`(`node:sqlite`, `src/main/store/sqlite-db.ts`만 import). v2에서 `exclude_patterns`(CHECK: `#`·`;` 시작 금지)·`job_exclude_patterns`(패턴 RESTRICT, 작업 CASCADE) 추가. v1의 `schedules` 테이블은 쓰지 않고 예약은 `jobs.data.autoSync`에 둔다(spec Q8) |
+| 저장소 (§5.6) | JSON 파일 | SQLite `rclonegui-store.sqlite`(`node:sqlite`, `src/main/store/sqlite-db.ts`만 import). v2에서 `exclude_patterns`·`job_exclude_patterns`(패턴 RESTRICT, 작업 CASCADE) 추가. v2 CHECK의 `#`·`;` 시작 금지는 v4에서 없앴다(INT-20261228-131815). v1의 `schedules` 테이블은 쓰지 않고 예약은 `jobs.data.autoSync`에 둔다(spec Q8) |
 | 제외 패턴 (§5.2) | 작업별 `excludes`(최대 100개, 각 512자) | 공용 라이브러리 + 작업 전용. 합계 500개. IPC `excludes:list/create/update/delete`, 수정·삭제는 사용 작업 확인(`CONFIRM_REQUIRED`). 패턴이 하나라도 있으면 실행마다 `--filter-from` 임시 파일 하나로 넘긴다(모든 줄 `- <패턴>`, 끝 공백 문자는 `[<문자>]`, UTF-8 BOM 없음·LF·`wx`, 실행 뒤·시작 시 정리, `%APPDATA%\rcloneGUI\exclude-files\`). 계획 토큰에 패턴·파일 내용 스냅샷 해시 |
 | 길이 한도 | - | 경로 4096자(spec Q1), 패턴 512자, 작업 전용 100개·합계 500개, 실행 전 명령 길이 검사(`WIN_CMDLINE_MAX`) |
 | 리모트 북마크 | - | `remotes` 테이블(remote 이름 + 기준 경로 + 별칭), IPC `remotes:list/create/update/delete/test`·`rclone:listDir`. 탐색 인자 `lsjson --max-depth 1 --dirs-only --ask-password=false`(허용 명령은 늘리지 않음). 탐색·테스트는 전역 1개, 같은 remote를 비교·실행 중이면 `BUSY`. rclone.conf는 쓰지 않음 |
@@ -184,13 +184,13 @@ INT-006(spec FR-1~FR-26, AC-1~AC-16)로 rclone.conf의 remote 설정을 앱에�
 
 ### 구현 반영 (INT-008 Phase 2·3 — 비교 트리·파일 줄 메뉴·작업 그룹, 2026-11-17)
 
-INT-008 Phase 2(비교 목록 트리·파일 줄 메뉴)와 Phase 3(작업 그룹·저장 구조 v3). 화면 구조는 §13.1·§13.2와 같고, 실행·비교·삭제 확인 흐름과 안전 게이트는 바뀌지 않는다.
+INT-008 Phase 2(비교 목록 트리·파일 줄 메뉴)와 Phase 3(작업 그룹·저장 구조 v3, 이후 v4에서 공용 제외 패턴의 `#`·`;` 시작 금지를 풂). 화면 구조는 §13.1·§13.2와 같고, 실행·비교·삭제 확인 흐름과 안전 게이트는 바뀌지 않는다.
 
 | 항목 | 이전 | 실제 구현 |
 | :--- | :--- | :--- |
 | 비교 목록 보기 | 6열 평면 표 하나 | `CompareToolbar` 오른쪽 `트리 \| 평면` 토글(기본은 지금까지의 평면)과 트리일 때 `모두 펼치기`·`모두 접기`. `src/lib/compare-tree.ts`(순수 함수)가 `/` 구분 경로로 폴더 행을 만들고 폴더마다 하위 파일 수·변경 수를 센다. `CompareTree`·`CompareRow`·`CompareHead`가 접힌 폴더의 하위를 뺀 1차원 행 목록을 가상화(`useVirtualRows`)로 그려 1만 행도 보이는 행만 그린다. 필터·정렬·작업·결과가 바뀌면 트리는 다시 접힌다 |
 | 파일 줄 메뉴 | 없음(경로 복사 수단 없음) | 파일 행 우클릭·키보드 메뉴 키(Shift+F10)로 `FileRowMenu`의 `경로 복사`를 연다. 복사 값은 원본 기준 상대 경로(`entry.path`)이며 `app:copyText`로 클립보드에만 넣는다. Escape·바깥 클릭으로 닫히고 rclone은 실행하지 않는다. `이번 동기화에서 빼기`는 가져오지 않는다 |
-| 작업 그룹 | 평평한 목록만 | 저장 구조 v3: `groups` 표(이름·position·시각)+`jobs.group_id` 열(`ON DELETE SET NULL`). v1·v2 데이터는 `PRAGMA user_version` 마이그레이션으로 자동 이관하며 바꾸기 전 `db-backups\`에 `pre-v3` 백업을 남기고, 더 낮은 버전 앱은 더 새 데이터를 거부한다(기존 규칙 유지). IPC `groups:list`·`groups:save`·`groups:delete`·`jobs:setGroup`과 `groups:changed` 이벤트. 목록은 그룹 머리글(이름·작업 수·접기)과 `그룹 없음` 묶음으로 보이고 그룹이 없으면 평평한 목록이다. 하단 `+ 새 그룹`, 머리글에서 이름 바꾸기·지우기(지워도 작업은 `그룹 없음`으로 남음), 접힘 상태는 세션 안에서만 유지한다. 작업 편집 모달의 `그룹` select로 지정하고, 그룹 지정은 작업 rev를 올리지 않아 비교 계획이 무효가 되지 않는다 |
+| 작업 그룹 | 평평한 목록만 | 저장 구조 v3: `groups` 표(이름·position·시각)+`jobs.group_id` 열(`ON DELETE SET NULL`). v1·v2 데이터는 `PRAGMA user_version` 마이그레이션으로 자동 이관하며 바꾸기 전 `db-backups\`에 `pre-v3` 백업을 남기고, 더 낮은 버전 앱은 더 새 데이터를 거부한다(기존 규칙 유지). 이후 v4에서 공용 제외 패턴 표만 바뀌었고(그룹은 그대로) v3에서 올리면 `pre-v4` 백업이 남는다. IPC `groups:list`·`groups:save`·`groups:delete`·`jobs:setGroup`과 `groups:changed` 이벤트. 목록은 그룹 머리글(이름·작업 수·접기)과 `그룹 없음` 묶음으로 보이고 그룹이 없으면 평평한 목록이다. 하단 `+ 새 그룹`, 머리글에서 이름 바꾸기·지우기(지워도 작업은 `그룹 없음`으로 남음), 접힘 상태는 세션 안에서만 유지한다. 작업 편집 모달의 `그룹` select로 지정하고, 그룹 지정은 작업 rev를 올리지 않아 비교 계획이 무효가 되지 않는다 |
 | 테스트 | - | `compare-tree` 단위 테스트(폴더 집계·접힘·대소문자 구분), 그룹 저장소·v2→v3 이관과 `pre-v3` 백업 단위 테스트, E2E(트리 토글·모두 펼치기/접기·경로 복사 메뉴·그룹 만들기/이름 바꾸기/지우기·편집 모달 그룹 select·그룹만 바꾼 뒤 비교 계획 유지). Windows `pnpm run check`(단위 1,371)·`format:check`·`test:e2e` 21(콘솔 오류 0)·`build:win` 통과, `drive-app` 113건 통과. 안전 3파일(`run-service`·`plan-token`·`command-builder`) diff 0줄, 의존성 변경 없음 |
 
 ### 구현 반영 (INT-009 — 비교 결과 파일 내용 diff, 2026-11-17)

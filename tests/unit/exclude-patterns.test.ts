@@ -15,8 +15,6 @@ import { zExcludeCreateInput } from "@/shared/schemas/excludes";
 describe("공용 패턴 검사", () => {
     it.each([
         ["", "입력"],
-        ["#a", "공용"],
-        [";a", "공용"],
         ["a\nb", "제어문자"],
         ["a\tb", "제어문자"],
         [" a", "공백"],
@@ -28,9 +26,11 @@ describe("공용 패턴 검사", () => {
     it("보통 패턴은 통과, 입력은 앞뒤 공백만 지운다", () => {
         expect(libraryPatternIssue("node_modules/**")).toBeNull();
         expect(libraryPatternIssue("a".repeat(512))).toBeNull();
+        expect(libraryPatternIssue("#a")).toBeNull();
+        expect(libraryPatternIssue(";a")).toBeNull();
         expect(normalizeExcludePattern("  *.tmp  ")).toBe("*.tmp");
         expect(zExcludeCreateInput.parse({ pattern: "  *.tmp " })).toEqual({ pattern: "*.tmp" });
-        expect(zExcludeCreateInput.safeParse({ pattern: "  #a" }).success).toBe(false);
+        expect(zExcludeCreateInput.parse({ pattern: "  #a" })).toEqual({ pattern: "#a" });
         expect(zExcludeCreateInput.safeParse({ pattern: "   " }).success).toBe(false);
     });
 });

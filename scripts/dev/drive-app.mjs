@@ -1,7 +1,7 @@
 /**
  * 빌드본(out/) 스모크 확인. 임시 userData로 앱을 두 번 띄워 원격 디버깅(CDP)으로 화면을 조작한다.
- * 0단계: 임시 userData에 v1 저장소(빈 DB, user_version 1)를 만들어 두고, 1회차 시작 때 v3로 올라가는지 본다
- *        (pre-v2 백업·연결 테이블·그룹 표). 공용 제외 패턴 IPC(추가·중복·#거부·삭제)도 1회차에서 확인한다.
+ * 0단계: 임시 userData에 v1 저장소(빈 DB, user_version 1)를 만들어 두고, 1회차 시작 때 v4로 올라가는지 본다
+ *        (pre-v2 백업·연결 테이블·그룹 표). 공용 제외 패턴 IPC(추가·중복·#시작 허용·삭제)도 1회차에서 확인한다.
  * 1회차: 창 표시, window.rclonegui 확인, 작업 저장, 차단 경로 거부, 설정 변경,
  *        rclone 감지·경로 확인·WSL 목록·외부 링크 거부(설정 파일은 임시 rclone.conf),
  *        작업 화면(새 작업·저장 차단·저장·변경 확인·복제·삭제·remote 선택·접근 확인: 편집은 header의 ‘편집’ 모달)과
@@ -169,7 +169,7 @@ function f_ReadRunRecord(userData, runId) {
 }
 
 /**
- * v1 저장소를 만든다(db-schema.ts의 V1과 같은 테이블, user_version 1). 시작 때 최신(v3)으로 올라가는지 확인하는 용도
+ * v1 저장소를 만든다(db-schema.ts의 V1과 같은 테이블, user_version 1). 시작 때 최신(v4)으로 올라가는지 확인하는 용도
  */
 function f_SeedV1Db(userData) {
     const db = new DatabaseSync(join(userData, "rclonegui-store.sqlite"));
@@ -1369,30 +1369,36 @@ try {
             `window.rclonegui.scheduler.getState().then((r) => r.data?.paused === true)`,
         )) && (await ui.until(`document.body.innerText.includes("자동 실행 일시정지됨")`)),
     );
-    // 공용 제외 패턴 IPC: 추가 → 같은 패턴은 기존 행 → #시작 거부 → 쓰는 작업 없이 삭제
+    // 공용 제외 패턴 IPC: 추가 → 같은 패턴은 기존 행 → #시작 허용 → 쓰는 작업 없이 삭제
     const exA = await a.evaluate(`window.rclonegui.excludes.create("  smoke-tmp/**  ")`);
     const exB = await a.evaluate(`window.rclonegui.excludes.create("smoke-tmp/**")`);
-    const exBad = await a.evaluate(`window.rclonegui.excludes.create("#주석")`);
+    const exHash = await a.evaluate(`window.rclonegui.excludes.create("#주석")`);
     f_Check(
-        "excludes:create 공백 정리·중복은 기존 패턴(created:false)·#시작 거부",
+        "excludes:create 공백 정리·중복은 기존 패턴(created:false)·#시작 허용",
         exA.ok &&
             exA.data.created === true &&
             exA.data.item.pattern === "smoke-tmp/**" &&
             exB.ok &&
             exB.data.created === false &&
             exB.data.item.id === exA.data.item.id &&
-            !exBad.ok &&
-            exBad.error.code === "VALIDATION",
+            exHash.ok &&
+            exHash.data.created === true &&
+            exHash.data.item.pattern === "#주석",
     );
     const exDel = exA.ok
         ? await a.evaluate(
               `window.rclonegui.excludes.remove({ id: ${JSON.stringify(exA.data.item.id)}, confirmedJobIds: [] })`,
           )
         : { ok: false };
+    const exHashDel = exHash.ok
+        ? await a.evaluate(
+              `window.rclonegui.excludes.remove({ id: ${JSON.stringify(exHash.data.item.id)}, confirmedJobIds: [] })`,
+          )
+        : { ok: false };
     const exList = await a.evaluate("window.rclonegui.excludes.list()");
     f_Check(
         "excludes:delete(쓰는 작업 없음) → 목록에서 빠짐",
-        exDel.ok && exList.ok && exList.data.length === 0,
+        exDel.ok && exHashDel.ok && exList.ok && exList.data.length === 0,
     );
     const errors1 = [...a.consoleErrors];
     let errorsB = [];
@@ -1403,8 +1409,8 @@ try {
         ? readdirSync(join(userData, "db-backups"))
         : [];
     f_Check(
-        "v1 저장소 → v3(연결 테이블·그룹 표)·pre-v2 백업",
-        schema.version === 3 &&
+        "v1 저장소 → v4(연결 테이블·그룹 표)·pre-v2 백업",
+        schema.version === 4 &&
             schema.hasLinks &&
             schema.hasGroups &&
             backups.some((n) => /^rclonegui-store-pre-v2-\d{8}-\d{6}\.sqlite$/.test(n)),

@@ -2,12 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // ========== Internal imports ==========
-import {
-    excludeChangeConfirmText,
-    jobOnlyCommentLike,
-    missingPatternIds,
-    togglePatternId,
-} from "@/lib/exclude-view";
+import { excludeChangeConfirmText, missingPatternIds, togglePatternId } from "@/lib/exclude-view";
 
 describe("exclude-view", () => {
     it("확인 버튼 문구는 일어날 일", () => {
@@ -20,12 +15,11 @@ describe("exclude-view", () => {
         expect(excludeChangeConfirmText("delete", 0)).toBe("패턴 지우기");
     });
 
-    it("지워진 id 찾기·토글(정렬)·#;; 줄", () => {
+    it("지워진 id 찾기·토글(정렬)", () => {
         const at = "2026-10-29T00:00:00.000Z";
         const items = [{ id: "b", pattern: "x", createdAt: at, updatedAt: at, usedBy: [] }];
         expect(missingPatternIds(["a", "b"], items)).toEqual(["a"]);
         expect(togglePatternId(["c", "a"], "b", true)).toEqual(["a", "b", "c"]);
         expect(togglePatternId(["a", "b"], "a", false)).toEqual(["b"]);
-        expect(jobOnlyCommentLike(["#a", "b", ";c", " #d"])).toEqual(["#a", ";c"]);
     });
 });

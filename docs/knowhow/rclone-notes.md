@@ -114,7 +114,7 @@
 ### 18. `--exclude-from` 파일의 `#`·`;` 줄은 주석, `\#`는 이스케이프, 빈 줄은 무시, 줄 앞뒤 공백은 지운다
 - 명령: 임시 폴더(`#a`, `;a`, `a`, ` b `, `c`, `한글.txt`, `{p,q}`, `x/y`)에 `lsjson --recursive --files-only --no-mimetype --ask-password=false --config <conf> --exclude-from <파일> -- <폴더>` (fixture `excl-comment-file`·`excl-comment-arg`·`excl-escape-file`·`excl-blank-lines`·`excl-spaces`)
 - 결과: 파일 내용 `#a\n;a\n` → 아무것도 빠지지 않음(둘 다 주석). 같은 패턴을 인자 `--exclude "#a" --exclude ";a"`로 주면 두 파일이 빠진다. 파일의 `\#a`는 `#a`를 뺀다. 빈 줄은 무시된다. 파일 줄 `  a  `는 `a`를 뺀다(줄 앞뒤 공백을 지움). 모두 exit 0.
-- 영향: 라이브러리 패턴은 `#`·`;` 시작과 앞뒤 공백을 막는다(DB CHECK + zod). **INT-007부터는 작업 전용 패턴도 모두 `--filter-from` 파일의 `- <패턴>` 줄로 넘기므로 이 제한에 걸리는 패턴을 인자로 따로 보내지 않는다**(#47·#55). 공용 라이브러리의 `#`·`;` 시작 금지는 유지하되 문구에서 "주석으로 읽힘"을 뺐다.
+- 영향: 라이브러리 패턴은 앞뒤 공백을 막는다(DB CHECK + zod). **INT-007부터는 작업 전용 패턴도 모두 `--filter-from` 파일의 `- <패턴>` 줄로 넘기므로 이 제한에 걸리는 패턴을 인자로 따로 보내지 않는다**(#47·#55). 그래서 공용 라이브러리의 `#`·`;` 시작 금지도 없앴다(INT-20261228-131815, 저장 구조 v4).
 
 ### 19. BOM이 있으면 첫 패턴이 깨진다, CRLF는 문제없다
 - 명령: 같은 폴더에 `--exclude-from`으로 `﻿a\nc\n`(fixture `excl-bom`)과 `a\r\nc\r\n`(fixture `excl-crlf`)
