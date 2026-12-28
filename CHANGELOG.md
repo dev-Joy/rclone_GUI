@@ -2,6 +2,13 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.104] - 2026-12-28
+
+### Added
+
+- 설정의 remote 목록에서 remote 이름 변경: 작업·북마크의 이름도 함께 바꾸고 실패하면 되돌림(rclone 1.65.0~1.75.1)
+- 새 이름을 이미 가리키던 끊긴 작업·북마크는 목록을 보고 따로 동의해야 연결
+
 ## [0.1.103] - 2026-12-28
 
 ### Added

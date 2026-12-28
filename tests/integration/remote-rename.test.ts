@@ -8,7 +8,7 @@
 
 // ========== External imports ==========
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -23,7 +23,7 @@ import { clsRemoteStore } from "@/main/store/remote-store";
 import { createDefaultSettings, createJobDraft } from "@/shared/defaults";
 import type { typJobDraft } from "@/shared/schemas/job";
 import type { typRemoteConfigRenameInput } from "@/shared/schemas/remote-config";
-import { HAS_RCLONE, makeRoot } from "./run-harness";
+import { HAS_RCLONE, makeEnv, makeRoot } from "./run-harness";
 
 const { root } = makeRoot("rclonegui-remote-rename-");
 const FAKE_SECRET = "fake-secret-mark";
@@ -109,6 +109,7 @@ async function f_Make() {
         jobs,
         bookmarks,
         features: { clearFeatures: () => undefined },
+        compare: { invalidateAll: () => undefined },
         logger,
         renameSession: session,
     });
@@ -270,5 +271,53 @@ describe.skipIf(!HAS_RCLONE)("remote 이름 변경 (실제 rclone, 임시 설정
         await h.service.rename({ ...input, confirmedDanglingJobIds: [dangling.id] });
         expect((await h.rcloneEnv.detect()).remotes).toContain("new-a");
         expect(h.jobs.get(dangling.id)).toEqual(dangling);
+    });
+
+    it("동의한 끊긴 작업은 이름을 바꾸기 전의 비교 토큰으로 실행할 수 없다", async () => {
+        const dir = join(root, "stale-plan");
+        const conf = join(dir, "rclone.conf");
+        for (const d of ["first/sub", "second/sub", "dst"]) {
+            mkdirSync(join(dir, d), { recursive: true });
+        }
+        writeFileSync(join(dir, "first/sub", "a.txt"), "first");
+        writeFileSync(join(dir, "second/sub", "a.txt"), "second");
+        const f_Alias = (name: string, target: string) =>
+            `[${name}]\ntype = alias\nremote = ${join(dir, target)}\n\n`;
+        const oldA = f_Alias("old-a", "second");
+        writeFileSync(conf, oldA + f_Alias("new-a", "first"));
+        const env = await makeEnv({
+            root: dir,
+            conf,
+            source: "new-a:sub",
+            destination: join(dir, "dst"),
+            mode: "copy",
+        });
+        const { planToken } = await env.compare.run(env.job.id);
+        // 앱 밖에서 new-a가 지워져 작업이 끊긴 상태
+        writeFileSync(conf, oldA);
+        const service = new clsRemoteRenameService({
+            rcloneEnv: env.rcloneEnv,
+            activity: env.activity,
+            db: env.db,
+            jobs: env.jobs,
+            bookmarks: new clsRemoteStore({ db: env.db }),
+            features: { clearFeatures: () => undefined },
+            compare: env.compare,
+            logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
+        });
+        await service.rename({
+            name: "old-a",
+            newName: "new-a",
+            confirmedJobIds: [],
+            confirmedBookmarkIds: [],
+            confirmedDanglingJobIds: [env.job.id],
+            confirmedDanglingBookmarkIds: [],
+        });
+        // 작업이 그대로라 rev로는 걸러지지 않는다
+        expect(env.jobs.get(env.job.id).rev).toBe(env.job.rev);
+        await expect(
+            env.runs.start({ jobId: env.job.id, dryRun: false, planToken, confirmedDeletes: 0 }),
+        ).rejects.toMatchObject({ code: "PLAN_REQUIRED" });
+        expect(readdirSync(join(dir, "dst"))).toEqual([]);
     });
 });

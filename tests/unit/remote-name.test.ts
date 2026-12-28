@@ -33,6 +33,7 @@ describe("한 글자 리모트 이름", () => {
         const one = driveLetterRemoteWarning(["x"]);
         expect(one).toContain("‘x:’");
         expect(one).toContain("두 글자 이상");
+        expect(one).toContain("‘이름 변경’");
         expect(driveLetterRemoteWarning(["a", "b"])).toContain("‘a:’, ‘b:’ 리모트는");
     });
 

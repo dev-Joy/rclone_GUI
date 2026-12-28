@@ -3,7 +3,7 @@
 - 생성일시: 2026-11-18 16:39:43
 - 감지된 환경: React / TypeScript
 - 스캔 대상 디렉터리: `src/components`, `src/lib`, `src/main/lib`, `src/main/services`, `src/shared`, `src/shared/schemas`, `src/shared/types`
-- 총 인덱싱 자산: 506 건
+- 총 인덱싱 자산: 524 건
 
 > 이 카탈로그는 AI 에이전트와 개발자가 기존 공통 자산을 재사용하고 중복 구현을 방지하기 위한 인덱스입니다.
 > 신규 컴포넌트/함수/훅 작성 전 반드시 아래 목록을 대조하고 적극 재사용하십시오.
@@ -100,6 +100,11 @@
 | `browserParent` | [`src/lib/remote-browser.ts`](../../src/lib/remote-browser.ts) | browserParent(bookmark: itfRemoteBookmark, path: string) - 기준 경로 위로 올라간 부모. 기준 경로에 닿았거나 밖이면 null |
 | `isBrowserRoot` | [`src/lib/remote-browser.ts`](../../src/lib/remote-browser.ts) | isBrowserRoot(path: string) - remote 루트("name:")인지. 루트는 작업 경로로 고를 수 없다 |
 | `visibleDirEntries` | [`src/lib/remote-browser.ts`](../../src/lib/remote-browser.ts) | visibleDirEntries(entries: readonly itfDirEntry[], shown: number) - 더 보기: 앞에서 shown개만 |
+| `danglingRefFor` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | danglingRefFor(preview, newName: string) - 새 이름을 대소문자까지 똑같이 가리키는 끊긴 참조. 없으면 null |
+| `isFinalRenameError` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | isFinalRenameError(code: typErrorCode) - 이름 변경 창에서 다시 시도하지 못하게 할 실패인지 |
+| `renameCountText` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | renameCountText(jobs: number, bookmarks: number) - "작업 2개·북마크 1개". 둘 다 0이면 null |
+| `renameNameIssue` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | renameNameIssue(from, to, existing) - 이름 변경 입력란에 보일 이유. 입력 전이면 null |
+| `toRenameInput` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | toRenameInput(name, newName, preview) - 화면이 보여 준 목록 그대로 remoteConfig:rename 입력을 만든다 |
 | `activityStop` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | activityStop(...) - 이 작업에 진행 중인 활동의 중지 버튼 정보. 없으면 null(실행이 비교보다 우선) |
 | `appendTail` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | appendTail(...) - 로그 tail 뒤에 줄을 붙이고 최근 max줄만 남긴다(새 배열) |
 | `canStartRun` | [`src/lib/run-view.ts`](../../src/lib/run-view.ts) | canStartRun(input: itfCanStartRunInput) - 미리보기·실제 실행 버튼 가능 여부와 이유. 공통: 저장 안 됨 → 미저장 변경 → 경로 오류 → 비교 중 → 실행 중. |
@@ -167,6 +172,7 @@
 | `computePlanToken` | [`src/main/services/plan-token.ts`](../../src/main/services/plan-token.ts) | computePlanToken(input: itfPlanTokenInput) - sha256(고정 순서 배열의 JSON) hex 앞 32자 |
 | `autoSyncCount` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | autoSyncCount(usage: itfRemoteUsage) - 삭제 확인 창의 버튼 문구에 쓰는 수 |
 | `mergeRemoteParameters` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | mergeRemoteParameters(...) - providers 정의에 맞춰 값·비밀을 합치고 모양을 검사한다. 문제가 있으면 VALIDATION |
+| `usageJobOf` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | usageJobOf(job) - 작업을 참조 목록 한 줄(id·이름·예약 종류)로 바꾼다 |
 | `countResidualDirs` | [`src/main/services/residual-dirs.ts`](../../src/main/services/residual-dirs.ts) | countResidualDirs(input: itfCountResidualInput) - 지우려던 폴더 중 대상에 아직 있는 수(읽기 전용 lsjson). 확인하지 못했으면 null |
 | `etaTotals` | [`src/main/services/run-eta.ts`](../../src/main/services/run-eta.ts) | etaTotals(...) - FR-2: 계획과 rclone stats로 분모를 정한다. - 계획이 있으면 처음부터 확정으로 본다(비교와 실행 사이에 늘어난 값은 max로 따라간다). |
 | `nextEta` | [`src/main/services/run-eta.ts`](../../src/main/services/run-eta.ts) | nextEta(...) - FR-1~FR-8: 이번 stats와 이전 평활 상태로 다음 상태·표시값을 낸다. - `prev`가 null이면 이번 stats가 단계의 첫 줄이다(FR-9: 단계마다 새 상태). |
@@ -209,11 +215,15 @@
 | `parsePath` | [`src/shared/path-utils.ts`](../../src/shared/path-utils.ts) | parsePath(raw: string) - 경로 원문을 분류하고 정규화한다. 지원하지 않는 형태는 이유와 함께 거부한다. |
 | `pathKey` | [`src/shared/path-utils.ts`](../../src/shared/path-utils.ts) | pathKey(p: itfParsedPath, caseInsensitive: boolean) - 비교·중복 검사용 키 |
 | `remoteParentOf` | [`src/shared/path-utils.ts`](../../src/shared/path-utils.ts) | remoteParentOf(p: itfParsedPath) - remote 경로의 부모와 이름. 맨 앞 / 는 보존한다. "rr:a/b" → { parent: "rr:a", name: "b" }, "rr:/a" → { parent: "rr:/", name: "a" }, "rr:" → null |
+| `remoteNameOf` | [`src/shared/path-utils.ts`](../../src/shared/path-utils.ts) | remoteNameOf(raw: string) - 경로 원문이 가리키는 remote 이름. remote 경로가 아니면 null |
+| `replaceRemoteName` | [`src/shared/path-utils.ts`](../../src/shared/path-utils.ts) | replaceRemoteName(raw, from, to) - remote 이름이 from과 정확히 같을 때만 이름 부분을 바꾼다. 아니면 null |
 | `driveLetterRemoteWarning` | [`src/shared/remote-name.ts`](../../src/shared/remote-name.ts) | driveLetterRemoteWarning(names: readonly string[]) - 경고 문구. 빈 배열이면 null |
 | `findDriveLetterRemotes` | [`src/shared/remote-name.ts`](../../src/shared/remote-name.ts) | findDriveLetterRemotes(remotes: readonly string[]) - 목록 중 한 글자 이름만 원래 순서대로 |
 | `isDriveLetterRemoteName` | [`src/shared/remote-name.ts`](../../src/shared/remote-name.ts) | isDriveLetterRemoteName(name: string) - Windows에서 rclone이 드라이브 문자로 해석하는 remote 이름(영문 한 글자)인지 |
+| `isNumericRemoteName` | [`src/shared/remote-name.ts`](../../src/shared/remote-name.ts) | isNumericRemoteName(name: string) - 숫자로만 된 remote 이름인지(rclone config가 목록 번호로 해석할 수 있음) |
 | `looksLikeDriveLetterRemotePath` | [`src/shared/remote-name.ts`](../../src/shared/remote-name.ts) | looksLikeDriveLetterRemotePath(raw: string) - 입력 경로가 "x:..." (한 글자 + ":" 뒤가 \ 또는 / 가 아님) 형태인지. parsePath는 remote로 분류하지만 Windows의 rclone은 드라이브로 해석한다. |
 | `validateNewRemoteName` | [`src/shared/remote-name.ts`](../../src/shared/remote-name.ts) | validateNewRemoteName(...) - 앱에서 새로 만드는 remote 이름을 검사한다(INT-006 FR-5). 문제가 없으면 null, 있으면 이유. - 두 글자 이상(Windows 드라이브 문자와 겹치지 않게) |
+| `validateRenameRemoteName` | [`src/shared/remote-name.ts`](../../src/shared/remote-name.ts) | validateRenameRemoteName(from, to, existing) - 이름 변경 검사. validateNewRemoteName에 더해 숫자 이름·대소문자만 바꾸기·ASCII가 아닌 새 이름을 막는다. 문제가 없으면 null |
 | `composeRemotePath` | [`src/shared/remote-path.ts`](../../src/shared/remote-path.ts) | composeRemotePath(remoteName: string, basePath: string) - "name:" + 기준 경로. 기준 경로는 normalizeRemoteBasePath 결과를 쓴다 |
 | `isRemoteSegmentName` | [`src/shared/remote-path.ts`](../../src/shared/remote-path.ts) | isRemoteSegmentName(name: string) - 폴더 목록에서 받은 이름 하나를 경로 조각으로 쓸 수 있는지 |
 | `joinRemotePath` | [`src/shared/remote-path.ts`](../../src/shared/remote-path.ts) | joinRemotePath(remoteName: string, basePath: string, segment: string) - 기준 경로 아래에 폴더 이름 하나를 덧붙인다. 이름은 isRemoteSegmentName을 통과해야 한다 |
@@ -267,6 +277,7 @@
 | `clsPathService` | [`src/main/services/path-service.ts`](../../src/main/services/path-service.ts) | class clsPathService - 공유 서비스/클라이언트 클래스 |
 | `clsRemoteAuthSession` | [`src/main/services/remote-auth-session.ts`](../../src/main/services/remote-auth-session.ts) | class clsRemoteAuthSession - 공유 서비스/클라이언트 클래스 |
 | `clsRemoteConfigService` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | class clsRemoteConfigService - 공유 서비스/클라이언트 클래스 |
+| `clsRemoteRenameService` | [`src/main/services/remote-rename-service.ts`](../../src/main/services/remote-rename-service.ts) | class clsRemoteRenameService - remote 이름 변경(미리 보기·이름 변경·종료 대기). 이름과 작업·북마크를 함께 바꾸고 실패하면 되돌린다 |
 | `clsRemoteOps` | [`src/main/services/remote-ops.ts`](../../src/main/services/remote-ops.ts) | class clsRemoteOps - 공유 서비스/클라이언트 클래스 |
 | `clsRemoteService` | [`src/main/services/remote-service.ts`](../../src/main/services/remote-service.ts) | class clsRemoteService - 공유 서비스/클라이언트 클래스 |
 | `clsRunEventBatcher` | [`src/main/services/run-events.ts`](../../src/main/services/run-events.ts) | class clsRunEventBatcher - 공유 서비스/클라이언트 클래스 |
@@ -376,6 +387,7 @@
 | `itfAuthSessionHandle` | [`src/main/services/remote-auth-session.ts`](../../src/main/services/remote-auth-session.ts) | interface itfAuthSessionHandle - 인터페이스 정의 |
 | `itfRemoteAuthSessionOptions` | [`src/main/services/remote-auth-session.ts`](../../src/main/services/remote-auth-session.ts) | interface itfRemoteAuthSessionOptions - 인터페이스 정의 |
 | `itfRemoteConfigServiceDeps` | [`src/main/services/remote-config-service.ts`](../../src/main/services/remote-config-service.ts) | interface itfRemoteConfigServiceDeps - 인터페이스 정의 |
+| `itfRemoteRenameServiceDeps` | [`src/main/services/remote-rename-service.ts`](../../src/main/services/remote-rename-service.ts) | interface itfRemoteRenameServiceDeps - 인터페이스 정의 |
 | `itfRemoteOpsDeps` | [`src/main/services/remote-ops.ts`](../../src/main/services/remote-ops.ts) | interface itfRemoteOpsDeps - 인터페이스 정의 |
 | `itfRemoteServiceDeps` | [`src/main/services/remote-service.ts`](../../src/main/services/remote-service.ts) | interface itfRemoteServiceDeps - 인터페이스 정의 |
 | `itfCountResidualInput` | [`src/main/services/residual-dirs.ts`](../../src/main/services/residual-dirs.ts) | interface itfCountResidualInput - 인터페이스 정의 |
@@ -407,6 +419,7 @@
 | `itfJobsChangedEvent` | [`src/shared/ipc-contract.ts`](../../src/shared/ipc-contract.ts) | interface itfJobsChangedEvent - 인터페이스 정의 |
 | `itfPathProbe` | [`src/shared/ipc-contract.ts`](../../src/shared/ipc-contract.ts) | interface itfPathProbe - rclone:testPath 결과 |
 | `itfRcloneEnvironment` | [`src/shared/ipc-contract.ts`](../../src/shared/ipc-contract.ts) | interface itfRcloneEnvironment - rclone:detect 결과. 감지 실패도 오류 envelope가 아니라 problem으로 돌려준다(화면이 온보딩을 그림). |
+| `itfRemoteRenameSupport` | [`src/shared/ipc-contract.ts`](../../src/shared/ipc-contract.ts) | interface itfRemoteRenameSupport - 이 환경에서 remote 이름을 바꿀 수 있는지와 이유 |
 | `itfRcloneGuiApi` | [`src/shared/ipc-contract.ts`](../../src/shared/ipc-contract.ts) | interface itfRcloneGuiApi - preload가 window.rclonegui로 노출하는 API |
 | `itfWslDistros` | [`src/shared/ipc-contract.ts`](../../src/shared/ipc-contract.ts) | interface itfWslDistros - 인터페이스 정의 |
 | `typBinarySource` | [`src/shared/ipc-contract.ts`](../../src/shared/ipc-contract.ts) | type typBinarySource - 타입 별칭 정의 |
@@ -466,6 +479,7 @@
 | `typRemoteConfigCreateInput` | [`src/shared/schemas/remote-config.ts`](../../src/shared/schemas/remote-config.ts) | type typRemoteConfigCreateInput - 타입 별칭 정의 |
 | `typRemoteConfigDeleteInput` | [`src/shared/schemas/remote-config.ts`](../../src/shared/schemas/remote-config.ts) | type typRemoteConfigDeleteInput - 타입 별칭 정의 |
 | `typRemoteConfigNameInput` | [`src/shared/schemas/remote-config.ts`](../../src/shared/schemas/remote-config.ts) | type typRemoteConfigNameInput - 타입 별칭 정의 |
+| `typRemoteConfigRenameInput` | [`src/shared/schemas/remote-config.ts`](../../src/shared/schemas/remote-config.ts) | type typRemoteConfigRenameInput - 타입 별칭 정의 |
 | `typRemoteConfigUpdateInput` | [`src/shared/schemas/remote-config.ts`](../../src/shared/schemas/remote-config.ts) | type typRemoteConfigUpdateInput - 타입 별칭 정의 |
 | `typListDirInput` | [`src/shared/schemas/remotes.ts`](../../src/shared/schemas/remotes.ts) | type typListDirInput - 타입 별칭 정의 |
 | `typRemoteCreateInput` | [`src/shared/schemas/remotes.ts`](../../src/shared/schemas/remotes.ts) | type typRemoteCreateInput - 타입 별칭 정의 |
@@ -515,14 +529,18 @@
 | `itfRemoteAuthAnswerResult` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteAuthAnswerResult - 인터페이스 정의 |
 | `itfRemoteAuthProgress` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteAuthProgress - remoteConfig:authProgress 이벤트. 비밀 값·토큰은 담지 않는다 |
 | `itfRemoteConfigView` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteConfigView - remoteConfig:get 결과. 비밀 값은 빠지고 값이 있는 비밀 옵션 이름만 온다 |
+| `itfRemoteDanglingRef` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteDanglingRef - 지금 없는 remote 이름을 가리키는 작업·북마크 |
 | `itfRemoteDeleteResult` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteDeleteResult - 인터페이스 정의 |
 | `itfRemoteOption` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteOption - providers 옵션 하나(숨김 옵션은 파서가 뺀다) |
 | `itfRemoteOptionChoice` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteOptionChoice - 인터페이스 정의 |
 | `itfRemoteProvider` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteProvider - 인터페이스 정의 |
 | `itfRemoteQuestion` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteQuestion - rclone이 비대화형 흐름에서 돌려준 질문 하나(FR-15a) |
+| `itfRemoteRenamePreview` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteRenamePreview - remoteConfig:renamePreview 결과 |
+| `itfRemoteRenameResult` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteRenameResult - 새 이름과 고친 작업·북마크 수 |
 | `itfRemoteUsage` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteUsage - 인터페이스 정의 |
 | `itfRemoteUsageBookmark` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteUsageBookmark - 인터페이스 정의 |
 | `itfRemoteUsageJob` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfRemoteUsageJob - 인터페이스 정의 |
+| `itfWrappingRemote` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | interface itfWrappingRemote - 다른 remote를 가리킬 수 있는 종류의 remote |
 | `typRemoteAuthPhase` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | type typRemoteAuthPhase - 타입 별칭 정의 |
 | `typRemoteOptionKind` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | type typRemoteOptionKind - 폼 입력 종류. providers의 Type을 화면이 다루기 쉬운 값으로 줄인 것 |
 | `typRemoteUsageAutoSync` | [`src/shared/types/remote-config.ts`](../../src/shared/types/remote-config.ts) | type typRemoteUsageAutoSync - remoteConfig:usage 결과(FR-19). 대소문자를 무시하고 센다 |

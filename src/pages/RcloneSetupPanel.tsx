@@ -9,6 +9,7 @@
 import type { typBinarySource, typConfigSource } from "@/shared/ipc-contract";
 import { driveLetterRemoteWarning, findDriveLetterRemotes } from "@/shared/remote-name";
 import { useRcloneEnvStore } from "@/stores/rclone-env-store";
+import { useRemoteConfigStore } from "@/stores/remote-config-store";
 import styles from "./RcloneSetupPanel.module.css";
 
 const BINARY_SOURCE_LABEL: Record<typBinarySource, string> = {
@@ -32,6 +33,8 @@ export default function RcloneSetupPanel() {
     const pickRclone = useRcloneEnvStore((s) => s.pickRclone);
     const pickConfig = useRcloneEnvStore((s) => s.pickConfig);
     const resetToAuto = useRcloneEnvStore((s) => s.resetToAuto);
+    /** remote 이름을 바꾸는 동안에는 다시 감지하거나 rclone·설정 파일을 바꾸지 않는다 */
+    const renaming = useRemoteConfigStore((s) => s.renaming);
     const pathError = useRcloneEnvStore((s) => s.pathError);
 
     // ========== 내부 변수 (_V) ==========
@@ -101,29 +104,39 @@ export default function RcloneSetupPanel() {
                     type="button"
                     className={styles.button}
                     onClick={h_Detect}
-                    disabled={detecting}
+                    disabled={detecting || renaming}
                 >
                     {detecting ? "찾는 중…" : "rclone 다시 찾기"}
                 </button>
-                <button type="button" className={styles.button} onClick={h_PickRclone}>
+                <button
+                    type="button"
+                    className={styles.button}
+                    onClick={h_PickRclone}
+                    disabled={renaming}
+                >
                     rclone.exe 직접 지정
                 </button>
                 <button
                     type="button"
                     className={styles.button}
                     onClick={h_AutoRclone}
-                    disabled={env?.binarySource !== "manual"}
+                    disabled={renaming || env?.binarySource !== "manual"}
                 >
                     rclone 자동 감지로 되돌리기
                 </button>
-                <button type="button" className={styles.button} onClick={h_PickConfig}>
+                <button
+                    type="button"
+                    className={styles.button}
+                    onClick={h_PickConfig}
+                    disabled={renaming}
+                >
                     rclone.conf 파일 고르기
                 </button>
                 <button
                     type="button"
                     className={styles.button}
                     onClick={h_AutoConfig}
-                    disabled={env?.configSource !== "manual"}
+                    disabled={renaming || env?.configSource !== "manual"}
                 >
                     설정 파일 자동으로 찾기
                 </button>

@@ -325,6 +325,11 @@ export class clsCompareService {
         this.cache.delete(jobId);
     }
 
+    /** 모든 작업의 결과를 지운다(remote 이름이 바뀌면 어느 작업이 영향받는지 다 알 수 없다) */
+    invalidateAll(): void {
+        this.cache.clear();
+    }
+
     /** 지금 패턴의 해시. 해석할 수 없으면(지워진 공용 패턴 등) null */
     private currentExcludeHash(job: typJob): string | null {
         try {

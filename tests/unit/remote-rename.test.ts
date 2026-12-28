@@ -248,6 +248,26 @@ describe("planRemoteRename", () => {
 });
 
 describe("findDanglingRemoteRefs (D-05)", () => {
+    const CONF = "C:\\tmp\\conf\\rclone.conf";
+
+    it("따로 지정한 conf가 기본 conf와 같은 경로인 작업만 넣는다(구분자·..·대소문자 무시)", async () => {
+        const s = await f_Open();
+        const same: typJob[] = [];
+        for (const configPathOverride of [
+            CONF,
+            "c:/TMP/conf/RCLONE.conf",
+            "C:\\tmp\\x\\..\\conf\\rclone.conf",
+        ]) {
+            same.push(await s.jobs.create(f_Draft({ destination: "new-a:d", configPathOverride })));
+        }
+        await s.jobs.create(
+            f_Draft({ destination: "new-a:d", configPathOverride: "D:\\tmp\\conf\\rclone.conf" }),
+        );
+        expect(findDanglingRemoteRefs(s, ["old-a"], CONF)).toEqual([
+            { remoteName: "new-a", jobs: same, bookmarks: [] },
+        ]);
+    });
+
     it("목록에 없는 이름을 대소문자까지 구분해 이름별로 묶는다", async () => {
         const s = await f_Open();
         await s.jobs.create(f_Draft({ name: "정상" }));
@@ -264,10 +284,10 @@ describe("findDanglingRemoteRefs (D-05)", () => {
         const mark = s.bookmarks.create({ alias: "b", remoteName: "new-a", basePath: "" });
         s.bookmarks.create({ alias: "ok", remoteName: "old-a", basePath: "" });
 
-        expect(findDanglingRemoteRefs(s, ["old-a"])).toEqual([
+        expect(findDanglingRemoteRefs(s, ["old-a"], CONF)).toEqual([
             { remoteName: "NEW-A", jobs: [upper], bookmarks: [] },
             { remoteName: "new-a", jobs: [both, backup], bookmarks: [mark] },
         ]);
-        expect(findDanglingRemoteRefs(s, ["old-a", "new-a", "NEW-A"])).toEqual([]);
+        expect(findDanglingRemoteRefs(s, ["old-a", "new-a", "NEW-A"], CONF)).toEqual([]);
     });
 });

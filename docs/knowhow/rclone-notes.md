@@ -415,11 +415,14 @@ probe `filter` 묶음(`node scripts/probes/rclone-probes.mjs rclone --only=filte
   - 숫자 옛 이름: remote가 `2`·`aa`·`wrap`일 때 `2`를 넣으면 번호 2번인 `aa`가 선택되고, 그대로 진행하면 `aa`의 이름이 바뀐다. `Enter new name for "<이름>" remote.`의 이름을 확인하면 그 전에 멈출 수 있다. 번호 범위를 넘는 `5`는 `No choices with this number.` 뒤 다시 묻는다. 숫자 새 이름(`123`)은 rclone이 받아들인다.
   - 암호화 conf: 암호가 없거나 틀리면 메뉴 전에 exit 1, stdout 0바이트, conf 그대로. `RCLONE_CONFIG_PASS`와 `RCLONE_PASSWORD_COMMAND`는 둘 다 바뀌고 conf는 암호화된 채 남는다.
   - 새 이름 전송 직후 `TerminateProcess`(지연 0~71ms, 버전마다 120회): `rclone.conf`가 없어진 경우가 1.65.0 1회, 1.70.3 3회, 1.75.1 1회다(지연에 따라 달라지며, 앞서 돌린 회차에서는 2·4·5회였다). 그때마다 `rclone.conf.old<난수>`(변경 전 전체)와 `rclone.conf<난수>`(변경 후 전체)가 같은 폴더에 남았다. `rclone.conf` 자체가 비거나 일부만 남은 경우는 0회다. conf가 온전해도 임시 파일(빈 파일 또는 비밀 값이 든 전체 사본)이 남을 수 있다.
+  - `.old<난수>`의 수정 시각(1.75.1, 일회성 스크립트, fixture 없음): conf의 수정 시각을 2020년으로 돌린 뒤 같은 방식으로 종료했다. 이름 변경 197회 중 유실 10회, 되돌리기(새 이름 → 옛 이름) 197회 중 유실 10회였고, 20회 모두 `.old<난수>`는 수정 시각이 2020년 그대로이며 내용이 저장 직전 전체와 바이트까지 같았다. 수정 시각이 방금인 파일은 `rclone.conf<난수>`(변경 후 전체)였다. 되돌리기 중 유실이면 `.old`에는 새 이름이 들어 있다. 따라서 복구 안내에서 수정 시각으로 `.old`를 고르게 하면 안 된다.
   - 같은 시점의 `taskkill /T /F`(버전마다 40회)와 stdin 닫기(버전마다 20회)는 모두 이름 변경이 끝난 뒤에 종료돼 conf가 온전하고 남은 파일이 없었다. `taskkill`은 실행에 걸리는 시간 덕분에 저장이 먼저 끝난 것으로 보이며(추론) 안전하다는 보장은 아니다.
+  - 부모 프로세스 강제 종료(fixture 없음): Windows의 Node는 `detached`가 아닌 자식을 부모가 끝날 때 함께 끝낸다. Node 부모를 새 이름 전송 직후 강제 종료하는 시험을 각 40회 했더니 `detached: false`는 conf 유실 2회·임시 파일 잔류 31회, `detached: true`는 둘 다 0회였다. Electron 메인을 강제 종료한 12회는 모두 conf가 온전했다.
+  - `RCLONE_PASSWORD_COMMAND`를 쓰면 이름을 바꿀 때 터미널 창이 잠깐 보인다.
 - 앞선 실측(2026-12-28, fixture 없음)과 환경 정정: intent에 "WSL, rclone v1.75.1"로 적힌 실측은 WSL 셸에서 띄운 Windows용 rclone.exe와 WSL 임시 폴더(UNC 경로)의 conf였다. 인자 순서는 `config --config t.conf --ask-password=false`였다. 이번에 다시 시험하지 않은 결과는 다음과 같다.
   - 네 줄을 한꺼번에 보내면 1.75.1은 되고 1.65.0은 `Failed to read line: EOF`로 exit 1, conf 그대로다.
   - (1.75.1) 이미 있는 이름 뒤 `q`는 `Can't use "q" as it can be confused with a drive letter.`로 거부되지만 `qq`는 그대로 새 이름이 된다.
   - (1.75.1) 이름 변경 직후 EOF면 exit 1이지만 이름은 이미 바뀌어 있다.
   - (1.75.1) 없는 옛 이름은 `This value must match an existing value.`를 반복한다. 대소문자만 바꾸기(`old-a` → `OLD-A`)는 되고, `a:b`는 잘못된 글자로 거부하고 다시 묻는다.
 - 시험하지 않은 것: 암호화 conf에서의 강제 종료, 다른 드라이브·네트워크 폴더의 conf, macOS·Linux, 1.65.0~1.75.1의 다른 버전.
-- 영향: 결과는 종료 코드가 아니라 remote 목록 재조회로 판정한다. 단계마다 문구를 확인하고, 다시 묻는 상태에서는 아무것도 보내지 않는다. 숫자 이름은 막는다. 새 이름을 보낸 뒤 곧바로 프로세스를 강제 종료하면 conf를 잃을 수 있으므로 강제 종료를 마지막 수단으로 미루고, conf가 없어진 경우(재조회에서 두 이름이 모두 없음)에 `rclone.conf.old<난수>`가 있는지 확인하도록 안내해야 한다.
+- 영향: 결과는 종료 코드가 아니라 remote 목록 재조회로 판정한다. 단계마다 문구를 확인하고, 다시 묻는 상태에서는 아무것도 보내지 않는다. 숫자 이름은 막는다. 새 이름을 보낸 뒤 곧바로 프로세스를 강제 종료하면 conf를 잃을 수 있으므로 강제 종료하지 않고, conf가 없어진 경우(재조회에서 두 이름이 모두 없음)에 `rclone.conf.old<난수>`가 있는지 확인하도록 안내해야 한다. 앱이 강제로 끝나도 rclone이 저장을 마치도록 이름 변경 세션은 `detached: true`로 띄우고, 확인 창에 터미널 창이 보일 수 있다고 적는다.

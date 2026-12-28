@@ -3,10 +3,14 @@
  *
  * - 미리 보기·확인 목록은 planRemoteRename, 쓰기는 renameRemoteReferences 하나로만 한다(모두 동기).
  * - 작업과 북마크는 트랜잭션 하나로 쓴다. 커밋한 뒤에만 두 캐시를 바꾸고 작업 onChange를 한 번 부른다.
- * - 대소문자까지 같은 참조만 본다. 다른 rclone.conf를 쓰는 작업(configPathOverride)은 대상이 아니다.
+ * - 대소문자까지 같은 참조만 본다. rclone.conf를 따로 지정한 작업(configPathOverride)은 바꾸지 않는다.
+ *   다만 따로 지정한 경로가 기본 conf와 같으면 끊긴 참조에는 넣는다(이름을 바꾸면 그 작업도 연결된다).
  *
  * @author dev-Joy 2026-12-28
  */
+
+// ========== External imports ==========
+import { win32 } from "node:path";
 
 // ========== Internal imports ==========
 import type { clsLogger } from "@/main/lib/logger";
@@ -86,10 +90,19 @@ export function remoteNamesInJob(
     return names;
 }
 
-/** remotes(지금 remote 목록)에 없는 이름을 가리키는 작업·북마크를 이름별로 묶는다(이름 순) */
+/** 두 conf 경로가 같은지. Windows 규칙(구분자·`..`·대소문자)으로 문자열만 비교하고 파일은 열지 않는다 */
+function f_SameConfPath(a: string, b: string): boolean {
+    return win32.normalize(a).toLowerCase() === win32.normalize(b).toLowerCase();
+}
+
+/**
+ * remotes(configPath의 지금 remote 목록)에 없는 이름을 가리키는 작업·북마크를 이름별로 묶는다(이름 순).
+ * rclone.conf를 따로 지정한 작업은 그 경로가 configPath와 같을 때만 넣는다.
+ */
 export function findDanglingRemoteRefs(
     stores: itfRemoteRenameStores,
     remotes: readonly string[],
+    configPath: string,
 ): itfDanglingRemoteRef[] {
     const known = new Set(remotes);
     const byName = new Map<string, itfDanglingRemoteRef>();
@@ -102,7 +115,8 @@ export function findDanglingRemoteRefs(
         return ref;
     };
     for (const job of stores.jobs.list()) {
-        if (job.configPathOverride !== null) continue;
+        const override = job.configPathOverride;
+        if (override !== null && !f_SameConfPath(override, configPath)) continue;
         for (const name of remoteNamesInJob(job)) {
             if (!known.has(name)) f_Ref(name).jobs.push(job);
         }

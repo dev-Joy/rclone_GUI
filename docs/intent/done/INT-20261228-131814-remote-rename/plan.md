@@ -1,6 +1,6 @@
 # Plan: 앱에서 rclone remote 이름 변경
 - Intent: [INT-20261228-131814](intent.md) | Tier: 3 | 작성일: 2026-12-28
-- Intent updated_at: 2026-12-28T15:46:53+09:00
+- Intent updated_at: 2026-12-28T16:56:48+09:00
 - Spec: [spec.md](spec.md)
 
 ## 1. Tier 산정
@@ -25,7 +25,7 @@
 ### Step 3. 전용 세션과 인자 검사 (T-02, FR-1·2·13·16)
 - **작업**:
   1. `src/main/rclone/command-builder.ts`에 이름 변경 인자 빌더와 정확히 일치하는지 보는 전용 검사를 더한다. `ALLOWED_COMMANDS`(`:101-115`)는 고치지 않는다.
-  2. 이름 변경 세션 모듈(초안 `src/main/rclone/config-rename-session.ts`)을 만든다. 환경 변수는 `buildRcloneEnv`를 쓴다. 줄 비교는 spec §6.3을 따른다(개행으로 끝난 줄만, 직전 입력 뒤만, 앞의 프롬프트를 떼고).
+  2. 이름 변경 세션 모듈(초안 `src/main/rclone/config-rename-session.ts`)을 만든다. 환경 변수는 `buildRcloneEnv`를 쓰고, 앱이 끝나도 rclone이 함께 종료되지 않게 `detached: true`로 띄운다. 줄 비교는 spec §6.3을 따른다(개행으로 끝난 줄만, 직전 입력 뒤만, 앞의 프롬프트를 떼고).
   3. 종료는 spec FR-16을 따른다: 새 이름을 보내기 전에만 입력을 닫고 기다린 뒤 `killProcessTree`를 쓴다. 보낸 뒤에는 입력만 닫고 기다리며, 끝나지 않으면 `closed=false`로 돌아온다.
   4. 가짜 자식 프로세스로 단위 테스트를 쓴다(`tests/unit/remote-auth-session.test.ts:214-222` 방식): 단계별 문구 불일치, 다른 이름 선택, 조각난 출력, 개행 없는 프롬프트, `No choices with this number.`, 다시 묻기, 시간 초과(새 이름 전·후), 끝나지 않는 프로세스, 비정상 종료.
 - **검증**: `pnpm exec vitest run tests/unit/command-builder.test.ts`와 새 세션 테스트 통과(AC-3·4·5·16·22). 기존 거부 테스트 diff 0줄.
@@ -51,13 +51,13 @@
 ### Step 6. 서비스·종료 연결·IPC와 통합 테스트 (T-02·T-04, FR-3·6·7·9·10·11·13·15·16)
 - **작업**:
   1. 앱이 떠 있을 때와 헤드리스가 먼저 떴을 때 `--run-job`이 같은 프로세스로 모이는지 확인한다(코드 근거 `src/main/index.ts:911`). 따로 돌 수 있으면 같은 보장을 더하고 나서 다음으로 간다.
-  2. `src/main/services/remote-config-service.ts`에 미리 보기와 이름 변경을 더한다: 잠금 → 재감지 → 지원 여부 → `binaryPath`·`configPath` 고정(`null`이면 `CONFIG_REQUIRED`) → 이름·확인 목록·끊긴 참조 목록·새 값 검사 → 세션 → `listRemotesAt(configPath)` 재조회 → spec FR-3 판정표 → 목록 재확인·DB 갱신 → 커밋 실패면 되돌리기 → 기능 캐시 비우기 → 재감지. 잠금은 여기까지 끝난 뒤 푼다. `closed=false`면 프로세스가 끝날 때 푼다. 커밋 뒤 `onChange` 예외는 되돌리기를 부르지 않는다.
-  3. 둘 다 없음·재조회 실패에는 `.old` 복구 안내를 붙인다. 앱은 conf나 `.old` 파일을 읽거나 복사하지 않는다.
+  2. `src/main/services/remote-rename-service.ts`(전용 서비스, `remote-config-service.ts`와 분리)에 미리 보기와 이름 변경을 둔다: 잠금 → 재감지 → 지원 여부 → `binaryPath`·`configPath` 고정(`null`이면 `CONFIG_REQUIRED`) → 이름·확인 목록·끊긴 참조 목록·새 값 검사 → 세션 → `listRemotesAt(configPath)` 재조회 → spec FR-3 판정표 → 목록 재확인·DB 갱신 → 커밋 실패면 되돌리기 → 모든 작업의 비교 결과 무효화(새 이름을 보냈으면 결과와 관계없이) → 기능 캐시 비우기 → 재감지. 잠금은 여기까지 끝난 뒤 푼다. `closed=false`면 프로세스가 끝날 때 푼다. 커밋 뒤 `onChange` 예외는 되돌리기를 부르지 않는다. 끊긴 참조에는 `configPathOverride`가 기본 conf와 같은 경로인 작업도 넣는다(문자열 정규화 비교, 파일은 열지 않음). 미리 보기는 `wrappingUnknown`도 돌려준다.
+  3. 둘 다 없음·재조회 실패에는 `.old` 복구 안내(spec FR-16 ①~⑤)를 붙인다. 수정 시각으로 고르라고 하지 않으며, 되돌리기 세션 뒤면 `.old`에는 새 이름, 작업에는 옛 이름이 있음을 따로 알린다. 앱은 conf나 `.old` 파일을 읽거나 복사하지 않는다.
   4. 정상 종료(`src/main/index.ts:377`)가 진행 중인 이름 변경을 시간 제한 안에서 기다리게 한다. 제한을 넘겨도 rclone을 강제 종료하지 않는다.
   5. 지원 여부와 이유를 `itfRcloneEnvironment`(`src/shared/ipc-contract.ts:159`)에 넣는다. 정식 버전 `^v\d+\.\d+\.\d+$`만 인정한다.
   6. IPC 두 개(spec §6.5)를 `src/shared/ipc-contract.ts`·`src/shared/types/remote-config.ts`·`src/shared/schemas/remote-config.ts`·`src/main/ipc/remote-config.ts`·`src/preload/index.ts`·`tests/unit/renderer/fake-api.ts`에 더한다. `CONFIRM_REQUIRED`는 이름 변경용 문구를 지정한다.
-  7. `tests/integration/remote-config.test.ts`에 실제 rclone·임시 conf로 정상 변경, 이미 있는 이름, 암호화 conf, 되돌리기, 끊긴 참조 동의를 더한다.
-- **검증**: `pnpm run check` 통과, 서비스 단위 테스트로 AC-6·7·8·9·10·12·13·15·19·21·23·24 확인. 1.75.1로 `pnpm run test:int` 전체 통과. 1.65.0과 1.70.3은 `RCLONEGUI_TEST_RCLONE`로 `tests/integration/remote-config.test.ts`만 필수로 통과(1.65.0의 `test:int` 전체는 기준선이 없음). rclone이 없어 건너뛰면 통과로 치지 않는다(AC-1·3·11·18).
+  7. `tests/integration/remote-rename.test.ts`에 실제 rclone·임시 conf로 정상 변경, 이미 있는 이름, 암호화 conf, 되돌리기, 끊긴 참조 동의를 더한다.
+- **검증**: `pnpm run check` 통과, 서비스 단위 테스트로 AC-6·7·8·9·10·12·13·15·19·21·23·24 확인. 1.75.1로 `pnpm run test:int` 전체 통과. 1.65.0과 1.70.3은 `RCLONEGUI_TEST_RCLONE`로 `tests/integration/remote-rename.test.ts`만 필수로 통과(1.65.0의 `test:int` 전체는 기준선이 없음). rclone이 없어 건너뛰면 통과로 치지 않는다(AC-1·3·11·18).
 - **롤백**: 이 Step에서 바꾼 파일을 `git checkout --`로 되돌린다. Step 3~5는 이름 변경을 부르는 곳이 없어 그대로 두어도 된다.
 
 ### Step 7. 화면·스토어와 E2E (T-03·T-04, FR-4·10·12·15)
@@ -65,7 +65,7 @@
   1. `src/stores/remote-config-store.ts`에 미리 보기와 이름 변경 호출을 더한다.
   2. `src/pages/RemoteConfigPanel.tsx:272-302`에 `이름 변경` 버튼을, 옆에 확인 창(초안 `RemoteRenameModal.tsx`와 `.module.css`)을 둔다. 신규 파일은 `docs/guide` 규칙을 따른다. 참조 목록 표시는 `src/pages/RemoteDeleteModal.tsx:70-105`를 참고한다.
   3. 입력한 새 이름으로 `danglingRefs`를 걸러 끊긴 작업·북마크와 별도 체크를 보인다. 새 이름이 바뀌면 체크를 푼다.
-  4. `configPathOverride`가 기본 conf와 같은 경로인 작업은 끊길 수 있다는 문구를 넣는다.
+  4. `configPathOverride`가 기본 conf와 같은 경로인 작업은 끊길 수 있다는 문구를 넣는다. 그런 작업이 새 이름을 가리키면 3번의 동의 목록에 나온다. `wrappingUnknown`이면 종류를 읽지 못한 remote가 있다고 알린다.
   5. 지원하지 않는 환경에서는 감지 결과로 버튼을 끄고 이유를 보인다.
   6. 끝나면(실패 포함) remote 목록과 북마크를 다시 불러온다.
   7. `src/pages/RemoteConfigEditor.tsx:297-303`, `src/pages/RemoteConfigPanel.tsx:304-309`, `src/shared/remote-name.ts:28` 문구를 고친다. 한 글자 이름도 앱에서 바꿀 수 있다고 적는다.
@@ -101,7 +101,7 @@
 | `pnpm run check` | Windows PowerShell | exit 0 |
 | `pnpm run format:check` | Windows PowerShell | exit 0 |
 | `pnpm run test:int` | Windows PowerShell, rclone 1.75.1 | exit 0, 이름 변경 테스트가 건너뛰어지지 않음 |
-| `tests/integration/remote-config.test.ts`만 `test:int` 설정으로 실행 | Windows PowerShell, `RCLONEGUI_TEST_RCLONE`로 1.65.0·1.70.3 | 두 버전 모두 exit 0, 건너뛰지 않음 |
+| `tests/integration/remote-rename.test.ts`만 `test:int` 설정으로 실행 | Windows PowerShell, `RCLONEGUI_TEST_RCLONE`로 1.65.0·1.70.3 | 두 버전 모두 exit 0, 건너뛰지 않음 |
 | `pnpm run test:e2e` | Windows PowerShell | exit 0, 콘솔 오류 0 |
 | `pnpm run build:win` | Windows PowerShell | exit 0 |
 
@@ -113,9 +113,9 @@
 | :--- | :--- |
 | 다른 remote의 이름이 바뀜(숫자 이름 실측) | 숫자 이름 금지, `Enter new name for "<옛 이름>" remote.` 확인 뒤에만 새 이름 전송 |
 | 다시 묻는 상태에서 보낸 글자가 이름이 됨 | 새 이름 전송 뒤 메뉴가 확인되지 않으면 아무것도 보내지 않고 입력을 닫음 |
-| 저장 중 강제 종료로 rclone.conf가 없어짐(실측) | 새 이름을 보낸 뒤에는 강제 종료하지 않음(D-06), 둘 다 없으면 `.old<난수>` 복구 안내. 정전·외부 강제 종료와 비밀 값이 든 임시 사본은 잔여 리스크 |
-| 끊긴 작업이 다른 저장소에 연결돼 자동 동기화됨 | 이름을 보여 주고 따로 동의, main 대조(D-05) |
-| `configPathOverride`가 기본 conf와 같은 경로인 작업이 끊김 | 확인 창 문구로 알림(잔여 리스크) |
+| 저장 중 강제 종료로 rclone.conf가 없어짐(실측) | 새 이름을 보낸 뒤에는 강제 종료하지 않음(D-06), 세션은 detached로 띄움, 둘 다 없으면 `.old<난수>` 복구 안내(수정 시각은 기준으로 쓰지 않음). 정전·외부 강제 종료와 비밀 값이 든 임시 사본은 잔여 리스크 |
+| 끊긴 작업이 다른 저장소에 연결돼 자동 동기화됨 | 이름을 보여 주고 따로 동의, main 대조(D-05), 모든 작업의 비교 결과 무효화 |
+| `configPathOverride`가 기본 conf와 같은 경로인 작업이 끊김 | 옛 이름을 가리키면 확인 창 문구로 알림(잔여 리스크), 새 이름을 가리키면 동의 목록에 포함 |
 | 저장하지 않은 기존 작업 편집본이 옛 이름을 되씀 | 잔여 리스크. `REMOTE_NOT_FOUND`로 드러남 |
 | 종료 코드와 실제 결과가 다름 | `listRemotesAt` 재조회로만 판정. 끝나지 않았거나 재조회에 실패하면 DB 변경·되돌리기 0건 |
 | rclone은 바뀌고 DB 갱신이 실패함 | 미리 검사, 한 트랜잭션, 되돌리기, 되돌리기 실패 안내 |

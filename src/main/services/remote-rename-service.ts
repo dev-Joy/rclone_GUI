@@ -2,15 +2,21 @@
  * remote 이름 변경 서비스 (INT-20261228-131814 FR-3·6~11·15·16).
  *
  * - 순서: 지원 여부 → 배타 잠금 → 재감지·이름 검사·확인 목록 대조 → 새 값 저장 검사 → 이름 변경 세션 →
- *   remote 목록 재조회 → 목록 재확인·DB 갱신(사이에 await 없음) → 실패하면 이름 되돌리기 → 기능 캐시 비우기·재감지 → 해제.
+ *   remote 목록 재조회 → 목록 재확인·DB 갱신(사이에 await 없음, 실패하면 이름 되돌리기) → 비교 결과 비우기 →
+ *   기능 캐시 비우기·재감지 → 해제.
  * - rclone 실행 파일과 rclone.conf 경로는 시작할 때 정한 값을 끝까지 쓴다(도중에 설정이 바뀌어도 같은 파일로 판정).
  * - 바뀌었는지는 종료 코드가 아니라 remote 목록 재조회로만 정한다. 알 수 없으면 DB를 바꾸지도 되돌리지도 않는다.
+ * - 새 이름을 보냈으면 결과와 관계없이 모든 작업의 비교 결과를 비운다(FR-6·15).
  * - rclone이 끝나지 않았으면(closed=false) 실제로 끝날 때까지 배타 잠금을 유지한다. 강제 종료하지 않는다(D-06).
  * - rclone.conf와 .old 파일은 열지도 복사하지도 않고 문구로만 안내한다.
- * - 로그·오류에는 단계와 판정만 남긴다(remote 이름·설정 경로·rclone 출력 원문 없음).
+ * - 로그에는 단계와 판정만 남긴다(remote 이름·설정 경로·rclone 출력 원문 없음).
+ * - 화면에 보일 오류 문구에도 rclone 출력 원문은 넣지 않는다. 설정 파일의 폴더와 이름은 .old 복구 안내에만 넣는다.
  *
  * @author dev-Joy 2026-12-28
  */
+
+// ========== External imports ==========
+import { win32 } from "node:path";
 
 // ========== Internal imports ==========
 import { clsAppError } from "@/main/lib/app-error";
@@ -23,6 +29,7 @@ import {
 } from "@/main/rclone/config-rename-session";
 import type { clsRcloneEnv } from "@/main/rclone/detect";
 import type { clsActivityLock } from "@/main/services/activity-lock";
+import type { clsCompareService } from "@/main/services/compare-service";
 import { usageJobOf } from "@/main/services/remote-config-service";
 import type { clsRemoteService } from "@/main/services/remote-service";
 import type { clsJobStore } from "@/main/store/job-store";
@@ -31,6 +38,7 @@ import {
     planRemoteRename,
     remoteNamesInJob,
     renameRemoteReferences,
+    type itfRemoteRenamePlan,
 } from "@/main/store/remote-rename";
 import type { clsRemoteStore } from "@/main/store/remote-store";
 import type { clsSqliteDb } from "@/main/store/sqlite-db";
@@ -64,15 +72,10 @@ const WRAPPING_TYPES: ReadonlySet<string> = new Set([
     "union",
 ]);
 
-const OLD_FILE_GUIDE =
-    "rclone 설정 파일이 없어졌을 수 있습니다. 앱에서 리모트를 새로 추가하지 말고, rclone 설정 파일이 있는 폴더를 여세요. " +
-    "이름이 ‘설정 파일 이름.old숫자’(예: rclone.conf.old123456)인 파일이 바꾸기 전 전체 내용입니다. " +
-    "비어 있지 않고 수정 시각이 방금인 .old 파일을 원래 설정 파일 이름으로 복사한 뒤 rclone을 다시 감지하세요. " +
-    "같은 폴더에 비밀 값이 든 임시 사본이 남을 수 있으니 복구한 뒤 지우세요.";
 const APP_UNCHANGED = "앱의 작업·북마크는 바꾸지 않았습니다.";
 const NOT_CLOSED_TEXT =
     "rclone이 아직 끝나지 않아 이름이 바뀌었는지 알 수 없습니다. rclone이 끝날 때까지 비교·실행·탐색을 할 수 없습니다. " +
-    "저장 중일 수 있으니 rclone을 강제로 끝내지 말고, 잠시 뒤 rclone을 다시 감지해 리모트 이름을 확인하세요.";
+    "저장 중일 수 있으니 rclone을 강제로 끝내지 말고, 잠시 뒤 ‘rclone 다시 찾기’를 눌러 리모트 이름을 확인하세요.";
 const CONFIRM_TEXT = "바뀔 작업·북마크 목록이 확인한 내용과 다릅니다. 목록을 다시 확인하세요.";
 
 /** 재조회로 본 상태. unreadable은 목록을 읽지 못함 */
@@ -83,6 +86,12 @@ interface itfFixedRclone {
     configPath: string;
 }
 
+/** 이름 변경 세션이 남긴 상태 */
+interface itfSessionLeft {
+    exited: Promise<void> | null;
+    sent: boolean;
+}
+
 export interface itfRemoteRenameServiceDeps {
     rcloneEnv: Pick<clsRcloneEnv, "detect" | "redetect" | "listRemotesAt">;
     activity: Pick<clsActivityLock, "beginExclusive" | "beginShared">;
@@ -90,9 +99,25 @@ export interface itfRemoteRenameServiceDeps {
     jobs: clsJobStore;
     bookmarks: clsRemoteStore;
     features: Pick<clsRemoteService, "clearFeatures">;
+    compare: Pick<clsCompareService, "invalidateAll">;
     logger: Pick<clsLogger, "info" | "warn" | "error">;
     /** 테스트에서 갈아끼운다 */
     renameSession?: typeof renameRemoteViaConfig;
+}
+
+// rclone은 원래 파일의 이름만 .old<난수>로 바꾸므로 백업의 수정 시각은 예전 그대로다(rclone-notes #66)
+/** 설정 파일이 없어지면 화면에서도 경로가 사라지므로 시작할 때 고정한 경로의 폴더와 파일 이름을 알린다(파일은 열지 않음) */
+function f_OldFileGuide(configPath: string): string {
+    const file = win32.basename(configPath);
+    return (
+        `rclone 설정 파일이 없어졌을 수 있습니다. 설정 파일의 원래 위치는 ‘${win32.dirname(configPath)}’ 폴더의 ‘${file}’입니다. ` +
+        "복구를 확인하기 전에는 리모트를 새로 추가하지 말고, 이 폴더의 .old 파일과 임시 파일을 지우지 마세요. " +
+        `(1) 이 폴더에서 이름이 ‘.old숫자’로 끝나고(예: ${file}.old123456) 비어 있지 않은 파일을 찾으세요. ` +
+        "저장하기 직전의 전체 내용이며, 수정한 날짜는 예전일 수 있습니다. " +
+        "(2) 여러 개면 파일 안의 리모트 이름으로 맞는 파일을 확인하세요. 암호화한 설정 파일이면 이름이 보이지 않으니, .old 파일은 그대로 두고 하나씩 (3)처럼 복사해 확인하세요. " +
+        `(3) 원래 설정 파일이 없으면 그 파일을 원래 설정 파일 이름 ‘${file}’(으)로 복사한 뒤, 앱에서 ‘rclone 다시 찾기’를 눌러 리모트가 모두 보이는지 확인하세요. ` +
+        "남은 .old 파일과 임시 파일에는 비밀 값이 있을 수 있으니 복구를 확인한 뒤에 지우세요."
+    );
 }
 
 function f_SameSet(a: readonly { id: string }[], b: readonly string[]): boolean {
@@ -157,13 +182,14 @@ export class clsRemoteRenameService {
         const release = this.deps.activity.beginShared();
         try {
             const env = await this.deps.rcloneEnv.detect();
-            const existing = await this.f_List(f_FixedRclone(env));
+            const rt = f_FixedRclone(env);
+            const existing = await this.list(rt);
             f_AssertExists(name, existing);
             const key = name.toLowerCase();
             const f_CaseOnly = (names: Iterable<string>) =>
                 [...names].some((n) => n !== name && n.toLowerCase() === key);
             const jobs = this.deps.jobs.list();
-            const refs = this.f_Refs(name);
+            const refs = this.refs(name);
             const others = existing.filter((n) => n !== name);
             const f_TypeOf = (n: string) =>
                 Object.hasOwn(env.remoteTypes, n) ? (env.remoteTypes[n] ?? "") : "";
@@ -184,11 +210,13 @@ export class clsRemoteRenameService {
                     .map((n) => ({ name: n, type: f_TypeOf(n) }))
                     .filter((r) => WRAPPING_TYPES.has(r.type)),
                 wrappingUnknown: others.some((n) => f_TypeOf(n) === ""),
-                danglingRefs: findDanglingRemoteRefs(this.deps, existing).map((d) => ({
-                    remoteName: d.remoteName,
-                    jobs: d.jobs.map(usageJobOf),
-                    bookmarks: d.bookmarks.map(f_Mark),
-                })),
+                danglingRefs: findDanglingRemoteRefs(this.deps, existing, rt.configPath).map(
+                    (d) => ({
+                        remoteName: d.remoteName,
+                        jobs: d.jobs.map(usageJobOf),
+                        bookmarks: d.bookmarks.map(f_Mark),
+                    }),
+                ),
             };
         } finally {
             release();
@@ -197,8 +225,8 @@ export class clsRemoteRenameService {
 
     /** remote 이름과 작업·북마크 참조를 바꾼다 */
     async rename(input: typRemoteConfigRenameInput): Promise<itfRemoteRenameResult> {
-        this.f_AssertNotQuitting();
-        const work = this.f_Run(input);
+        this.assertNotQuitting();
+        const work = this.run(input);
         this.pending.add(work);
         try {
             return await work;
@@ -226,28 +254,30 @@ export class clsRemoteRenameService {
         }
     }
 
-    private f_AssertNotQuitting(): void {
+    private assertNotQuitting(): void {
         if (this.quitting) {
             throw new clsAppError("BUSY", "앱을 종료하는 중이라 리모트 이름을 바꾸지 않았습니다.");
         }
     }
 
-    private async f_Run(input: typRemoteConfigRenameInput): Promise<itfRemoteRenameResult> {
+    private async run(input: typRemoteConfigRenameInput): Promise<itfRemoteRenameResult> {
         f_AssertSupported(await this.deps.rcloneEnv.detect());
         const release = this.deps.activity.beginExclusive();
-        /** 끝나지 않은 rclone. 있으면 실제로 끝날 때 잠금을 푼다 */
-        const left: { exited: Promise<void> | null } = { exited: null };
+        /** 끝나지 않은 rclone. 있으면 실제로 끝날 때 잠금을 푼다. sent는 새 이름을 보냈는지 */
+        const left: itfSessionLeft = { exited: null, sent: false };
         try {
-            return await this.f_Locked(input, left);
+            return await this.locked(input, left);
         } finally {
+            // 실패·판정 불가여도 새 이름이 남을 수 있다. 잠금이 풀릴 때까지 새 비교 결과는 생기지 않는다
+            if (left.sent) this.invalidateCompares();
             this.deps.features.clearFeatures();
-            if (left.exited === null) await this.f_RefreshAndRelease(release);
-            else void left.exited.then(() => this.f_RefreshAndRelease(release));
+            if (left.exited === null) await this.refreshAndRelease(release);
+            else void left.exited.then(() => this.refreshAndRelease(release));
         }
     }
 
     /** 끝난 뒤의 remote 목록으로 감지 결과를 맞추고 잠금을 푼다(던지지 않음) */
-    private async f_RefreshAndRelease(release: () => void): Promise<void> {
+    private async refreshAndRelease(release: () => void): Promise<void> {
         try {
             if (!this.quitting) await this.deps.rcloneEnv.redetect();
         } catch (e) {
@@ -257,21 +287,22 @@ export class clsRemoteRenameService {
         }
     }
 
-    private async f_Locked(
+    private async locked(
         input: typRemoteConfigRenameInput,
-        left: { exited: Promise<void> | null },
+        left: itfSessionLeft,
     ): Promise<itfRemoteRenameResult> {
         const { name: from, newName: to } = input;
         const rt = f_FixedRclone(await this.deps.rcloneEnv.redetect());
-        const existing = await this.f_List(rt);
+        const existing = await this.list(rt);
         f_AssertExists(from, existing);
         const issue = validateRenameRemoteName(from, to, existing);
         if (issue !== null) throw new clsAppError("REMOTE_NAME_INVALID", issue);
-        this.f_AssertConfirmed(input, existing);
+        this.assertConfirmed(input, existing, rt.configPath);
         planRemoteRename(this.deps, from, to);
-        this.f_AssertNotQuitting();
+        this.assertNotQuitting();
 
-        const session = await this.f_Session(rt, from, to, "변경");
+        const session = await this.session(rt, from, to, "변경");
+        left.sent = session.newNameSent;
         if (session.outcome === "spawnFailed") {
             throw new clsAppError(
                 "RCLONE_FAILED",
@@ -280,36 +311,53 @@ export class clsRemoteRenameService {
         }
         if (!session.closed) {
             left.exited = session.exited;
-            throw new clsAppError("RCLONE_FAILED", `${NOT_CLOSED_TEXT} ${APP_UNCHANGED}`);
+            throw new clsAppError(
+                "RCLONE_FAILED",
+                `${NOT_CLOSED_TEXT} ${APP_UNCHANGED} ${f_NewNameGuide(from, to)}`,
+            );
         }
-        const state = await this.f_Judge(rt, from, to, "변경");
-        if (state !== "renamed") throw f_NotRenamed(state, from, to);
+        const state = await this.judge(rt, from, to, "변경");
+        if (state !== "renamed") throw f_NotRenamed(state, from, to, rt.configPath);
 
+        let saved: itfRemoteRenamePlan;
         try {
             // 재확인과 DB 갱신 사이에 await를 두지 않는다(그 사이 작업·북마크가 바뀌지 않게)
-            this.f_AssertConfirmed(input, existing);
-            const saved = renameRemoteReferences(this.deps, from, to);
-            this.deps.logger.info(
-                `remote 이름 변경 완료: jobs=${saved.jobs.length} bookmarks=${saved.bookmarks.length}`,
-            );
-            return {
-                name: to,
-                updatedJobs: saved.jobs.length,
-                updatedBookmarks: saved.bookmarks.length,
-            };
+            this.assertConfirmed(input, existing, rt.configPath);
+            saved = renameRemoteReferences(this.deps, from, to);
         } catch (e) {
             this.deps.logger.warn(`remote 이름 변경 DB 갱신 실패, 이름 되돌림: code=${f_Code(e)}`);
-            throw await this.f_Rollback(rt, from, to, e, left);
+            throw await this.rollback(rt, from, to, e, left);
+        }
+        this.deps.logger.info(
+            `remote 이름 변경 완료: jobs=${saved.jobs.length} bookmarks=${saved.bookmarks.length}`,
+        );
+        return {
+            name: to,
+            updatedJobs: saved.jobs.length,
+            updatedBookmarks: saved.bookmarks.length,
+        };
+    }
+
+    /**
+     * 이름을 바꾸기 전의 비교 결과를 모두 버린다(던지지 않음).
+     * 끊긴 작업이나 alias 등을 거쳐 연결된 작업은 rev가 그대로여서 다른 저장소를 본 옛 비교 토큰이 통과할 수 있고,
+     * 거쳐서 연결된 작업은 앱이 알 수 없다.
+     */
+    private invalidateCompares(): void {
+        try {
+            this.deps.compare.invalidateAll();
+        } catch (e) {
+            this.deps.logger.error("remote 이름 변경 뒤 비교 결과 비우기 실패", e);
         }
     }
 
     /** 새 이름을 옛 이름으로 되돌리고, 사용자에게 보일 오류를 돌려준다(던지지 않음) */
-    private async f_Rollback(
+    private async rollback(
         rt: itfFixedRclone,
         from: string,
         to: string,
         cause: unknown,
-        left: { exited: Promise<void> | null },
+        left: itfSessionLeft,
     ): Promise<clsAppError> {
         const changed = cause instanceof clsAppError && cause.code === "CONFIRM_REQUIRED";
         const why = changed
@@ -325,7 +373,7 @@ export class clsRemoteRenameService {
         }
         let session: itfRenameSessionResult;
         try {
-            session = await this.f_Session(rt, to, from, "되돌리기");
+            session = await this.session(rt, to, from, "되돌리기");
         } catch {
             return new clsAppError("STORE_ERROR", manual);
         }
@@ -333,10 +381,10 @@ export class clsRemoteRenameService {
             left.exited = session.exited;
             return new clsAppError(
                 "STORE_ERROR",
-                `${why} 이름을 되돌리는 중 ${NOT_CLOSED_TEXT} ${APP_UNCHANGED}`,
+                `${why} 이름을 되돌리는 중 ${NOT_CLOSED_TEXT} ${APP_UNCHANGED} ${f_NewNameGuide(from, to)}`,
             );
         }
-        switch (await this.f_Judge(rt, to, from, "되돌리기")) {
+        switch (await this.judge(rt, to, from, "되돌리기")) {
             case "renamed":
                 return changed
                     ? new clsAppError(
@@ -355,15 +403,17 @@ export class clsRemoteRenameService {
                     `${why} ${f_BothText(from, to)} ${APP_UNCHANGED}`,
                 );
             default:
+                // 되돌리기 저장 중에 없어졌으면 .old는 첫 번째 변경 뒤의 내용(새 이름)이다
                 return new clsAppError(
                     "STORE_ERROR",
-                    `${why} 이름을 되돌린 뒤 리모트를 확인하지 못했습니다. ${APP_UNCHANGED} ${OLD_FILE_GUIDE}`,
+                    `${why} 이름을 되돌린 뒤 리모트를 확인하지 못했습니다. ${APP_UNCHANGED} 먼저 앱에서 ‘rclone 다시 찾기’를 눌러 리모트가 보이는지 확인하세요. 보이지 않으면: ${f_OldFileGuide(rt.configPath)} ` +
+                        `이때 .old 파일에는 새 이름 ‘${to}’이(가) 들어 있고 앱의 작업·북마크는 옛 이름 ‘${from}’을(를) 가리킵니다. 복구한 뒤 ${f_CanRenameBack(from, to) ? `리모트 이름을 ‘${to}’에서 ‘${from}’(으)로 다시 바꾸거나 ` : ""}작업·북마크의 리모트를 ‘${to}’(으)로 고치세요.`,
                 );
         }
     }
 
     /** 이름 변경 세션 하나. 시작 전 검사에 걸리거나 예외가 나면 시작하지 못한 것으로 던진다 */
-    private async f_Session(
+    private async session(
         rt: itfFixedRclone,
         from: string,
         to: string,
@@ -386,7 +436,7 @@ export class clsRemoteRenameService {
     }
 
     /** remote 목록을 다시 읽어 from → to가 됐는지 본다. 이름은 대소문자까지 비교한다 */
-    private async f_Judge(
+    private async judge(
         rt: itfFixedRclone,
         from: string,
         to: string,
@@ -394,7 +444,7 @@ export class clsRemoteRenameService {
     ): Promise<typNameState> {
         let state: typNameState;
         try {
-            const names = await this.f_List(rt);
+            const names = await this.list(rt);
             const hasFrom = names.includes(from);
             const hasTo = names.includes(to);
             if (hasFrom) state = hasTo ? "both" : "unchanged";
@@ -406,7 +456,7 @@ export class clsRemoteRenameService {
         return state;
     }
 
-    private async f_List(rt: itfFixedRclone): Promise<string[]> {
+    private async list(rt: itfFixedRclone): Promise<string[]> {
         try {
             return await this.deps.rcloneEnv.listRemotesAt(rt.configPath, rt.binaryPath);
         } catch (e) {
@@ -415,7 +465,7 @@ export class clsRemoteRenameService {
     }
 
     /** 기본 conf를 쓰고 이 이름을 대소문자까지 똑같이 가리키는 작업·북마크 */
-    private f_Refs(name: string): { jobs: typJob[]; bookmarks: itfRemoteBookmark[] } {
+    private refs(name: string): { jobs: typJob[]; bookmarks: itfRemoteBookmark[] } {
         return {
             jobs: this.deps.jobs
                 .list()
@@ -425,12 +475,13 @@ export class clsRemoteRenameService {
     }
 
     /** 화면이 확인한 목록(바꿀 것·새 이름을 이미 가리키는 끊긴 것)이 지금과 같은지 */
-    private f_AssertConfirmed(
+    private assertConfirmed(
         input: typRemoteConfigRenameInput,
         existing: readonly string[],
+        configPath: string,
     ): void {
-        const refs = this.f_Refs(input.name);
-        const dangling = findDanglingRemoteRefs(this.deps, existing).find(
+        const refs = this.refs(input.name);
+        const dangling = findDanglingRemoteRefs(this.deps, existing, configPath).find(
             (d) => d.remoteName === input.newName,
         );
         if (
@@ -444,6 +495,19 @@ export class clsRemoteRenameService {
     }
 }
 
+/** 사용자가 앱의 이름 변경으로 옛 이름으로 되돌릴 수 있는지(공백·한글·한 글자 등은 새 이름 규칙에 걸린다) */
+function f_CanRenameBack(from: string, to: string): boolean {
+    return validateRenameRemoteName(to, from, []) === null;
+}
+
+/** 앱에는 옛 이름이 남았는데 rclone에는 새 이름이 있을 때 할 일. 앱에서 되돌릴 수 없는 이름이면 되돌리기는 빼고 안내한다 */
+function f_NewNameGuide(from: string, to: string): string {
+    const fix = `확인했을 때 새 이름 ‘${to}’이(가) 보이면 옛 이름 ‘${from}’을(를) 쓰는 작업·북마크의 리모트를 ‘${to}’(으)로 고치`;
+    return f_CanRenameBack(from, to)
+        ? `${fix}거나 리모트 이름을 ‘${from}’(으)로 되돌리세요.`
+        : `${fix}세요.`;
+}
+
 function f_BothText(a: string, b: string): string {
     return `rclone 설정에 ‘${a}’와(과) ‘${b}’이(가) 모두 있어 이름이 바뀌었는지 알 수 없습니다. rclone 설정에서 두 리모트를 직접 확인하세요.`;
 }
@@ -453,6 +517,7 @@ function f_NotRenamed(
     state: Exclude<typNameState, "renamed">,
     from: string,
     to: string,
+    configPath: string,
 ): clsAppError {
     switch (state) {
         case "unchanged":
@@ -465,12 +530,12 @@ function f_NotRenamed(
         case "none":
             return new clsAppError(
                 "RCLONE_FAILED",
-                `rclone 설정에 ‘${from}’도 ‘${to}’도 없습니다. ${APP_UNCHANGED} ${OLD_FILE_GUIDE}`,
+                `rclone 설정에 ‘${from}’도 ‘${to}’도 없습니다. ${APP_UNCHANGED} ${f_OldFileGuide(configPath)}`,
             );
         default:
             return new clsAppError(
                 "RCLONE_FAILED",
-                `리모트 목록을 다시 읽지 못해 이름이 바뀌었는지 알 수 없습니다. 먼저 rclone을 다시 감지해 리모트가 보이는지 확인하세요. ${APP_UNCHANGED} 리모트가 보이지 않으면: ${OLD_FILE_GUIDE}`,
+                `리모트 목록을 다시 읽지 못해 이름이 바뀌었는지 알 수 없습니다. 먼저 앱에서 ‘rclone 다시 찾기’를 눌러 리모트가 보이는지 확인하세요. ${APP_UNCHANGED} ${f_NewNameGuide(from, to)} 리모트가 보이지 않으면: ${f_OldFileGuide(configPath)}`,
             );
     }
 }

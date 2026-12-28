@@ -71,14 +71,14 @@ export class clsRemoteService {
     }
 
     async create(input: typRemoteCreateInput): Promise<itfRemoteBookmark> {
-        return this.f_Shared(async () => {
+        return this.shared(async () => {
             await this.f_AssertRemoteKnown(input.remoteName);
             return this.deps.store.create(input);
         });
     }
 
     async update(input: typRemoteUpdateInput): Promise<itfRemoteBookmark> {
-        return this.f_Shared(async () => {
+        return this.shared(async () => {
             await this.f_AssertRemoteKnown(input.remoteName);
             return this.deps.store.update(input);
         });
@@ -188,7 +188,7 @@ export class clsRemoteService {
      * rclone 실행 파일이 없으면 RCLONE_* 오류를, remote 이름 변경 중이면 BUSY를 던진다.
      */
     async features(root: string, configPath: string | null): Promise<itfBackendFeatures> {
-        return this.f_Shared(() => this.f_ReadFeatures(root, configPath));
+        return this.shared(() => this.readFeatures(root, configPath));
     }
 
     /** 기능 캐시를 비운다(remote 이름이 바뀌면 같은 루트가 다른 저장소를 뜻할 수 있다) */
@@ -196,7 +196,7 @@ export class clsRemoteService {
         this.featuresCache.clear();
     }
 
-    private async f_ReadFeatures(
+    private async readFeatures(
         root: string,
         configPath: string | null,
     ): Promise<itfBackendFeatures> {
@@ -251,7 +251,7 @@ export class clsRemoteService {
     }
 
     /** 공유 보유를 잡고 실행한다. remote 이름 변경 중이면 BUSY */
-    private async f_Shared<T>(task: () => Promise<T>): Promise<T> {
+    private async shared<T>(task: () => Promise<T>): Promise<T> {
         const release = this.deps.activity.beginShared();
         try {
             return await task();

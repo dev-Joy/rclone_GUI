@@ -850,6 +850,16 @@ describe("clsCompareService 캐시·requirePlan", () => {
         h.svc.invalidate(JOB_ID);
         expect(h.svc.get(JOB_ID)).toBeNull();
     });
+
+    it("invalidateAll은 모든 작업의 결과를 지운다", async () => {
+        const other = f_Job({ id: JOB2_ID });
+        const h = f_Harness({ jobs: [f_Job(), other] });
+        await h.svc.run(JOB_ID);
+        await h.svc.run(JOB2_ID);
+        h.svc.invalidateAll();
+        expect(h.svc.get(JOB_ID)).toBeNull();
+        expect(h.svc.get(JOB2_ID)).toBeNull();
+    });
 });
 
 describe("clsCompareService.compareForAuto (자동 실행)", () => {

@@ -109,7 +109,7 @@ class clsFakeChild extends EventEmitter {
                 }
                 this.written.push(chunk.toString("utf8"));
                 cb();
-                this.f_Queue(index + 1);
+                this.queue(index + 1);
             },
             final: (cb) => {
                 this.inputEnded = true;
@@ -117,7 +117,7 @@ class clsFakeChild extends EventEmitter {
                 if (o.exitOnEof ?? true) this.finish();
             },
         });
-        this.f_Queue(0);
+        this.queue(0);
     }
 
     finish(): void {
@@ -127,11 +127,11 @@ class clsFakeChild extends EventEmitter {
     }
 
     /** 실제 프로세스처럼 앞 출력을 다 낸 뒤 다음 출력을 낸다 */
-    private f_Queue(index: number): void {
-        this.output = this.output.then(() => this.f_Say(index));
+    private queue(index: number): void {
+        this.output = this.output.then(() => this.say(index));
     }
 
-    private async f_Say(index: number): Promise<void> {
+    private async say(index: number): Promise<void> {
         const bytes = Buffer.from(this.o.script[index] ?? "", "utf8");
         const size = this.o.chunk || bytes.length || 1;
         for (let i = 0; i < bytes.length; i += size) {

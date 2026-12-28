@@ -1,7 +1,7 @@
 # rcloneGUI MVP 설계 명세 (MVP_SPEC)
 
 - 프로젝트: `/mnt/d/dev-Joy/rcloneGUI` (Windows `D:\dev-Joy\rcloneGUI`)
-- 연결 Intent: `docs/intent/done/INT-001-rclone-sync-gui/intent.md`, `docs/intent/done/INT-002-scheduler-sqlite-ux/intent.md`, `docs/intent/done/INT-003-os-schedule-backup-gcs-followup/intent.md`, `docs/intent/done/INT-004-file-aware-eta/intent.md`, `docs/intent/done/INT-006-in-app-remote-config/intent.md`, `docs/intent/done/INT-008-rcloud-ui-parity/intent.md`, `docs/intent/planned/INT-009-compare-file-diff/intent.md`
+- 연결 Intent: `docs/intent/done/INT-001-rclone-sync-gui/intent.md`, `docs/intent/done/INT-002-scheduler-sqlite-ux/intent.md`, `docs/intent/done/INT-003-os-schedule-backup-gcs-followup/intent.md`, `docs/intent/done/INT-004-file-aware-eta/intent.md`, `docs/intent/done/INT-006-in-app-remote-config/intent.md`, `docs/intent/done/INT-008-rcloud-ui-parity/intent.md`, `docs/intent/done/INT-009-compare-file-diff/intent.md`
 - 작성일: 2026-10-27
 - 최종 수정일: 2026-11-17 (INT-009 비교 결과 파일 내용 diff 반영)
 - 상태: **설계 확정안 — Phase 0~8 구현 완료 (2026-10-29), INT-002 Phase 1~6 반영 (2026-11-02), INT-003 Phase 2~4 반영 (2026-11-02), INT-004 반영 (2026-11-03), INT-006 반영 (2026-11-03), INT-008 Phase 1~3 반영 (2026-11-17), INT-009 반영 (2026-11-17), 아래 "구현 반영" 참고**
@@ -172,15 +172,16 @@ INT-006(spec FR-1~FR-26, AC-1~AC-16)로 rclone.conf의 remote 설정을 앱에�
 
 | 항목 | 이전 | 실제 구현 |
 | :--- | :--- | :--- |
-| 허용 명령 | `version`, `config file`, `listremotes`, `lsjson`, `copy`, `sync`, `backend features` | `config providers`·`config redacted`·`config delete`·`config reconnect`·`rcd` 추가. `config show`·`dump`·`edit`·`password`·`encryption`과 `config create`·`update`의 CLI 실행은 계속 차단한다 |
+| 허용 명령 | `version`, `config file`, `listremotes`, `lsjson`, `copy`, `sync`, `backend features` | `config providers`·`config redacted`·`config delete`·`config reconnect`·`rcd` 추가. `config show`·`dump`·`edit`·`password`·`encryption`과 `config create`·`update`의 CLI 실행은 계속 차단한다. 예외: 이름 변경 전용 세션(`config-rename-session.ts`)만 대화형 `config --ask-password=false --config <경로>`를 쓴다. 인자가 정확히 같은지 보는 전용 검사를 거치며 허용 목록에는 `config`를 넣지 않는다(INT-20261228-131814) |
 | 값 전달 | - | `config/create`·`config/update`는 `rcd --rc-addr 127.0.0.1:0`(loopback·임의 포트)에 HTTP 본문으로만 보낸다. 인증 토큰은 실행마다 새로 만들어 `RCLONE_RC_USER`·`RCLONE_RC_PASS` 환경 변수로만 넘기고, `config/get`·`dump`는 부르지 않는다. 흐름이 끝나면 `core/quit`, 응답이 없으면 프로세스 트리를 끝낸다(`rc-session.ts`) |
 | 추가 | CLI `rclone config`만 | 설정 화면의 `RemoteConfigPanel`에서 모든 종류를 검색해 고르고, providers 정의로 만든 동적 폼(`RemoteConfigForm`, 고급 접기·bool·enum·비밀 가림)에 값을 넣는다. 새 이름은 `validateNewRemoteName`(두 글자 이상·공백 금지·`-` 시작/끝 금지·대소문자 무시 중복 금지)로 renderer·main이 함께 막는다. 추가 뒤 env를 다시 감지해 목록·북마크 편집기·remote 고르기에 바로 보인다 |
 | OAuth | 만료 시 CLI 안내만 | `config_is_local`만 자동 true, 나머지 질문은 범용 질문 폼(`RemoteAuthModal`)으로 받아 `opt.continue`로 보낸다. 앱 전체 한 건·10분 제한·취소·53682 포트 충돌 안내, 실패·취소 시 이번에 만든 remote만 `config delete`로 정리한다. 재인증은 rc에 reconnect가 없어 `config reconnect <name>: --non-interactive`를 쓴다 |
 | 수정 | 없음 | `config redacted <name>`에서 비밀 아닌 값만 채우고, providers의 `IsPassword`·`Sensitive`와 `XXX`를 한 번 더 걸러 `secretsSet`만 renderer에 보낸다. 바뀐 칸만 `config/update`로 보내고, 비밀 칸을 비우면 기존 값을 유지한다. client_id·client_secret을 바꾸면 재인증을 안내한다 |
+| 이름 변경 | 없음 | 설정 목록의 `이름 변경`(`RemoteRenameModal`)에서 새 이름, 바뀔 작업·북마크, 바꾸지 않는 참조(대소문자만 다름·다른 conf·다른 remote)를 확인한다. 새 이름을 이미 가리키는 끊긴 작업·북마크가 있으면 따로 체크해야 한다. main은 앱 전체 배타 잠금 → 확인 목록 대조 → 저장 검사 → `rclone config`의 `r`(질문을 확인한 뒤 한 줄씩) → remote 목록 재조회 → 작업·북마크를 한 트랜잭션으로 갱신 순서로 하고, 저장에 실패하면 이름을 되돌린다. 새 이름을 보낸 뒤에는 rclone을 강제 종료하지 않으며, 설정 파일이 없어진 것으로 보이면 `.old<숫자>` 복구 방법을 안내한다. Windows의 rclone 정식 버전 1.65.0~1.75.1에서만 켠다(INT-20261228-131814) |
 | 삭제 | 없음 | 참조 작업(기본 conf만)·자동 실행 종류·북마크 수를 보여 주고, 예약 켜진 작업은 `autoSync.enabled=false` 저장 → `osScheduler.idle()` → OS 예약이 사라졌는지 확인 → `config delete` 순서로 지운다. 중간 실패면 remote를 남기고 자동 실행은 꺼진 채로 둔다. 작업·북마크는 지우지 않고 “remote 없음”으로 표시한다 |
 | 없는 remote | rclone 원문 오류를 힌트로 바꿈 | `resolveJobContext`가 conf의 `listremotes`에 이름이 있는지 확인하고, 없으면 `REMOTE_NOT_FOUND`로 비교·수동·자동·OS 예약을 모두 막는다. 작업 목록·작업 화면·북마크에 “remote 없음” 배지를 단다 |
 | 비밀 값 | - | 비밀 값은 rcd 본문에만 넣고 보관하지 않는다. 오류 detail은 `redactSecrets`로 값을 지운 뒤 남긴다. `config redacted` 원문은 메모리에서만 쓰고 로그·IPC·fixture에 남기지 않는다 |
-| 테스트 | - | 단위: providers·rc 응답·redacted 파서, 이름 검증, 비밀 가림, 인자·본문·삭제 순서, OAuth 질문·취소·재인증, `REMOTE_NOT_FOUND`. 통합: 임시 conf의 local·memory·alias·sftp 추가/수정/삭제, rcd 401·허용 경로·종료(AC-15). E2E: 임시 `RCLONE_CONFIG`로 추가·수정·삭제 |
+| 테스트 | - | 단위: providers·rc 응답·redacted 파서, 이름 검증, 비밀 가림, 인자·본문·삭제 순서, OAuth 질문·취소·재인증, `REMOTE_NOT_FOUND`. 통합: 임시 conf의 local·memory·alias·sftp 추가/수정/삭제, rcd 401·허용 경로·종료(AC-15). E2E: 임시 `RCLONE_CONFIG`로 추가·수정·삭제. 이름 변경은 단위(세션 단계·판정·되돌리기·잠금·확인 목록), 통합(실제 rclone·임시 conf, 암호화 conf 포함), E2E(작업·북마크 갱신, 끊긴 참조 동의, 이미 있는 이름 거부) |
 
 ### 구현 반영 (INT-008 Phase 2·3 — 비교 트리·파일 줄 메뉴·작업 그룹, 2026-11-17)
 

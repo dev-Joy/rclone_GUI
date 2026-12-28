@@ -691,16 +691,6 @@ async function f_InitCore(): Promise<itfServices> {
             }
         },
     });
-    // remote 이름 변경은 앱 전체 배타 잠금 안에서만 한다(INT-20261228-131814)
-    const remoteRename = new clsRemoteRenameService({
-        rcloneEnv,
-        activity,
-        db,
-        jobs,
-        bookmarks: remoteStore,
-        features: remoteService,
-        logger,
-    });
     const compare = new clsCompareService({
         jobs,
         settings,
@@ -716,6 +706,17 @@ async function f_InitCore(): Promise<itfServices> {
                 mainWindow.webContents.send(IPC_EVENTS.compareProgress, e);
             }
         },
+    });
+    // remote 이름 변경은 앱 전체 배타 잠금 안에서만 한다(INT-20261228-131814)
+    const remoteRename = new clsRemoteRenameService({
+        rcloneEnv,
+        activity,
+        db,
+        jobs,
+        bookmarks: remoteStore,
+        features: remoteService,
+        compare,
+        logger,
     });
     // 파일 내용 비교(INT-009). 읽기 전용이며 비교 결과 캐시의 항목만 읽는다
     const fileDiff = new clsFileDiffService({

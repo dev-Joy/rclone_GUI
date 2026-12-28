@@ -129,6 +129,7 @@ async function f_Make(o: { names?: string[]; env?: Partial<itfRcloneEnvironment>
     };
     const redetect = vi.fn<() => Promise<itfRcloneEnvironment>>(async () => state.env);
     const clearFeatures = vi.fn<() => void>();
+    const invalidateAll = vi.fn<() => void>();
     const session = vi.fn<typeof renameRemoteViaConfig>(async (opts) => {
         expect(() => activity.beginShared()).toThrow(BUSY);
         return (state.sessions.shift() ?? f_Rename)(opts, names);
@@ -149,6 +150,7 @@ async function f_Make(o: { names?: string[]; env?: Partial<itfRcloneEnvironment>
         jobs,
         bookmarks,
         features: { clearFeatures },
+        compare: { invalidateAll },
         logger: { info: f_Log, warn: f_Log, error: f_Log },
         renameSession: session,
     });
@@ -183,6 +185,7 @@ async function f_Make(o: { names?: string[]; env?: Partial<itfRcloneEnvironment>
         logs,
         redetect,
         clearFeatures,
+        invalidateAll,
         session,
         service,
         input,
@@ -210,11 +213,28 @@ async function f_Fail(p: Promise<unknown>): Promise<clsAppError> {
     throw new Error("실패해야 합니다");
 }
 
-function f_ExpectOldGuide(message: string): void {
-    for (const part of ["폴더", ".old", "복사", "다시 감지", "새로 추가하지 말고", "임시 사본"]) {
+/** 복구 안내에는 시작할 때의 conf 폴더·파일 이름이 있고, 로그에는 없다 */
+function f_ExpectOldGuide(message: string, logs: readonly string[]): void {
+    for (const part of [
+        "‘C:\\fake-conf-dir’ 폴더의 ‘rclone.conf’",
+        "예: rclone.conf.old123456",
+        "‘.old숫자’로 끝나고",
+        "비어 있지 않은",
+        "수정한 날짜는 예전일 수 있습니다",
+        "여러 개면 파일 안의 리모트 이름",
+        "암호화한 설정 파일이면 이름이 보이지 않으니, .old 파일은 그대로 두고 하나씩 (3)처럼 복사해",
+        "원래 설정 파일 이름 ‘rclone.conf’(으)로 복사",
+        "rclone 다시 찾기",
+        "새로 추가하지 말고",
+        ".old 파일과 임시 파일을 지우지 마세요",
+        "복구를 확인한 뒤에 지우세요",
+    ]) {
         expect(message).toContain(part);
     }
-    expect(message).not.toContain("fake-conf-dir");
+    // 진짜 백업의 수정 시각은 예전 그대로이므로 최근 파일을 고르라고 하면 안 된다
+    expect(message).not.toMatch(/방금|최근/);
+    expect(logs.length).toBeGreaterThan(0);
+    expect(logs.join("\n")).not.toMatch(/fake-conf-dir|rclone\.conf/);
 }
 
 describe("rename 성공", () => {
@@ -285,6 +305,38 @@ describe("rename 성공", () => {
         await expect(h.service.rename(input)).resolves.toMatchObject({ updatedJobs: 1 });
         expect(h.session).toHaveBeenCalledTimes(1);
         h.assertFree();
+    });
+
+    it("모든 작업의 비교 결과를 비우고, 예외가 나도 되돌리지 않는다", async () => {
+        const h = await f_Make();
+        await h.jobs.create(f_Draft());
+        const input = await h.input();
+        h.invalidateAll.mockImplementationOnce(() => {
+            throw new Error("boom");
+        });
+        await expect(h.service.rename(input)).resolves.toMatchObject({ updatedJobs: 1 });
+        expect(h.invalidateAll).toHaveBeenCalledTimes(1);
+        expect(h.session).toHaveBeenCalledTimes(1);
+        expect(h.names).toEqual(["new-a", "wrap"]);
+        h.assertFree();
+    });
+
+    it("기본 conf를 따로 지정한 끊긴 작업도 동의가 필요하고, 작업 자체는 바꾸지 않는다 (D-03·05)", async () => {
+        const h = await f_Make();
+        const same = await h.jobs.create(
+            f_Draft({ destination: "new-a:x", configPathOverride: CONF.toUpperCase() }),
+        );
+        await h.jobs.create(
+            f_Draft({ destination: "new-a:y", configPathOverride: "C:\\tmp\\o.conf" }),
+        );
+        const input = await h.input();
+        expect(input.confirmedDanglingJobIds).toEqual([same.id]);
+        await expect(
+            h.service.rename({ ...input, confirmedDanglingJobIds: [] }),
+        ).rejects.toMatchObject({ code: "CONFIRM_REQUIRED" });
+        expect(h.session).not.toHaveBeenCalled();
+        await h.service.rename(input);
+        expect(h.jobs.get(same.id)).toEqual(same);
     });
 
     it("끝의 재감지가 실패해도 성공이고 잠금이 풀린다", async () => {
@@ -478,7 +530,8 @@ describe("바뀌지 않았거나 알 수 없음 (DB 변경·되돌리기 0건, A
             () => [],
         );
         expect(e.code).toBe("RCLONE_FAILED");
-        f_ExpectOldGuide(e.message);
+        f_ExpectOldGuide(e.message, h.logs);
+        expect(e.message).not.toContain("이때 .old 파일에는 새 이름");
         h.assertFree();
     });
 
@@ -487,7 +540,10 @@ describe("바뀌지 않았거나 알 수 없음 (DB 변경·되돌리기 0건, A
             () => f_SessionResult(),
             () => "error",
         );
-        f_ExpectOldGuide(e.message);
+        f_ExpectOldGuide(e.message, h.logs);
+        expect(e.message).toContain(
+            "‘new-a’(으)로 고치거나 리모트 이름을 ‘old-a’(으)로 되돌리세요",
+        );
         expect(JSON.stringify([e.message, e.detail, h.logs])).not.toContain(SECRET);
         h.assertFree();
     });
@@ -516,6 +572,10 @@ describe("바뀌지 않았거나 알 수 없음 (DB 변경·되돌리기 0건, A
         });
         expect(e.code).toBe("RCLONE_FAILED");
         expect(e.message).toContain("강제로 끝내지 말고");
+        expect(e.message).toContain("‘rclone 다시 찾기’");
+        expect(e.message).toContain(
+            "‘new-a’(으)로 고치거나 리모트 이름을 ‘old-a’(으)로 되돌리세요",
+        );
         expect(h.lists).toHaveLength(1);
         expect(h.redetect).toHaveBeenCalledTimes(1);
         await new Promise((r) => setTimeout(r, 20));
@@ -526,6 +586,37 @@ describe("바뀌지 않았거나 알 수 없음 (DB 변경·되돌리기 0건, A
         exit.resolve();
         await vi.waitFor(() => h.assertFree());
     });
+
+    it.each([
+        ["보냄", true],
+        ["보내지 않음", false],
+    ])(
+        "closed=false, 새 이름을 %s: 보냈을 때만 모든 작업의 비교 결과를 비운다 (FR-6)",
+        async (_name, newNameSent) => {
+            const h = await f_Make();
+            await h.jobs.create(f_Draft());
+            const exit = f_Deferred<void>();
+            h.state.sessions.push(() =>
+                f_SessionResult({
+                    outcome: "timedOut",
+                    closed: false,
+                    newNameSent,
+                    exited: exit.promise,
+                }),
+            );
+            const input = await h.input();
+            h.invalidateAll.mockImplementation(() => {
+                throw new Error("boom");
+            });
+            const e = await f_Fail(h.service.rename(input));
+            expect(e.message).toContain("강제로 끝내지 말고");
+            expect(() => h.activity.beginShared()).toThrow(BUSY);
+            // 저장은 나중에 끝날 수 있다. 잠금이 풀리기 전에 이미 비워져 있어야 한다
+            expect(h.invalidateAll).toHaveBeenCalledTimes(newNameSent ? 1 : 0);
+            exit.resolve();
+            await vi.waitFor(() => h.assertFree());
+        },
+    );
 });
 
 /** DB 쓰기를 한 번 실패시킨다 */
@@ -580,6 +671,19 @@ describe("되돌리기 (AC-8·9)", () => {
         },
     );
 
+    it("되돌리기에 실패해도 모든 작업의 비교 결과를 비운다 (FR-6)", async () => {
+        const h = await f_Make();
+        await h.jobs.create(f_Draft());
+        const input = await h.input();
+        f_FailDb(h);
+        h.state.sessions.push(f_Rename, () => f_SessionResult({ outcome: "timedOut" }));
+        const e = await f_Fail(h.service.rename(input));
+        expect(e.message).toContain("rclone에는 새 이름 ‘new-a’");
+        expect(h.names).toEqual(["new-a", "wrap"]);
+        expect(h.invalidateAll).toHaveBeenCalledTimes(1);
+        h.assertFree();
+    });
+
     it("되돌린 뒤 둘 다 없으면 .old 안내, 끝나지 않으면 끝날 때까지 잠금 유지", async () => {
         const gone = await f_Setup();
         f_FailDb(gone.h);
@@ -587,7 +691,13 @@ describe("되돌리기 (AC-8·9)", () => {
             names.length = 0;
             return f_SessionResult();
         });
-        f_ExpectOldGuide((await f_Fail(gone.h.service.rename(gone.input))).message);
+        const lost = await f_Fail(gone.h.service.rename(gone.input));
+        f_ExpectOldGuide(lost.message, gone.h.logs);
+        // 되돌리기 저장 중에 없어졌으므로 .old에는 새 이름이 들어 있다
+        expect(lost.message).toContain(".old 파일에는 새 이름 ‘new-a’");
+        expect(lost.message).toContain("작업·북마크는 옛 이름 ‘old-a’");
+        expect(lost.message).toContain("‘new-a’에서 ‘old-a’(으)로 다시 바꾸거나");
+        expect(gone.h.invalidateAll).toHaveBeenCalledTimes(1);
         gone.h.assertFree();
         opened.pop()!.close();
         rmSync(join(dir, "store.sqlite"), { force: true });
@@ -619,6 +729,53 @@ describe("되돌리기 (AC-8·9)", () => {
         expect(e.message).toContain("고치세요");
         h.assertFree();
     });
+
+    it.each([
+        ["일반", "old-a", true],
+        ["공백", "my drive", false],
+        ["한글", "드라이브", false],
+    ])(
+        "%s 옛 이름: 앱에서 되돌릴 수 있을 때만 되돌리기를 안내한다 (AC-23)",
+        async (_name, from, canRenameBack) => {
+            const h = await f_Make({ names: [from] });
+            const f_Expect = (message: string) => {
+                expect(message).toMatch(/작업·북마크의 리모트를 ‘new-a’\(으\)로 고치/);
+                expect(/되돌리세요|다시 바꾸거나/.test(message)).toBe(canRenameBack);
+            };
+
+            const input = await h.input("new-a", from);
+
+            // rclone이 끝나지 않음
+            h.state.sessions.push(() => f_SessionResult({ outcome: "timedOut", closed: false }));
+            f_Expect((await f_Fail(h.service.rename(input))).message);
+            await vi.waitFor(() => h.assertFree());
+
+            // 재조회 실패
+            h.state.sessions.push(() => {
+                h.state.listError = new Error("boom");
+                return f_SessionResult();
+            });
+            f_Expect((await f_Fail(h.service.rename(input))).message);
+            h.state.listError = null;
+
+            // 도중에 끊긴 참조가 생겨 되돌리다가 없어짐(한글 이름은 작업·북마크로 저장할 수 없다)
+            h.session.mockClear();
+            h.state.sessions.push(
+                async (o, names) => {
+                    await h.jobs.create(f_Draft({ destination: "new-a:x" }));
+                    return f_Rename(o, names);
+                },
+                (_o, names) => {
+                    names.length = 0;
+                    return f_SessionResult();
+                },
+            );
+            const lost = await f_Fail(h.service.rename(input));
+            expect(h.session).toHaveBeenCalledTimes(2);
+            expect(lost.message).toContain("이때 .old 파일에는 새 이름");
+            f_Expect(lost.message);
+        },
+    );
 
     it("도중에 바꿀 목록이나 끊긴 목록이 달라지면 되돌리고 CONFIRM_REQUIRED", async () => {
         const { h, input } = await f_Setup();

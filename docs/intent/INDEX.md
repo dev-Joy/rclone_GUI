@@ -5,7 +5,7 @@
 ## 요약
 | 상태 | planned | active | hold | done | cancel | **합계** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 건수 | 0 | 1 | 0 | 18 | 0 | **19** |
+| 건수 | 0 | 0 | 0 | 19 | 0 | **19** |
 
 ## Planned (미착수)
 | ID | 제목 | 우선순위 | 태스크 | 갱신 |
@@ -14,7 +14,6 @@
 ## Active (작업 중)
 | ID | 제목 | 우선순위 | 태스크 | 갱신 |
 | :--- | :--- | :--- | :--- | :--- |
-| INT-20261228-131814 | 앱에서 rclone remote 이름 변경 | P2 | 1/4 | 2026-12-28 |
 
 ## Hold (보류)
 | ID | 제목 | 보류 사유 | 재개 조건 | 갱신 |
@@ -40,6 +39,7 @@
 | INT-20261225-220517 | 상단 막대 자동 실행 기록 모아보기 및 rclone 로그 열람 | 2026-12-26 | T-01~T-06 완료 — 자동 실행 `noop` 요약 이력(`logFile: null`)·`history:list` `triggers` 필터(상수 SQL, 스키마 버전 유지), 상단 `자동 기록` 단추·`AutoHistoryModal`(필터 4종, 중첩 상세·로그)·격리 스토어 `auto-history-store`, 상세 모달 가로 넘침·이중 스크롤과 목록 열 잘림 해소. check 90파일 1,535·format:check 409파일·test:int 80(+19 skip, 화면 수정 전)·test:e2e 30(콘솔 오류 0)·build:win 0.1.92 통과, 정합성 1차 FAIL(문서 2건) 수정 후 재판정 PASS_WITH_NOTES |
 | INT-20261225-220518 | sync 시 대상 폴더의 삭제 대상 파일·폴더 잔류 해소 | 2026-12-26 | T-01~T-07 완료 — `파일만` sync도 대상 전용 폴더를 계획·확인·사전 확인·자동 게이트에 포함, 새 작업 기본 범위 `all`(저장된 작업 유지), 지우지 못한 폴더를 실행 뒤 `lsjson` 대조로 찾아 `success` 유지 + `dir_not_empty` 경고, copy 작업 "복사" 라벨. check 91파일 1,575·format:check 411파일·test:int 84(+19 skip)·test:e2e 32·build:win 0.1.93 통과, Tier 3 2-pass FAIL(문서 불일치·로그 부재) 수정 후 최종 PASS_WITH_NOTES |
 | INT-20261228-124122 | 파일 내용 비교 화면을 좌우 독립 패널과 본문 글자 강조로 개선 | 2026-12-28 | T-01~T-04 완료 — 좌우 50:50 패널·공유 가로 스크롤, 본문 글자 강조(공백 차이는 밑줄), 쪽별 전체 경로·비교 시점 수정 시각 머리글, 하단 상태 표시줄. main·IPC·의존성 변경 0. check 91파일 1,591·format:check 411파일·test:e2e 34(콘솔 오류 0)·build:win 통과(test:int 생략), 커밋 버전 0.1.95, 정합성 1-pass PASS_WITH_NOTES |
+| INT-20261228-131814 | 앱에서 rclone remote 이름 변경 | 2026-12-28 | T-01~T-04 완료 — 설정의 remote 목록에서 이름 변경, 작업·북마크 한 트랜잭션 갱신과 실패 시 되돌리기, 끊긴 참조 별도 동의, `.old` 복구 안내(Windows, rclone 1.65.0~1.75.1). 단위 95파일 1,807·format:check·test:int 91(+19 skip)·test:e2e 35·build:win·drive-app 115 통과, Tier 3 2-pass 정합성 최종 PASS_WITH_NOTES |
 | INT-20261228-131815 | 공용 제외 패턴에서 #·;로 시작하는 패턴 허용 | 2026-12-28 | T-01~T-04 완료 — DB v4로 `#`·`;` 시작 금지 제거(패턴·연결 테이블 함께 재생성, 기존 연결 유지), `libraryPatternIssue` 완화, 작업 전용 안내 삭제. check 91파일 1,597·format:check 411파일·test:int 85(+19 skip)·test:e2e 34(콘솔 오류 0)·build:win 0.1.98 통과, drive-app 기존 실패 5건은 별도 수정, Tier 3 2-pass 정합성 PASS_WITH_NOTES |
 
 ## Cancelled (취소)

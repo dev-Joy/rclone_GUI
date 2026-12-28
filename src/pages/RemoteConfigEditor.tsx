@@ -297,8 +297,7 @@ function RemoteConfigEditorBody(props: itfRemoteConfigEditorProps) {
                                     <p className={styles.nameReadonly}>
                                         이름 <code>{initial?.name}</code>{" "}
                                         <span className={styles.muted}>
-                                            (이름은 바꿀 수 없습니다. 새 이름으로 추가한 뒤 기존
-                                            리모트를 지우세요.)
+                                            (이름은 리모트 목록의 ‘이름 변경’에서 바꿉니다.)
                                         </span>
                                     </p>
                                 )}

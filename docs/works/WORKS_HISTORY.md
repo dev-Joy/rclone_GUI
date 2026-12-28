@@ -417,10 +417,15 @@
 - 범위: `scripts/dev/drive-app.mjs`만 수정, 앱 소스·테스트 변경 0.
 - 검증(Windows): `drive-app`(빌드본) 115건 통과(실패 0, exit 0)·`check`(91파일 1,597)·`format:check`(411파일) 통과.
 
-[TASK_045] : (2026-12-28) [INT-20261228-131814 앱에서 rclone remote 이름 변경 — 진행 중] (관련 Intent: INT-20261228-131814, T-01 완료)
-- 진행: 규칙 개정과 실측까지 끝났다(plan Step 1·2). 이름 변경 기능의 앱 코드는 아직 없다.
+[TASK_045] : (2026-12-28) [INT-20261228-131814 앱에서 rclone remote 이름 변경] (관련 Intent: INT-20261228-131814, T-01~T-04)
+- 기능: 설정의 remote 목록에 `이름 변경`을 넣었다. 비밀 값을 다시 입력하지 않으며, 작업(원본·대상·백업 폴더)과 북마크를 한 트랜잭션으로 새 이름으로 바꾸고 실패하면 이름을 되돌린다.
+- 구현: 전용 세션 `config-rename-session.ts`, 서비스 `remote-rename-service.ts`, 저장소 `store/remote-rename.ts`, 화면 `RemoteRenameModal.tsx`. 이름을 바꾸는 동안 앱 전체를 배타로 잠그고, 결과는 종료 코드가 아니라 remote 목록 재조회로 판정한다.
 - 안전 규칙 1: `AGENTS.md`에 remote 이름 변경 한정 예외(대화형 `rclone config`를 stdin으로 조작)를 조건 6개와 함께 넣었다. 조건 (1)에는 새 이름을 보낸 뒤 rclone을 강제 종료하지 않는다는 내용이 들어 있다.
 - 실측: `rclone-probes.mjs`에 `config-rename` 묶음을 더하고 1.65.0·1.70.3·1.75.1의 단계별 판정만 `tests/fixtures/rclone/config-rename-<버전>.json` 3개에 저장했다(rclone-notes #66). 강제 종료 횟수를 빼면 세 버전의 결과가 같다. 비밀 값은 유지되고 출력에 나오지 않는다.
 - 발견: 새 이름을 보낸 직후 `TerminateProcess`로 끝내면(버전마다 120회) `rclone.conf`가 없어진 경우가 1.65.0 1회·1.70.3 3회·1.75.1 1회였다. 그때마다 변경 전 전체 내용이 같은 폴더의 `rclone.conf.old<난수>`에 남았다.
 - 결정: D-05 새 이름을 이미 가리키는 끊긴 작업·북마크는 이름을 보여 주고 따로 동의를 받는다. D-06 새 이름을 보낸 뒤에는 앱이 rclone을 강제 종료하지 않고, 두 이름이 모두 안 보이면 `.old` 파일 복구를 안내한다.
 - 지원 범위: Windows, rclone 정식 버전 1.65.0~1.75.1. 남은 위험은 저장 순간의 정전·외부 강제 종료다.
+- 검증(Windows): 마지막 수정 뒤 단위 95파일 1,807·`format:check`·이름 변경 통합 6(1.75.1)·`test:e2e` 35 통과. 안내 문구만 다른 직전 코드에서 `test:int` 91 pass/19 skip(Drive 9·GCS 9·rclone-env 1), 이름 변경 통합 1.65.0·1.70.3 각 6, `build:win`, `drive-app` 115건 통과. `smoke:installer`는 실행하지 않음.
+- 게이트: 필수(하드) / 근거: ① Tier 3, ④ 보안·자격증명 / 방식: 2-pass / 미검증: 해당 없음 — 2차에서 차단 1건(`.old` 복구 안내의 수정 시각 조건이 사실과 다름)을 찾아 고쳤다. 수정 요청 3회와 사용자 승인 문구 수정 1회 뒤 마지막 재판정은 PASS_WITH_NOTES(차단 0건).
+- 남은 낮은 지적 3건과 미확인 항목은 intent의 `result.md`에 적었다.
+- 커밋: 4aa7397·d73bd06·6f6cfb1, 화면·문서·마무리 커밋은 미확정.

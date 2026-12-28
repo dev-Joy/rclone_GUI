@@ -35,7 +35,10 @@ rclone을 감싼 Windows용 폴더 비교·동기화 데스크톱 앱입니다. 
 3. cloud remote를 쓸 때만 rclone 설정을 만듭니다. 앱의 **설정 → rclone 리모트 → 리모트 추가**에서
    rclone이 지원하는 모든 종류를 골라 만들 수 있습니다. OAuth 종류(Google Drive·OneDrive·Dropbox 등)는
    브라우저 로그인으로 이어지고, 비밀 값은 rclone에만 넘기며 앱은 저장하지 않습니다. 기존 remote는
-   같은 화면에서 수정·삭제·재인증합니다.
+   같은 화면에서 수정·이름 변경·삭제·재인증합니다. **이름 변경**은 그 remote를 쓰는 작업과 북마크도 새 이름으로
+   함께 고치며 비밀 값을 다시 입력하지 않습니다. Windows의 rclone 정식 버전 1.65.0~1.75.1에서만 켜집니다.
+   그 remote를 가리키는 다른 remote(alias·crypt 등)와, 기본 rclone.conf와 같은 파일을 따로 지정한 작업은 직접 고쳐야
+   합니다. 다른 conf 파일을 지정한 작업은 그 파일의 이름이 바뀌지 않으므로 그대로 두면 됩니다.
 
    CLI로 만들려면:
 
@@ -45,8 +48,8 @@ rclone을 감싼 Windows용 폴더 비교·동기화 데스크톱 앱입니다. 
 
    remote 이름은 예를 들어 `gdrive:`처럼 정합니다(두 글자 이상, 공백·`-`로 시작·끝 금지). 앱의 경로
    입력란에는 `gdrive:백업/폴더`처럼 **remote 이름과 폴더**를 함께 씁니다(remote 루트 전체는 저장할 수
-   없음). 이미 있는 한 글자 remote(`x:`)는 Windows 드라이브로 해석되어 앱에서 쓸 수 없고, 설정
-   화면에서 삭제만 할 수 있습니다.
+   없음). 이미 있는 한 글자 remote(`x:`)는 Windows 드라이브로 해석되어 앱에서 쓸 수 없습니다. 설정
+   화면의 **이름 변경**에서 두 글자 이상 이름으로 바꾸면 쓸 수 있습니다.
 
 ### 1.2 앱 설치
 
@@ -404,7 +407,8 @@ docs              specs(MVP_SPEC)·intent·knowhow(rclone-notes·windows-task-sc
 | :--- | :--- |
 | `rclone을 찾지 못해…` | `rclone version`이 되는지, PATH에 있는지 확인. 배너에서 `rclone.exe 직접 지정` |
 | `CONFIG_NOT_FOUND` | 설정 모달의 rclone.conf 경로가 실제 파일인지 확인. remote를 안 쓰면 비워도 됨 |
-| remote 목록이 비어 있음 | `rclone listremotes --config <파일>`로 확인. 한 글자 remote(`x:`)는 Windows 드라이브로 해석되어 선택 불가 |
+| remote 목록이 비어 있음 | `rclone listremotes --config <파일>`로 확인. 한 글자 remote(`x:`)는 Windows 드라이브로 해석되어 선택 불가(설정의 `이름 변경`에서 두 글자 이상 이름으로 바꾸기) |
+| 리모트 이름 변경 뒤 remote가 모두 사라짐 | 저장 중에 rclone이 강제로 끝나면 설정 파일이 없어질 수 있음. 복구를 확인하기 전에는 remote를 새로 추가하지 말고 `.old`·임시 파일도 지우지 않기. ① 설정 파일이 있던 폴더에서 이름이 `.old<숫자>`로 끝나고 비어 있지 않은 파일(예: `rclone.conf.old123456`)을 찾기(수정한 날짜는 예전일 수 있음) ② 여러 개면 파일 안의 remote 이름으로 확인 ③ 원래 설정 파일이 없으면 그 파일을 원래 이름(보통 `rclone.conf`)으로 복사한 뒤 `rclone 다시 찾기`로 remote가 모두 보이는지 확인. 이름을 되돌리던 중이었다는 안내가 있었다면 `.old`에는 새 이름이 들어 있으므로 옛 이름으로 다시 바꾸거나 작업·북마크의 remote를 고치기. 비밀 값이 든 `.old`·임시 파일은 복구를 확인한 뒤 삭제 |
 | WSL UNC 접근 실패 | WSL 배포판 실행 여부, `\\wsl.localhost\<배포판>\...` 이름, `/mnt/<드라이브>` 표기 확인 |
 | 비교가 오래 걸림 | 30분 제한이 있음. 해시 비교를 끄거나 제외 규칙·`fast-list`를 조정. 중지 가능 |
 | `PLAN_REQUIRED` / `PLAN_DRIFT` | 비교를 다시 실행. 대상이 바뀌었으면 차이를 확인한 뒤 재비교 |
