@@ -276,6 +276,55 @@ export async function runNowFromList(page: Page, row: Locator, dialog: Locator):
     await expect(dialog).toBeVisible({ timeout: 60_000 });
 }
 
+/**
+ * 두 창 크기에서 가로 넘침이 없고, dialog 자신은 세로로도 스크롤되지 않는지(스크롤바 이중 방지) 본다.
+ * contentScrolls를 주면 내용이 긴 창으로 보고 본문이 실제로 스크롤되는지도 확인한다.
+ */
+export async function expectDialogFits(
+    harness: itfE2EApp,
+    dialog: Locator,
+    opts: { contentScrolls?: boolean } = {},
+): Promise<void> {
+    for (const [width, height] of [
+        [960, 640],
+        [1280, 800],
+    ] as const) {
+        await harness.app.evaluate(
+            ({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0]?.setSize(s.width, s.height),
+            { width, height },
+        );
+        // 화면 배율에 따라 1px쯤 어긋날 수 있다
+        const widthGap = () =>
+            harness.page.evaluate(
+                (w) => Math.abs((globalThis as unknown as { outerWidth: number }).outerWidth - w),
+                width,
+            );
+        await expect.poll(widthGap, { message: "창 크기" }).toBeLessThanOrEqual(2);
+        const overflow = () =>
+            dialog.evaluate((el) => {
+                const boxes = [
+                    el,
+                    el.querySelector(".zbcModalContent"),
+                    el.querySelector("table")?.parentElement,
+                ];
+                return {
+                    x: boxes.map((b) => (b ? Math.max(0, b.scrollWidth - b.clientWidth) : 0)),
+                    dialogY: Math.max(0, el.scrollHeight - el.clientHeight),
+                };
+            });
+        await expect
+            .poll(overflow, { message: `${width}x${height} 넘침` })
+            .toEqual({ x: [0, 0, 0], dialogY: 0 });
+        if (opts.contentScrolls) {
+            const scrolled = await dialog.locator(".zbcModalContent").evaluate((el) => {
+                el.scrollTop = el.scrollHeight;
+                return el.scrollTop;
+            });
+            expect(scrolled, `${width}x${height} 본문 스크롤`).toBeGreaterThan(0);
+        }
+    }
+}
+
 /** renderer 콘솔 오류가 없어야 한다(MVP 수용 기준) */
 export function expectNoConsoleErrors(consoleErrors: readonly string[]): void {
     expect(consoleErrors).toEqual([]);

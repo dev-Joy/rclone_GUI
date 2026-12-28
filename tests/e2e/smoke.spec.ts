@@ -4,6 +4,7 @@
  * 작업이 없을 때 빈 화면의 ‘새 작업 만들기’로 저장하면 작업 화면에 머무는지 본다.
  * 복제는 값을 채운 편집 모달을 열고, 저장하면 새 작업이 목록에 생겨 선택되는지 본다.
  * 작업 선택은 목록에서 하나만 강조되고(aria-current), 설정은 상단 막대의 단추로 여는 모달이다.
+ * 내용이 긴 설정 모달도 세로 스크롤은 본문 하나에만 생기는지 본다(INT-20261229-065653 AC-5).
  * 실제 사용자 데이터·remote는 쓰지 않는다.
  *
  * @author dev-Joy 2026-10-29
@@ -20,6 +21,7 @@ import {
     closeSettings,
     createJob,
     dismissToasts,
+    expectDialogFits,
     expectNoConsoleErrors,
     jobEditor,
     jobSidebar,
@@ -227,6 +229,21 @@ test("완료 토스트는 수동으로 닫지 않아도 일정 시간 뒤 자동
         });
         await page.mouse.move(0, 0);
         await expect(page.getByText("작업을 저장했습니다.")).toHaveCount(0, { timeout: 10_000 });
+
+        expectNoConsoleErrors(harness.consoleErrors);
+    } finally {
+        await harness.close();
+    }
+});
+
+test("내용이 긴 설정 모달은 본문만 세로로 스크롤된다", async () => {
+    const harness = await launchApp();
+    try {
+        const { page } = harness;
+        await waitForApp(page);
+        const settings = await openSettings(page);
+        await expect(settings.getByText("로그 보관 일수")).toBeVisible();
+        await expectDialogFits(harness, settings, { contentScrolls: true });
 
         expectNoConsoleErrors(harness.consoleErrors);
     } finally {

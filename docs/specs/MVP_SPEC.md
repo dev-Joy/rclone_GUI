@@ -1775,7 +1775,7 @@ export interface rcloneGUIApi {
 - 라이트/다크/시스템. 시스템은 `prefers-color-scheme`, 수동은 `data-theme`.
 - 상태는 색+텍스트+아이콘으로 표현(색만 의존 금지). 아이콘은 내장 SVG `ZBCIcon`을 쓴다.
 - 화면 안 알림은 `ZBCNotice`(info·success·warning·danger)로 통일한다. 아이콘+글자로 보이고 danger(오류·삭제 경고)만 연한 배경을 쓴다. 왼쪽 색 띠와 테두리는 쓰지 않는다.
-- 모달 focus trap, Esc 닫기(파괴 확인은 취소), aria-label, 키보드 탐색. 실행 결과의 `다시 비교`를 누르면 초점을 탭 본문(`role="tabpanel"`)으로 옮긴다.
+- 모달 focus trap, Esc 닫기(파괴 확인은 취소), aria-label, 키보드 탐색. 실행 결과의 `다시 비교`나 `비교 중지`를 누르면 초점을 탭 본문(`role="tabpanel"`)으로 옮긴다(실행 중지는 옮기지 않는다).
 - 최소 창 960x640, 기본 1280x860. 테이블은 좁을 때 수평 스크롤.
 
 ---

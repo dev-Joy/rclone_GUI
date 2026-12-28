@@ -16,10 +16,12 @@ import styles from "./JobActivityBar.module.css";
 // ========== Props & Types ==========
 export interface itfJobActivityBarProps {
     jobId: string;
+    /** 비교 중지를 누를 때 취소 요청 전에 부른다(누른 단추가 곧 사라지므로 초점을 옮기는 데 쓴다) */
+    onStopCompare: () => void;
 }
 
 export default function JobActivityBar(props: itfJobActivityBarProps) {
-    const { jobId } = props;
+    const { jobId, onStopCompare } = props;
 
     // ========== hook & state 변수 선언 ==========
     const compareActive = useCompareStore((s) => s.active);
@@ -38,8 +40,10 @@ export default function JobActivityBar(props: itfJobActivityBarProps) {
 
     // ========== 이벤트 핸들러 및 내부 함수 ==========
     const h_Stop = () => {
-        if (stop?.target === "compare") void cancelCompare();
-        else if (stop?.target === "run") void cancelRun();
+        if (stop?.target === "compare") {
+            onStopCompare();
+            void cancelCompare();
+        } else if (stop?.target === "run") void cancelRun();
     };
 
     if (!stop) return null;

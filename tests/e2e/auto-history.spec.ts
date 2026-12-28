@@ -12,12 +12,12 @@
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 // ========== Internal imports ==========
 import {
+    expectDialogFits,
     expectNoConsoleErrors,
-    type itfE2EApp,
     launchApp,
     preparePaths,
     selectJob,
@@ -79,41 +79,6 @@ function f_Record(n: number, over: Record<string, unknown>): Record<string, unkn
     };
 }
 
-/** 두 창 크기에서 가로 넘침이 없고, dialog 자신은 세로로도 스크롤되지 않는지(스크롤바 이중 방지) 본다 */
-async function f_ExpectFits(harness: itfE2EApp, dialog: Locator): Promise<void> {
-    for (const [width, height] of [
-        [960, 640],
-        [1280, 800],
-    ] as const) {
-        await harness.app.evaluate(
-            ({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0]?.setSize(s.width, s.height),
-            { width, height },
-        );
-        // 화면 배율에 따라 1px쯤 어긋날 수 있다
-        const widthGap = () =>
-            harness.page.evaluate(
-                (w) => Math.abs((globalThis as unknown as { outerWidth: number }).outerWidth - w),
-                width,
-            );
-        await expect.poll(widthGap, { message: "창 크기" }).toBeLessThanOrEqual(2);
-        const overflow = () =>
-            dialog.evaluate((el) => {
-                const boxes = [
-                    el,
-                    el.querySelector(".zbcModalContent"),
-                    el.querySelector("table")?.parentElement,
-                ];
-                return {
-                    x: boxes.map((b) => (b ? Math.max(0, b.scrollWidth - b.clientWidth) : 0)),
-                    dialogY: Math.max(0, el.scrollHeight - el.clientHeight),
-                };
-            });
-        await expect
-            .poll(overflow, { message: `${width}x${height} 넘침` })
-            .toEqual({ x: [0, 0, 0], dialogY: 0 });
-    }
-}
-
 test.beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "rclonegui-e2e-autohist-"));
     const { userData } = preparePaths(root);
@@ -171,7 +136,7 @@ test("자동 기록 모달: 모아보기·필터·상세 로그, 기록 탭은 �
         await expect(modal.locator("#auto-history-job")).toContainText("지운 작업 (삭제됨)");
 
         await expect(rows.nth(2).getByTitle(LONG_ERROR).last()).toBeVisible();
-        await f_ExpectFits(harness, modal);
+        await expectDialogFits(harness, modal);
 
         // 변경 없음 숨기기 ↔ 결과 ‘바꿀 것 없음’은 서로 맞춘다
         const hideNoop = modal.locator("#auto-history-hide-noop");
@@ -193,7 +158,7 @@ test("자동 기록 모달: 모아보기·필터·상세 로그, 기록 탭은 �
         await rows.nth(2).getByRole("button", { name: "상세·로그" }).click();
         await expect(detail).toBeVisible();
         await expect(detail).toContainText(LOG_TEXT);
-        await f_ExpectFits(harness, detail);
+        await expectDialogFits(harness, detail);
         await page.keyboard.press("Escape");
         await expect(detail).toBeHidden();
         await expect(modal).toBeVisible();

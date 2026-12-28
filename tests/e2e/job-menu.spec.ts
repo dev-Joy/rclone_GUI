@@ -5,6 +5,7 @@
  * - 메뉴 → ‘작업 삭제…’ → 확인 창의 취소에 초점 → Esc → 더 보기 단추로 초점이 돌아온다.
  * - 비교 뒤 대상이 바뀌어 막힌 결과에서 ‘다시 비교’로 비교가 시작되고, 성공 결과에는 그 단추가 없다.
  * - ‘다시 비교’를 키보드로 눌러도 초점이 탭 본문에 남고, 그 비교가 실패하면 옛 실행 결과 대신 비교 오류가 보인다.
+ * - 그 비교를 키보드로 중지해도 초점이 탭 본문에 남고 이전 실행 결과로 돌아간다(비교 IPC만 가짜로 바꿔 붙잡아 둔다).
  *
  * @author dev-Joy 2026-12-29
  */
@@ -13,7 +14,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
 
 // ========== Internal imports ==========
 import {
@@ -60,6 +61,30 @@ async function f_BlockRun(page: Page): Promise<void> {
     await expect(drift).toBeHidden();
     await dismissToasts(page);
     await expect(page.locator('#job-run-panel [data-status="blocked"]')).toBeVisible();
+}
+
+/**
+ * 다음 비교부터 중지를 누를 때까지 끝나지 않게 한다. 실제 비교는 작은 폴더에서 바로 끝나 중지할 틈이 없으므로
+ * main의 비교 시작·중지 IPC만 바꾼다(rclone 종료는 통합 테스트가 본다).
+ */
+async function f_HoldCompare(app: ElectronApplication): Promise<void> {
+    await app.evaluate(({ ipcMain }) => {
+        let cancel: (() => void) | null = null;
+        ipcMain.removeHandler("compare:run");
+        ipcMain.handle(
+            "compare:run",
+            () =>
+                new Promise((resolve) => {
+                    cancel = () =>
+                        resolve({ ok: false, error: { code: "CANCELED", message: "취소" } });
+                }),
+        );
+        ipcMain.removeHandler("compare:cancel");
+        ipcMain.handle("compare:cancel", () => {
+            cancel?.();
+            return { ok: true, data: null };
+        });
+    });
 }
 
 let root = "";
@@ -193,6 +218,40 @@ test("‘다시 비교’가 실패하면 옛 실행 결과 대신 비교 오류
         await expect(page.locator("#job-run-panel")).toHaveCount(0);
         await expect(tabPanel).toBeFocused();
         expect(existsSync(join(destination, "extra.txt"))).toBe(true);
+
+        expectNoConsoleErrors(harness.consoleErrors);
+    } finally {
+        await harness.close();
+    }
+});
+
+test("‘다시 비교’를 키보드로 중지하면 초점이 탭 본문에 남고 이전 실행 결과가 다시 보인다", async () => {
+    test.skip(!HAS_RCLONE, "실제 rclone이 없어 비교 중지 E2E를 건너뜁니다.");
+
+    const harness = await launchApp({ root });
+    try {
+        const { page } = harness;
+        await waitForApp(page);
+        await createJob(page, { name: "E2E 비교 중지", source, destination, mode: "sync" });
+        await dismissToasts(page);
+        await f_BlockRun(page);
+        await f_HoldCompare(harness.app);
+
+        const tabPanel = page.locator("#job-panel-files");
+        const blocked = tabPanel.locator('[data-status="blocked"]');
+        await page.locator("#run-recompare").focus();
+        await page.keyboard.press("Enter");
+        const stop = page.locator("#job-stop");
+        await expect(stop).toHaveText("비교 중지");
+        await expect(blocked).toHaveCount(0);
+
+        await stop.focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByText("비교를 중지했습니다.")).toBeVisible();
+        await expect(stop).toHaveCount(0);
+        await expect(blocked).toBeVisible();
+        await expect(page.locator("#run-recompare")).toBeEnabled();
+        await expect(tabPanel).toBeFocused();
 
         expectNoConsoleErrors(harness.consoleErrors);
     } finally {

@@ -2,6 +2,13 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.114] - 2026-12-29
+
+### Fixed
+
+- 설정 창과 내용이 긴 창에 세로 스크롤 막대가 두 개 생기던 문제 수정
+- "비교 중지"를 누르면 키보드 초점이 사라지던 문제 수정
+
 ## [0.1.113] - 2026-12-29
 
 ### Fixed

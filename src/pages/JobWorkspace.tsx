@@ -236,9 +236,11 @@ export default function JobWorkspace() {
         if (!job) return;
         void runCompare(job.id);
     };
-    /** 실행 결과의 ‘다시 비교’. 누른 단추가 곧 사라지므로 계속 남아 있는 탭 본문으로 초점을 먼저 옮긴다 */
+    /** ‘다시 비교’·‘비교 중지’는 누른 단추가 곧 사라지므로 계속 남아 있는 탭 본문으로 초점을 먼저 옮긴다 */
+    const f_FocusTabPanel = () => tabPanelRef.current?.focus({ preventScroll: true });
+    /** 실행 결과의 ‘다시 비교’ */
     const h_Recompare = () => {
-        tabPanelRef.current?.focus({ preventScroll: true });
+        f_FocusTabPanel();
         h_Compare();
     };
     const h_Run = () => {
@@ -439,7 +441,7 @@ export default function JobWorkspace() {
                             aria-label="실행 진행·결과"
                         >
                             <div className={styles.runBanner}>
-                                <JobActivityBar jobId={job.id} />
+                                <JobActivityBar jobId={job.id} onStopCompare={f_FocusTabPanel} />
                                 {(runLive !== null || stopInfo.target === "run") && (
                                     <div className={styles.runMetaRow}>
                                         {percent !== null && (
