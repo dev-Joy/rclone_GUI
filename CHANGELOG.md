@@ -2,6 +2,12 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.115] - 2026-12-29
+
+### Changed
+
+- 다시 비교 초점·비교 오류 표시·창 스크롤 수정 intent 완료 기록
+
 ## [0.1.114] - 2026-12-29
 
 ### Fixed

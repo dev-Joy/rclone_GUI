@@ -1,5 +1,5 @@
 # Spec: '다시 비교' 뒤 초점·비교 실패 표시와 창의 이중 스크롤 막대 고치기
-- Intent: [INT-20261229-065653](intent.md) | Status: active | 작성일: 2026-12-29
+- Intent: [INT-20261229-065653](intent.md) | Status: done | 작성일: 2026-12-29
 - Intent updated_at: 2026-12-29T06:56:53+09:00
 
 ## 1. 개요
