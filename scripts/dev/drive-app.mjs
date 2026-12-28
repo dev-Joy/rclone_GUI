@@ -761,24 +761,44 @@ try {
     await ui.clickDialog("변경 버리고 이동");
     await f_Sleep(200);
 
-    // 복제·삭제
+    // 복제·삭제: 복제는 값을 채운 편집 모달을 열고, 저장해야 새 작업이 된다
+    const COPY_NAME = "스모크 (복제)";
     await ui.click("복제");
-    f_Check(
-        "복제 → 사본 선택",
-        (await ui.until(`document.body.innerText.includes("저장된 작업 3개")`)) &&
-            (await ui.until(
-                `document.querySelector("#job-title")?.textContent === "스모크 (복사)"`,
-            )),
+    const copyDraftShown = await ui.until(
+        `document.querySelector("dialog[open] input[name=name]")?.value === ${js(COPY_NAME)}`,
     );
+    const copySource = await ui.value("input[name=source]");
+    const copyDest = await ui.value("input[name=destination]");
+    const countBeforeCopySave = (await a.evaluate("window.rclonegui.jobs.list()")).data.length;
+    f_Check(
+        "복제 → 원본 값을 채운 편집 모달(저장 전에는 작업이 늘지 않음)",
+        copyDraftShown &&
+            copySource === smokeJob?.source &&
+            copyDest === smokeJob?.destination &&
+            countBeforeCopySave === 2,
+        `${copyDraftShown} / ${copySource} / ${copyDest} / ${countBeforeCopySave}`,
+    );
+    await ui.click("저장", { inDialog: true });
+    const copySelected =
+        (await ui.until(`document.body.innerText.includes("저장된 작업 3개")`)) &&
+        (await ui.until(`!document.querySelector("dialog[open]")`)) &&
+        (await ui.until(`document.querySelector("#job-title")?.textContent === ${js(COPY_NAME)}`));
+    f_Check("복제 저장 → 사본 선택", copySelected, await ui.dialogsText());
     await ui.click("삭제");
     await f_Sleep(200);
     const deleteDialog = await ui.dialogText();
-    await ui.click("작업 삭제", { inDialog: true });
+    // 원본이 지워지면 뒤 단계가 줄줄이 실패하므로, 확인 창이 사본을 가리킬 때만 지운다
+    const deletesCopy = copySelected && deleteDialog.includes(COPY_NAME);
+    f_Check("삭제 확인 창의 대상이 사본", deletesCopy, deleteDialog);
+    await ui.click(deletesCopy ? "작업 삭제" : "취소", { inDialog: true });
     f_Check(
-        "삭제 확인 → 목록 감소·다음 작업 선택",
+        "삭제 확인 → 사본만 지워짐·다음 작업 선택",
         deleteDialog.includes("파일은 건드리지 않습니다") &&
             (await ui.until(`document.body.innerText.includes("저장된 작업 2개")`)) &&
-            (await ui.until(`document.querySelector("#job-title")?.textContent === "UI 작업"`)),
+            (await ui.until(`document.querySelector("#job-title")?.textContent === "UI 작업"`)) &&
+            (await a.evaluate("window.rclonegui.jobs.list()")).data.some(
+                (j) => j.id === smokeJob?.id,
+            ),
         deleteDialog,
     );
     const remotesApi = await a.evaluate(
@@ -1027,10 +1047,12 @@ try {
     );
     await ui.clickJob("sync 스모크");
     await ui.until(`document.querySelector("#job-title")?.textContent === "sync 스모크"`);
-    const syncReady = `(() => {
+    // 실행 단추 문구는 작업 방식을 따른다: sync는 "동기화: …", copy는 "복사: …"
+    const f_RunReady = (verb) => `(() => {
         const b = document.querySelector("#job-sync");
-        return b !== null && !b.disabled && b.textContent.startsWith("동기화: ");
+        return b !== null && !b.disabled && b.textContent.startsWith(${js(`${verb}: `)});
     })()`;
+    const syncReady = f_RunReady("동기화");
     await ui.click("비교");
     f_Check("sync 비교 → 동기화 단추 활성", await ui.until(syncReady, 20000));
     await ui.clickSel("#job-sync");
@@ -1153,7 +1175,7 @@ try {
     await ui.clickJob("외부 종료 스모크");
     await ui.until(`document.querySelector("#job-title")?.textContent === "외부 종료 스모크"`);
     await ui.click("비교");
-    const killReady = await ui.until(syncReady, 120_000);
+    const killReady = await ui.until(f_RunReady("복사"), 120_000);
     f_Check("AC-13 준비: 비교 완료·복사 실행 활성", killReady, (await ui.text()).slice(0, 200));
     await ui.clickSel("#job-sync");
     await ui.until(`document.querySelector("dialog[open] button")`);

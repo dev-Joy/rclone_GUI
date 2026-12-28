@@ -2,6 +2,12 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.100] - 2026-12-28
+
+### Fixed
+
+- 확인 도구 `scripts/dev/drive-app.mjs`가 현재 복제 방식(편집 창에서 저장)과 복사 단추 문구를 따르도록 고쳐 기존 실패 5건 해소
+
 ## [0.1.99] - 2026-12-28
 
 ### Added
