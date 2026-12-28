@@ -29,26 +29,6 @@
             gap: 6px;
         }
 
-        .result {
-            margin: 0;
-            padding: 6px 10px;
-            border: 1px solid var(--success);
-            border-left: 3px solid var(--success);
-            border-radius: var(--radius);
-            background: var(--success-weak);
-            font-size: 12px;
-
-            &[data-state="error"] {
-                border-color: var(--danger);
-                border-left-color: var(--danger);
-                background: var(--danger-weak);
-            }
-
-            p {
-                margin: 0;
-            }
-        }
-
         .message {
             font-weight: 600;
         }

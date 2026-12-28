@@ -9,6 +9,7 @@
 // ========== External imports ==========
 import ZBCButton from "@/components/ZBCButton";
 import ZBCModal from "@/components/ZBCModal";
+import ZBCNotice from "@/components/ZBCNotice";
 import type { itfRemoteUsage } from "@/shared/types/remote-config";
 import styles from "./RemoteDeleteModal.module.css";
 
@@ -87,10 +88,10 @@ export default function RemoteDeleteModal(props: itfRemoteDeleteModalProps) {
                             </ul>
                         )}
                         {autoCount > 0 ? (
-                            <p className={styles.warning}>
+                            <ZBCNotice as="p" tone="danger">
                                 작업 {autoCount}개의 자동 실행을 끄고 Windows 예약도 지운 뒤
                                 삭제합니다. 다시 켜는 것은 직접 해야 합니다.
-                            </p>
+                            </ZBCNotice>
                         ) : (
                             <p className={styles.note}>
                                 작업과 북마크는 지우지 않습니다. 이 리모트를 가리키는 작업은 “remote

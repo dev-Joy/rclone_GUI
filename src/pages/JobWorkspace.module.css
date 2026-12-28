@@ -73,34 +73,8 @@
         .notices {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 6px;
             padding-bottom: 6px;
-        }
-
-        .notice {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 4px 8px;
-            margin: 0;
-            color: var(--muted);
-            font-size: 12px;
-
-            &[data-level="success"] {
-                color: var(--success);
-            }
-
-            &[data-level="warning"] {
-                color: var(--warning);
-            }
-
-            &[data-level="danger"] {
-                color: var(--danger);
-            }
-        }
-
-        .noticeText {
-            min-width: 0;
         }
 
         .runPanel {

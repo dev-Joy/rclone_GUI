@@ -15,6 +15,7 @@ import ZBCButton from "@/components/ZBCButton";
 import ZBCField from "@/components/ZBCField";
 import ZBCInput from "@/components/ZBCInput";
 import ZBCModal from "@/components/ZBCModal";
+import ZBCNotice from "@/components/ZBCNotice";
 import { validateNewRemoteName } from "@/shared/remote-name";
 import type { typApiResult } from "@/shared/schemas/common";
 import type {
@@ -291,10 +292,10 @@ function RemoteConfigEditorBody(props: itfRemoteConfigEditorProps) {
                                     </p>
                                 )}
                                 {initial?.redactedUnavailable && (
-                                    <output className={styles.warning}>
+                                    <ZBCNotice as="output" tone="warning">
                                         이 rclone 버전에서는 기존 값을 읽지 못했습니다. 바꿀 칸만
                                         입력하세요.
-                                    </output>
+                                    </ZBCNotice>
                                 )}
                                 {provider && (
                                     <RemoteConfigForm

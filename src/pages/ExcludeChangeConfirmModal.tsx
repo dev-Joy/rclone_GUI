@@ -12,6 +12,7 @@
 import ZBCBadge from "@/components/ZBCBadge";
 import ZBCButton from "@/components/ZBCButton";
 import ZBCModal from "@/components/ZBCModal";
+import ZBCNotice from "@/components/ZBCNotice";
 import { excludeChangeConfirmText, type typExcludeChangeKind } from "@/lib/exclude-view";
 import type { itfExcludeUser } from "@/shared/schemas/excludes";
 import styles from "./ExcludeChangeConfirmModal.module.css";
@@ -77,9 +78,9 @@ export default function ExcludeChangeConfirmModal(props: itfExcludeChangeConfirm
         >
             <div className={styles.ExcludeChangeConfirmModal}>
                 {message && (
-                    <p className={styles.message} role="alert">
+                    <ZBCNotice as="p" tone="warning" role="alert">
                         {message}
-                    </p>
+                    </ZBCNotice>
                 )}
                 <p>
                     {kind === "delete" ? (

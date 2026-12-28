@@ -6,6 +6,7 @@
  */
 
 // ========== Internal imports ==========
+import ZBCNotice from "@/components/ZBCNotice";
 import { errorText, getApi, unwrap } from "@/lib/api";
 import type { typErrorCode } from "@/shared/errors";
 import { useRcloneEnvStore } from "@/stores/rclone-env-store";
@@ -50,68 +51,86 @@ export default function OnboardingBanner() {
 
     if (error) {
         return (
-            <section className={styles.OnboardingBanner} data-level="error" role="alert">
-                <p className={styles.title}>rclone 상태를 확인하지 못했습니다.</p>
-                <p className={styles.detail}>{error}</p>
-                <div className={styles.actions}>
-                    <button type="button" className={styles.button} onClick={h_Redetect}>
-                        다시 확인
-                    </button>
-                </div>
-            </section>
+            <div className={styles.OnboardingBanner}>
+                <ZBCNotice
+                    as="section"
+                    tone="danger"
+                    data-level="error"
+                    role="alert"
+                    title="rclone 상태를 확인하지 못했습니다."
+                >
+                    <p>{error}</p>
+                    <div className={styles.actions}>
+                        <button type="button" className={styles.button} onClick={h_Redetect}>
+                            다시 확인
+                        </button>
+                    </div>
+                </ZBCNotice>
+            </div>
         );
     }
 
     if (noConfig) {
         return (
-            <section className={styles.OnboardingBanner} data-level="info">
-                <p className={styles.title}>
-                    rclone 설정 파일이 없어 로컬·UNC 경로만 쓸 수 있습니다.
-                </p>
-                <div className={styles.actions}>
-                    <button type="button" className={styles.button} onClick={h_PickConfig}>
-                        rclone.conf 파일 고르기
-                    </button>
-                </div>
-            </section>
+            <div className={styles.OnboardingBanner}>
+                <ZBCNotice
+                    as="section"
+                    tone="info"
+                    data-level="info"
+                    title="rclone 설정 파일이 없어 로컬·UNC 경로만 쓸 수 있습니다."
+                >
+                    <div className={styles.actions}>
+                        <button type="button" className={styles.button} onClick={h_PickConfig}>
+                            rclone.conf 파일 고르기
+                        </button>
+                    </div>
+                </ZBCNotice>
+            </div>
         );
     }
 
     if (!problem) return null;
 
     return (
-        <section className={styles.OnboardingBanner} data-level="error" role="alert">
-            <p className={styles.title}>{PROBLEM_TITLE[problem.code] ?? problem.message}</p>
-            <p className={styles.detail}>{problem.message}</p>
-            <div className={styles.actions}>
-                {isConfigProblem ? (
-                    <>
-                        <button type="button" className={styles.button} onClick={h_PickConfig}>
-                            rclone.conf 다시 고르기
-                        </button>
-                        <button type="button" className={styles.button} onClick={h_AutoConfig}>
-                            설정 파일 자동으로 찾기
-                        </button>
-                    </>
-                ) : (
-                    <>
-                        <button type="button" className={styles.button} onClick={h_PickRclone}>
-                            rclone.exe 직접 지정
-                        </button>
-                        <button
-                            type="button"
-                            className={styles.button}
-                            onClick={h_Redetect}
-                            disabled={detecting}
-                        >
-                            {detecting ? "찾는 중…" : "rclone 다시 찾기"}
-                        </button>
-                        <button type="button" className={styles.button} onClick={h_OpenInstall}>
-                            설치 안내 열기(rclone.org)
-                        </button>
-                    </>
-                )}
-            </div>
-        </section>
+        <div className={styles.OnboardingBanner}>
+            <ZBCNotice
+                as="section"
+                tone="danger"
+                data-level="error"
+                role="alert"
+                title={PROBLEM_TITLE[problem.code] ?? problem.message}
+            >
+                <p>{problem.message}</p>
+                <div className={styles.actions}>
+                    {isConfigProblem ? (
+                        <>
+                            <button type="button" className={styles.button} onClick={h_PickConfig}>
+                                rclone.conf 다시 고르기
+                            </button>
+                            <button type="button" className={styles.button} onClick={h_AutoConfig}>
+                                설정 파일 자동으로 찾기
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            <button type="button" className={styles.button} onClick={h_PickRclone}>
+                                rclone.exe 직접 지정
+                            </button>
+                            <button
+                                type="button"
+                                className={styles.button}
+                                onClick={h_Redetect}
+                                disabled={detecting}
+                            >
+                                {detecting ? "찾는 중…" : "rclone 다시 찾기"}
+                            </button>
+                            <button type="button" className={styles.button} onClick={h_OpenInstall}>
+                                설치 안내 열기(rclone.org)
+                            </button>
+                        </>
+                    )}
+                </div>
+            </ZBCNotice>
+        </div>
     );
 }

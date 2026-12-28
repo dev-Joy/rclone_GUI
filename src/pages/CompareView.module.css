@@ -11,16 +11,6 @@
         gap: 8px;
         min-width: 0;
 
-        .banner {
-            margin: 0;
-            padding: 6px 10px;
-            border: 1px solid var(--border);
-            border-left: 3px solid var(--accent);
-            border-radius: var(--radius);
-            background: var(--accent-weak);
-            font-size: 12px;
-        }
-
         .progress {
             display: flex;
             flex-direction: column;
@@ -53,20 +43,6 @@
 
         .empty {
             padding: 16px 0;
-        }
-
-        .error {
-            padding: 8px 10px;
-            border: 1px solid var(--danger);
-            border-left: 3px solid var(--danger);
-            border-radius: var(--radius);
-            background: var(--danger-weak);
-            font-size: 12px;
-        }
-
-        .errorMessage {
-            margin: 0 0 4px;
-            color: var(--danger);
         }
 
         .detail {

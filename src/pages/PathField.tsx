@@ -13,6 +13,7 @@ import ZBCBadge from "@/components/ZBCBadge";
 import ZBCButton from "@/components/ZBCButton";
 import ZBCField from "@/components/ZBCField";
 import ZBCInput from "@/components/ZBCInput";
+import ZBCNotice from "@/components/ZBCNotice";
 import { errorText, getApi, unwrap } from "@/lib/api";
 import { pathKindBadge } from "@/lib/path-display";
 import { usePathProbe } from "@/lib/use-path-probe";
@@ -77,6 +78,8 @@ export default function PathField(props: itfPathFieldProps) {
         parsed.ok && parsed.path.kind === "remote" && parsed.path.segments.length === 0
             ? `리모트 루트 전체는 쓸 수 없습니다. 뒤에 폴더를 이어 쓰세요 (예: ${parsed.path.root}폴더).`
             : undefined;
+
+    const probeOk = probe !== null && probe.exists && probe.isDirectory;
 
     // ========== 이벤트 핸들러 및 내부 함수 ==========
     const h_PickDir = async () => {
@@ -151,14 +154,14 @@ export default function PathField(props: itfPathFieldProps) {
                 onPick={onChange}
             />
             {fresh && probeError && (
-                <p className={styles.result} data-state="error" role="alert">
+                <ZBCNotice as="p" tone="danger" data-state="error" role="alert">
                     {probeError}
-                </p>
+                </ZBCNotice>
             )}
             {fresh && probe && (
-                <div
-                    className={styles.result}
-                    data-state={probe.exists && probe.isDirectory ? "ok" : "error"}
+                <ZBCNotice
+                    tone={probeOk ? "success" : "danger"}
+                    data-state={probeOk ? "ok" : "error"}
                 >
                     <p className={styles.message}>{probe.message}</p>
                     <p className={styles.mono}>{probe.normalizedPath}</p>
@@ -168,7 +171,7 @@ export default function PathField(props: itfPathFieldProps) {
                             주의: {w}
                         </p>
                     ))}
-                </div>
+                </ZBCNotice>
             )}
             <WslPathHelper open={wslOpen} idPrefix={id} onApply={h_ApplyWsl} onClose={h_CloseWsl} />
         </div>

@@ -22,6 +22,7 @@ import {
 import ZBCBadge from "@/components/ZBCBadge";
 import ZBCButton from "@/components/ZBCButton";
 import ZBCModal from "@/components/ZBCModal";
+import ZBCNotice from "@/components/ZBCNotice";
 import ZBCTabs from "@/components/ZBCTabs";
 import { errorText, getApi, unwrap } from "@/lib/api";
 import {
@@ -362,49 +363,58 @@ export default function JobWorkspace() {
                     {shown && (
                         <div className={styles.notices}>
                             {stale && (
-                                <p className={styles.notice} data-level="warning" data-kind="stale">
-                                    <span className={styles.noticeText}>{stale}</span>
-                                    {ageExpired && (
-                                        <ZBCButton
-                                            small
-                                            variant="ghost"
-                                            onClick={h_OpenCompareTtlSettings}
-                                        >
-                                            설정 열기
-                                        </ZBCButton>
-                                    )}
-                                </p>
+                                <ZBCNotice
+                                    as="p"
+                                    tone="warning"
+                                    data-level="warning"
+                                    data-kind="stale"
+                                    action={
+                                        ageExpired ? (
+                                            <ZBCButton
+                                                small
+                                                variant="ghost"
+                                                onClick={h_OpenCompareTtlSettings}
+                                            >
+                                                설정 열기
+                                            </ZBCButton>
+                                        ) : undefined
+                                    }
+                                >
+                                    {stale}
+                                </ZBCNotice>
                             )}
                             {shown.summary.conflictFiles > 0 && (
-                                <p className={styles.notice} data-level="danger">
+                                <ZBCNotice as="p" tone="danger" data-level="danger">
                                     파일과 폴더 이름이 겹치는 항목 {shown.summary.conflictFiles}개는
                                     직접 정리해야 합니다.
-                                </p>
+                                </ZBCNotice>
                             )}
                             {shown.warnings.map((w) => (
-                                <p key={w} className={styles.notice} data-level="warning">
+                                <ZBCNotice key={w} as="p" tone="warning" data-level="warning">
                                     {w}
-                                </p>
+                                </ZBCNotice>
                             ))}
                             {emptyText && (
-                                <p
-                                    className={styles.notice}
+                                <ZBCNotice
+                                    as="p"
+                                    tone="warning"
                                     data-level="warning"
                                     data-kind="emptyDirsUnsupported"
                                     id="compare-empty-dirs-unsupported"
                                 >
                                     {emptyText}
-                                </p>
+                                </ZBCNotice>
                             )}
                             {notice && (
-                                <p
-                                    className={styles.notice}
+                                <ZBCNotice
+                                    as="p"
+                                    tone={notice.tone}
                                     data-level={notice.tone}
                                     id="job-preview-notice"
                                     aria-live="polite"
                                 >
                                     {notice.text}
-                                </p>
+                                </ZBCNotice>
                             )}
                         </div>
                     )}

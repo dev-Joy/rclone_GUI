@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 
 // ========== Internal imports ==========
 import ZBCButton from "@/components/ZBCButton";
+import ZBCNotice from "@/components/ZBCNotice";
 import ZBCToast from "@/components/ZBCToast";
 import { errorText, getApi, unwrap } from "@/lib/api";
 import type { itfAppInfo, itfAppNotice } from "@/shared/ipc-contract";
@@ -167,9 +168,15 @@ export default function HomePage(props: itfHomePageProps) {
             <AppLayout topBar={<TopBar title={title} />} sidebar={<JobSidebar />}>
                 <div className={styles.banner}>
                     {notices.map((n, i) => (
-                        <p key={i} className={styles.notice} data-level={n.level} role="alert">
+                        <ZBCNotice
+                            key={i}
+                            as="p"
+                            tone={n.level === "error" ? "danger" : "warning"}
+                            data-level={n.level}
+                            role="alert"
+                        >
                             {n.message}
-                        </p>
+                        </ZBCNotice>
                     ))}
                     <OnboardingBanner />
                 </div>

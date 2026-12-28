@@ -46,15 +46,6 @@
             color: var(--danger);
         }
 
-        .warning {
-            padding: 6px 10px;
-            border: 1px solid var(--warning);
-            border-left: 3px solid var(--warning);
-            border-radius: var(--radius);
-            background: var(--warning-weak);
-            font-size: 12px;
-        }
-
         .note {
             color: var(--muted);
             font-size: 12px;

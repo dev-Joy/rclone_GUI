@@ -1,7 +1,7 @@
 /**
  * JobSidebar 스타일 (레이아웃)
  * INT-008 FR-5: 250px 고정 목록, 상태 점·이름·mode 배지·`원본 → 대상`(mono)·하위 문구,
- * 선택 항목은 왼쪽 accent 막대(inset 3px)와 --panel-2 배경.
+ * 선택 항목은 줄 전체 --accent-weak 배경.
  *
  * @author dev-Joy 2026-10-28
  */
@@ -165,8 +165,12 @@
             }
 
             &[aria-current="true"] {
-                background: var(--panel-2);
-                box-shadow: inset 3px 0 0 var(--accent);
+                background: var(--accent-weak);
+
+                /* 옅은 파란 배경 위에서도 읽히게 하위 문구를 본문 색으로 쓴다 */
+                .sub {
+                    color: var(--text);
+                }
             }
 
             :global(.zbcDot) {

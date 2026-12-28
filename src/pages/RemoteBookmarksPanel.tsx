@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import ZBCBadge from "@/components/ZBCBadge";
 import ZBCButton from "@/components/ZBCButton";
 import ZBCModal from "@/components/ZBCModal";
+import ZBCNotice from "@/components/ZBCNotice";
 import type { itfPathProbe } from "@/shared/ipc-contract";
 import type { typApiResult } from "@/shared/schemas/common";
 import type { typRemoteCreateInput, typRemoteUpdateInput } from "@/shared/schemas/remotes";
@@ -134,7 +135,7 @@ export default function RemoteBookmarksPanel() {
         const probe = r.data;
         const ok = probe.exists && probe.isDirectory;
         return (
-            <div className={styles.testResult} data-state={ok ? "ok" : "error"}>
+            <ZBCNotice tone={ok ? "success" : "danger"} data-state={ok ? "ok" : "error"}>
                 <p className={styles.testMessage}>{probe.message}</p>
                 <p className={styles.testPath}>{probe.normalizedPath}</p>
                 {probe.readable === false && <p>읽기 권한이 없습니다.</p>}
@@ -143,7 +144,7 @@ export default function RemoteBookmarksPanel() {
                         주의: {w}
                     </p>
                 ))}
-            </div>
+            </ZBCNotice>
         );
     };
 

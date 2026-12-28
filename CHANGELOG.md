@@ -2,6 +2,13 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.109] - 2026-12-29
+
+### Changed
+
+- 알림의 왼쪽 색 띠와 테두리를 없애고 아이콘과 글자로 표시(오류·삭제 경고만 연한 배경)
+- 작업 목록의 선택 항목을 줄 전체 배경색으로 표시
+
 ## [0.1.108] - 2026-12-28
 
 ### Added

@@ -25,16 +25,6 @@
             font-size: 12px;
         }
 
-        .warning {
-            margin: 0;
-            padding: 6px 10px;
-            border: 1px solid var(--warning);
-            border-left: 3px solid var(--warning);
-            border-radius: var(--radius);
-            background: var(--warning-weak);
-            font-size: 12px;
-        }
-
         .note {
             margin: 0;
             color: var(--muted);

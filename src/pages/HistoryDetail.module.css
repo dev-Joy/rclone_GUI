@@ -18,25 +18,31 @@
         overflow-wrap: anywhere;
 
         .headline {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
             margin: 0;
-            padding-left: 8px;
-            border-left: 3px solid var(--accent);
             font-weight: 600;
+
+            :global(.zbcIcon) {
+                margin-top: 2px;
+                color: var(--accent);
+            }
         }
 
-        .headline[data-status="success"] {
-            border-left-color: var(--success);
+        .headline[data-status="success"] :global(.zbcIcon) {
+            color: var(--success);
         }
 
-        .headline[data-status="partial"],
-        .headline[data-status="canceled"],
-        .headline[data-status="blocked"] {
-            border-left-color: var(--warning);
+        .headline[data-status="partial"] :global(.zbcIcon),
+        .headline[data-status="canceled"] :global(.zbcIcon),
+        .headline[data-status="blocked"] :global(.zbcIcon) {
+            color: var(--warning);
         }
 
-        .headline[data-status="failed"],
-        .headline[data-status="interrupted"] {
-            border-left-color: var(--danger);
+        .headline[data-status="failed"] :global(.zbcIcon),
+        .headline[data-status="interrupted"] :global(.zbcIcon) {
+            color: var(--danger);
         }
 
         .meta {
@@ -55,28 +61,9 @@
             }
         }
 
-        .error {
-            padding: 8px 10px;
-            border: 1px solid var(--danger);
-            border-left: 3px solid var(--danger);
-            border-radius: var(--radius);
-            background: var(--danger-weak);
-            font-size: 12px;
-        }
-
         .errorMessage {
             margin: 0;
             color: var(--danger);
-        }
-
-        .warning {
-            margin: 0;
-            padding: 6px 10px;
-            border: 1px solid var(--warning);
-            border-left: 3px solid var(--warning);
-            border-radius: var(--radius);
-            background: var(--warning-weak);
-            font-size: 12px;
         }
 
         .detail {

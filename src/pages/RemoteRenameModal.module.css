@@ -82,26 +82,10 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
-        }
-
-        .consent,
-        .warning,
-        .error {
             padding: 8px 10px;
-            border: 1px solid var(--warning);
-            border-left: 3px solid var(--warning);
+            border: 1px solid var(--border);
             border-radius: var(--radius);
-            background: var(--warning-weak);
             font-size: 12px;
-        }
-
-        .warning {
-            display: block;
-        }
-
-        .error {
-            border-color: var(--danger);
-            background: var(--danger-weak);
         }
 
         .notes {

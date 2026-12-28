@@ -16,6 +16,7 @@ import ZBCCheckbox from "@/components/ZBCCheckbox";
 import ZBCField from "@/components/ZBCField";
 import ZBCInput from "@/components/ZBCInput";
 import ZBCModal from "@/components/ZBCModal";
+import ZBCNotice from "@/components/ZBCNotice";
 import {
     danglingRefFor,
     isFinalRenameError,
@@ -163,16 +164,16 @@ export default function RemoteRenameModal(props: itfRemoteRenameModalProps) {
             <div className={styles.RemoteRenameModal}>
                 <div ref={statusRef} className={styles.status}>
                     {busy && (
-                        <output className={styles.warning}>
+                        <ZBCNotice as="output" tone="warning">
                             이름을 바꾸는 중입니다. 끝날 때까지 앱을 끄거나 rclone을 강제로 끝내지
                             마세요. rclone 설정을 저장하는 중에 끝나면 설정 파일이 없어질 수
                             있습니다.
-                        </output>
+                        </ZBCNotice>
                     )}
                     {!busy && error && (
-                        <p className={styles.error} role="alert">
+                        <ZBCNotice as="p" tone="danger" role="alert">
                             {error.message}
-                        </p>
+                        </ZBCNotice>
                     )}
                     {!busy && previewFailed && (
                         <ZBCButton id="remote-rename-retry" small onClick={onRetryPreview}>

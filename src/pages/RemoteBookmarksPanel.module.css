@@ -91,26 +91,6 @@
             gap: 6px;
         }
 
-        .testResult {
-            margin: 0;
-            padding: 6px 10px;
-            border: 1px solid var(--success);
-            border-left: 3px solid var(--success);
-            border-radius: var(--radius);
-            background: var(--success-weak);
-            font-size: 12px;
-
-            &[data-state="error"] {
-                border-color: var(--danger);
-                border-left-color: var(--danger);
-                background: var(--danger-weak);
-            }
-
-            p {
-                margin: 0;
-            }
-        }
-
         .testMessage {
             font-weight: 600;
         }
@@ -120,6 +100,11 @@
             color: var(--muted);
             font-family: var(--font-mono);
             font-size: 12px;
+        }
+
+        /* 오류 배경 위에서는 흐린 글자가 잘 읽히지 않는다 */
+        :global(.zbcNotice[data-tone="danger"]) .testPath {
+            color: var(--text);
         }
 
         .testWarning {

@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 // ========== Internal imports ==========
 import ZBCBadge from "@/components/ZBCBadge";
 import ZBCButton from "@/components/ZBCButton";
+import ZBCNotice from "@/components/ZBCNotice";
 import { errorText, getApi } from "@/lib/api";
 import { renameCountText } from "@/lib/remote-rename-view";
 import { isDriveLetterRemoteName } from "@/shared/remote-name";
@@ -272,9 +273,9 @@ export default function RemoteConfigPanel() {
         }
         const ok = r.data.exists && r.data.isDirectory;
         return (
-            <div className={styles.testResult} data-state={ok ? "ok" : "error"}>
+            <ZBCNotice tone={ok ? "success" : "danger"} data-state={ok ? "ok" : "error"}>
                 <p>{r.data.message}</p>
-            </div>
+            </ZBCNotice>
         );
     };
 

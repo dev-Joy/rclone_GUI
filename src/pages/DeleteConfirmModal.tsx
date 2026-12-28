@@ -16,6 +16,7 @@ import ZBCBadge from "@/components/ZBCBadge";
 import ZBCButton from "@/components/ZBCButton";
 import ZBCCheckbox from "@/components/ZBCCheckbox";
 import ZBCModal from "@/components/ZBCModal";
+import ZBCNotice from "@/components/ZBCNotice";
 import { pathKindBadge } from "@/lib/path-display";
 import {
     deleteConfirmInfo,
@@ -130,11 +131,11 @@ export default function DeleteConfirmModal(props: itfDeleteConfirmModalProps) {
                 )}
                 {info.deleteDirs > 0 && <p className={styles.deletes}>폴더 {dirCount}개 삭제</p>}
                 {info.large && (
-                    <p className={styles.warning} role="alert">
+                    <ZBCNotice as="p" tone="danger" role="alert">
                         삭제가 기준({safety.deleteConfirmFiles}개 또는 대상의{" "}
                         {safety.deleteConfirmPercent}%)을 넘습니다. 원본 경로가 맞는지 다시
                         확인하세요.
-                    </p>
+                    </ZBCNotice>
                 )}
                 {backupDir !== null && (
                     <p className={styles.note} id="delete-confirm-backup">
@@ -193,11 +194,11 @@ export default function DeleteConfirmModal(props: itfDeleteConfirmModalProps) {
                         실행 직전에 미리보기로 다시 확인하고, 비교 결과와 다르면 실행하지 않습니다.
                     </p>
                 ) : (
-                    <p className={styles.warning}>
+                    <ZBCNotice as="p" tone="danger">
                         이 작업은 실행 직전 사전 확인이 꺼져 있습니다. 비교 뒤 바뀐 파일은 삭제 한도
                         (--max-delete {info.deleteFiles})로만 막고, 한도를 넘으면 일부만 지운 채
                         중단될 수 있습니다.
-                    </p>
+                    </ZBCNotice>
                 )}
                 <ZBCCheckbox
                     id="delete-confirm-ack"

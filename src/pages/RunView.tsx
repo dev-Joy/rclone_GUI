@@ -13,13 +13,14 @@
  */
 
 // ========== Internal imports ==========
+import ZBCNotice, { type typZBCNoticeTone } from "@/components/ZBCNotice";
 import { shortenPath } from "@/lib/path-display";
 import { runStatusText } from "@/lib/run-view";
 import { describeDeleteDiagnostic } from "@/shared/delete-residual";
 import { formatDuration, formatLocalDateTime } from "@/shared/format";
 import { mayLeavePartial, PARTIAL_LEFT_NOTICE } from "@/shared/partial-files";
 import { matchPlanWithDryRun } from "@/shared/run-plan";
-import type { typRunMode, typRunPhase } from "@/shared/schemas/common";
+import type { typRunMode, typRunPhase, typRunStatus } from "@/shared/schemas/common";
 import type { typJob } from "@/shared/schemas/job";
 import { useRunStore } from "@/stores/run-store";
 import DryRunSummary from "./DryRunSummary";
@@ -37,6 +38,18 @@ export interface itfRunViewProps {
 const RUNNING_NOTE: Record<typRunMode, string> = {
     copy: "대상 폴더에 파일을 복사하고 있습니다. 중지해도 이미 복사된 파일은 대상에 남습니다.",
     sync: "대상 폴더를 원본과 같게 바꾸고 있습니다(삭제 포함). 중지해도 이미 복사·삭제된 파일은 되돌리지 않습니다.",
+};
+
+/** 결과 상태별 알림 단계. 실패·차단만 배경이 있는 오류로 보인다 */
+const RESULT_TONE: Record<typRunStatus, typZBCNoticeTone> = {
+    running: "info",
+    success: "success",
+    noop: "info",
+    partial: "warning",
+    canceled: "warning",
+    interrupted: "warning",
+    failed: "danger",
+    blocked: "danger",
 };
 
 function f_PhaseText(phase: typRunPhase, dryRun: boolean, mode: typRunMode): string {
@@ -79,13 +92,17 @@ export default function RunView(props: itfRunViewProps) {
     if (mine) {
         return (
             <div className={styles.RunView}>
-                <div className={styles.progress}>
-                    <output className={styles.phase} aria-live="polite">
-                        {runStatusText("running", mine.dryRun, mine.mode)}:{" "}
-                        {mine.cancelRequested
-                            ? "중지하는 중…"
-                            : f_PhaseText(mine.phase, mine.dryRun, mine.mode)}
-                    </output>
+                <ZBCNotice
+                    tone="info"
+                    title={
+                        <output aria-live="polite">
+                            {runStatusText("running", mine.dryRun, mine.mode)}:{" "}
+                            {mine.cancelRequested
+                                ? "중지하는 중…"
+                                : f_PhaseText(mine.phase, mine.dryRun, mine.mode)}
+                        </output>
+                    }
+                >
                     <p className={styles.note}>
                         {mine.dryRun
                             ? "미리보기는 파일을 바꾸지 않습니다."
@@ -95,7 +112,7 @@ export default function RunView(props: itfRunViewProps) {
                                 ? "실행 직전 비교 결과와 같은지 확인하고 있습니다. 다르면 실행하지 않습니다."
                                 : RUNNING_NOTE[mine.mode]}
                     </p>
-                </div>
+                </ZBCNotice>
                 <RunStatsGrid stats={mine.stats} dryRun={mine.dryRun} live />
                 <RunLogTail lines={mine.tail} dropped={dropped} logFile={mine.logFile} />
             </div>
@@ -105,54 +122,54 @@ export default function RunView(props: itfRunViewProps) {
     return (
         <div className={styles.RunView}>
             {active && !preview && (
-                <p className={styles.banner} data-level="info">
+                <ZBCNotice as="p" tone="info" data-level="info">
                     ‘{active.jobName}’ 작업을 실행하는 중입니다. 끝나면 이 작업을 실행할 수
                     있습니다.
-                </p>
+                </ZBCNotice>
             )}
             {shownError && (
-                <div className={styles.error} role="alert">
-                    <p className={styles.errorMessage}>시작하지 못했습니다: {shownError.message}</p>
-                </div>
+                <ZBCNotice tone="danger" role="alert">
+                    <p>시작하지 못했습니다: {shownError.message}</p>
+                </ZBCNotice>
             )}
             {shownLast ? (
                 <>
                     <div className={styles.result} data-status={shownLast.record.status}>
-                        <p className={styles.resultTitle}>
-                            {runStatusText(
+                        <ZBCNotice
+                            tone={RESULT_TONE[shownLast.record.status]}
+                            title={runStatusText(
                                 shownLast.record.status,
                                 shownLast.record.dryRun,
                                 shownLast.record.mode,
                             )}
-                        </p>
-                        <p className={styles.note}>
-                            {formatLocalDateTime(shownLast.record.startedAt)} 시작
-                            {shownLast.record.durationMs !== null &&
-                                `, ${formatDuration(shownLast.record.durationMs)} 걸림`}
-                        </p>
-                        {shownLast.record.error && (
-                            <p className={styles.errorMessage}>{shownLast.record.error.message}</p>
-                        )}
-                        {shownLast.record.error?.code === "PLAN_DRIFT" &&
-                            shownLast.record.error.detail && (
-                                <ul className={styles.drift} aria-label="비교 결과와 다른 점">
-                                    {shownLast.record.error.detail
-                                        .split("\n")
-                                        .filter(Boolean)
-                                        .map((l) => (
-                                            <li key={l}>{l}</li>
-                                        ))}
-                                </ul>
-                            )}
-                        {shownLast.record.error?.detail &&
-                            shownLast.record.error.code !== "PLAN_DRIFT" && (
-                                <details>
-                                    <summary>자세히</summary>
-                                    <pre className={styles.detail}>
-                                        {shownLast.record.error.detail}
-                                    </pre>
-                                </details>
-                            )}
+                        >
+                            <p className={styles.note}>
+                                {formatLocalDateTime(shownLast.record.startedAt)} 시작
+                                {shownLast.record.durationMs !== null &&
+                                    `, ${formatDuration(shownLast.record.durationMs)} 걸림`}
+                            </p>
+                            {shownLast.record.error && <p>{shownLast.record.error.message}</p>}
+                            {shownLast.record.error?.code === "PLAN_DRIFT" &&
+                                shownLast.record.error.detail && (
+                                    <ul className={styles.drift} aria-label="비교 결과와 다른 점">
+                                        {shownLast.record.error.detail
+                                            .split("\n")
+                                            .filter(Boolean)
+                                            .map((l) => (
+                                                <li key={l}>{l}</li>
+                                            ))}
+                                    </ul>
+                                )}
+                            {shownLast.record.error?.detail &&
+                                shownLast.record.error.code !== "PLAN_DRIFT" && (
+                                    <details>
+                                        <summary>자세히</summary>
+                                        <pre className={styles.detail}>
+                                            {shownLast.record.error.detail}
+                                        </pre>
+                                    </details>
+                                )}
+                        </ZBCNotice>
                         {shownLast.record.backupDir && (
                             <p
                                 className={styles.note}
@@ -164,16 +181,16 @@ export default function RunView(props: itfRunViewProps) {
                             </p>
                         )}
                         {mayLeavePartial(shownLast.record) && (
-                            <p className={styles.warning} role="note">
+                            <ZBCNotice as="p" tone="warning" role="note">
                                 {PARTIAL_LEFT_NOTICE}
-                            </p>
+                            </ZBCNotice>
                         )}
                         {deleteNotice && (
-                            <div className={styles.warning} role="note" id="run-delete-diagnostic">
+                            <ZBCNotice tone="warning" role="note" id="run-delete-diagnostic">
                                 <p>{deleteNotice.title}</p>
                                 <p>{deleteNotice.detail}</p>
                                 <p>{deleteNotice.action}</p>
-                            </div>
+                            </ZBCNotice>
                         )}
                     </div>
                     {shownLast.dryRunSummary && (

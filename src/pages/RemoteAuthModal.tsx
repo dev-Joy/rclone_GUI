@@ -15,6 +15,7 @@ import ZBCButton from "@/components/ZBCButton";
 import ZBCField from "@/components/ZBCField";
 import ZBCInput from "@/components/ZBCInput";
 import ZBCModal from "@/components/ZBCModal";
+import ZBCNotice from "@/components/ZBCNotice";
 import ZBCSelect from "@/components/ZBCSelect";
 import { getApi } from "@/lib/api";
 import type {
@@ -261,12 +262,12 @@ export default function RemoteAuthModal(props: itfRemoteAuthModalProps) {
                     </p>
                 )}
                 {(auth.phase === "canceled" || auth.phase === "timeout") && (
-                    <output className={styles.warning}>
+                    <ZBCNotice as="output" tone="warning">
                         {auth.message ??
                             (auth.phase === "timeout"
                                 ? "인증 대기 시간이 지났습니다."
                                 : "인증을 취소했습니다.")}
-                    </output>
+                    </ZBCNotice>
                 )}
             </div>
         </ZBCModal>

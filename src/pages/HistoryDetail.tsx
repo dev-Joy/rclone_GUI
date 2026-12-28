@@ -9,7 +9,9 @@
 
 // ========== Internal imports ==========
 import ZBCButton from "@/components/ZBCButton";
+import ZBCIcon, { type typZBCIconName } from "@/components/ZBCIcon";
 import ZBCModal from "@/components/ZBCModal";
+import ZBCNotice from "@/components/ZBCNotice";
 import { HISTORY_KIND_LABEL, historyKind } from "@/lib/history-view";
 import { openLogsFolder } from "@/lib/open-logs-folder";
 import { shortenPath } from "@/lib/path-display";
@@ -18,6 +20,7 @@ import { describeDeleteDiagnostic } from "@/shared/delete-residual";
 import { formatExitCode } from "@/shared/exit-code";
 import { formatBytes, formatDuration, formatLocalDateTime } from "@/shared/format";
 import { mayLeavePartial, PARTIAL_LEFT_NOTICE } from "@/shared/partial-files";
+import type { typRunStatus } from "@/shared/schemas/common";
 import type { typRunRecord } from "@/shared/schemas/run";
 import type { itfRunLogView } from "@/shared/types/history";
 import { useHistoryStore } from "@/stores/history-store";
@@ -34,6 +37,18 @@ export interface itfHistoryDetailModalProps {
     logError: string | null;
     onClose: () => void;
 }
+
+/** 제목 앞 아이콘. 색은 CSS가 data-status로 정한다 */
+const STATUS_ICON: Record<typRunStatus, typZBCIconName> = {
+    running: "info",
+    success: "success",
+    noop: "info",
+    partial: "warning",
+    canceled: "warning",
+    blocked: "warning",
+    failed: "error",
+    interrupted: "error",
+};
 
 export function HistoryDetailModal(props: itfHistoryDetailModalProps) {
     const { record: rec, log, logLoading, logError, onClose } = props;
@@ -59,8 +74,11 @@ export function HistoryDetailModal(props: itfHistoryDetailModalProps) {
             {rec && (
                 <div className={styles.HistoryDetail}>
                     <p className={styles.headline} data-status={rec.status}>
-                        {runStatusText(rec.status, rec.dryRun, rec.mode)} ·{" "}
-                        {HISTORY_KIND_LABEL[historyKind(rec)]} · ‘{rec.jobName}’
+                        <ZBCIcon name={STATUS_ICON[rec.status]} />
+                        <span>
+                            {runStatusText(rec.status, rec.dryRun, rec.mode)} ·{" "}
+                            {HISTORY_KIND_LABEL[historyKind(rec)]} · ‘{rec.jobName}’
+                        </span>
                     </p>
                     <dl className={styles.meta}>
                         <dt>시작</dt>
@@ -107,24 +125,24 @@ export function HistoryDetailModal(props: itfHistoryDetailModalProps) {
                         )}
                     </dl>
                     {rec.error && (
-                        <div className={styles.error} role="alert">
-                            <p className={styles.errorMessage}>{rec.error.message}</p>
+                        <ZBCNotice tone="danger" role="alert">
+                            <p>{rec.error.message}</p>
                             {rec.error.detail && (
                                 <pre className={styles.detail}>{rec.error.detail}</pre>
                             )}
-                        </div>
+                        </ZBCNotice>
                     )}
                     {mayLeavePartial(rec) && (
-                        <p className={styles.warning} role="note">
+                        <ZBCNotice as="p" tone="warning" role="note">
                             {PARTIAL_LEFT_NOTICE}
-                        </p>
+                        </ZBCNotice>
                     )}
                     {deleteNotice && (
-                        <div className={styles.warning} role="note" id="history-delete-diagnostic">
+                        <ZBCNotice tone="warning" role="note" id="history-delete-diagnostic">
                             <p>{deleteNotice.title}</p>
                             <p>{deleteNotice.detail}</p>
                             <p>{deleteNotice.action}</p>
-                        </div>
+                        </ZBCNotice>
                     )}
                     {rec.stats ? (
                         <RunStatsGrid stats={rec.stats} dryRun={rec.dryRun} />

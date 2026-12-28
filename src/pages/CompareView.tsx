@@ -14,6 +14,7 @@
 import { memo, useMemo, useState } from "react";
 
 // ========== Internal imports ==========
+import ZBCNotice from "@/components/ZBCNotice";
 import { collectFolderPaths } from "@/lib/compare-tree";
 import { dirSummaryText, selectRowIndexes, type typCompareSortKey } from "@/lib/compare-view";
 import { buildDiffHeader, type itfDiffHeader } from "@/lib/file-diff-view";
@@ -160,20 +161,20 @@ function CompareView(props: itfCompareViewProps) {
         return (
             <div className={styles.CompareView}>
                 {running && (
-                    <p className={styles.banner} data-level="info">
+                    <ZBCNotice as="p" tone="info" data-level="info">
                         다른 작업을 비교하는 중입니다. 끝나면 이 작업을 비교할 수 있습니다.
-                    </p>
+                    </ZBCNotice>
                 )}
                 {error ? (
-                    <div className={styles.error} role="alert">
-                        <p className={styles.errorMessage}>비교하지 못했습니다: {error.message}</p>
+                    <ZBCNotice tone="danger" role="alert">
+                        <p>비교하지 못했습니다: {error.message}</p>
                         {error.detail && (
                             <details>
                                 <summary>자세히</summary>
                                 <pre className={styles.detail}>{error.detail}</pre>
                             </details>
                         )}
-                    </div>
+                    </ZBCNotice>
                 ) : (
                     <p className={styles.empty}>
                         {loading

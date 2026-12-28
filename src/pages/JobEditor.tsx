@@ -18,6 +18,7 @@ import ZBCCheckbox from "@/components/ZBCCheckbox";
 import ZBCField from "@/components/ZBCField";
 import ZBCInput from "@/components/ZBCInput";
 import ZBCModal from "@/components/ZBCModal";
+import ZBCNotice from "@/components/ZBCNotice";
 import ZBCSelect from "@/components/ZBCSelect";
 import ZBCTextarea from "@/components/ZBCTextarea";
 import { errorText, getApi, unwrap } from "@/lib/api";
@@ -346,24 +347,24 @@ export default function JobEditor() {
             <div className={styles.JobEditor}>
                 <div className={styles.form}>
                     {externalChange && (
-                        <output className={styles.notice} data-level="warning">
+                        <ZBCNotice as="output" tone="warning" data-level="warning">
                             다른 곳에서 이 작업이 바뀌었습니다. 저장하면 지금 화면의 값으로
                             덮어씁니다.
-                        </output>
+                        </ZBCNotice>
                     )}
                     {showErrors && check.formErrors.length > 0 && (
-                        <div className={styles.notice} data-level="error" role="alert">
+                        <ZBCNotice tone="danger" data-level="error" role="alert">
                             {check.formErrors.map((m) => (
                                 <p key={m}>{m}</p>
                             ))}
-                        </div>
+                        </ZBCNotice>
                     )}
                     {check.formWarnings.length > 0 && (
-                        <div className={styles.notice} data-level="warning">
+                        <ZBCNotice tone="warning" data-level="warning">
                             {check.formWarnings.map((m) => (
                                 <p key={m}>주의: {m}</p>
                             ))}
-                        </div>
+                        </ZBCNotice>
                     )}
 
                     <section className={styles.section} aria-labelledby="job-basic-title">
@@ -437,13 +438,14 @@ export default function JobEditor() {
                             ))}
                         </fieldset>
                         {emptyDirWarning && (
-                            <output
-                                className={styles.notice}
+                            <ZBCNotice
+                                as="output"
+                                tone="warning"
                                 data-level="warning"
                                 id="job-scope-empty-dir-warning"
                             >
                                 {EMPTY_DIR_SCOPE_WARNING}
-                            </output>
+                            </ZBCNotice>
                         )}
                     </section>
 
@@ -632,9 +634,9 @@ export default function JobEditor() {
                             </p>
                         )}
                         {osTaskWarning !== null && (
-                            <output className={styles.notice} id="job-auto-os-warning">
+                            <ZBCNotice as="output" tone="warning" id="job-auto-os-warning">
                                 {osTaskWarning}
-                            </output>
+                            </ZBCNotice>
                         )}
                         {auto.enabled && !isOs && !launchAtLogin && (
                             <p className={styles.muted}>
