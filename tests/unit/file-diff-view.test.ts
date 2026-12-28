@@ -3,16 +3,21 @@ import { describe, expect, it } from "vitest";
 
 // ========== Internal imports ==========
 import {
+    buildDiffHeader,
+    collectWideChars,
+    createCharDiffCache,
     findNextHunk,
     findPrevHunk,
     hunkIndexOf,
     listHunks,
+    maxTextWidth,
     resolveDiffView,
     toMarkerRatios,
     type itfDiffRow,
     type typDiffTone,
 } from "@/lib/file-diff-view";
 import type { typRunMode } from "@/shared/schemas/common";
+import type { itfDiffEntry } from "@/shared/types/compare";
 import type { itfFileDiffData, typFileSideState } from "@/shared/types/file-diff";
 
 const SAME_TEXT = "내용은 같습니다. 수정 시각만 다립니다.";
@@ -46,7 +51,7 @@ describe("resolveDiffView — 같은 내용 판정 (FR-11)", () => {
         expect(view.headline).not.toBe(LINE_ENDING_TEXT);
         expect(view.counts).toBe("");
         expect(view.rows).toEqual([]);
-        expect(view.encodingNote).toBe("");
+        expect(view.encodingText).toBe("인코딩: 원본 UTF-8(BOM) · 대상 UTF-8");
     });
 
     it("텍스트가 같고 인코딩만 다르면 인코딩 안내다", () => {
@@ -56,8 +61,8 @@ describe("resolveDiffView — 같은 내용 판정 (FR-11)", () => {
 
         expect(view.headline).toBe(ENCODING_TEXT);
         expect(view.headline).not.toBe(SAME_TEXT);
-        // EUC-KR 안내는 그대로 붙는다(문구와 따로 표시된다)
-        expect(view.encodingNote).toBe("인코딩: EUC-KR로 읽음");
+        // 쪽별 인코딩 문구는 안내 문구와 따로 표시된다
+        expect(view.encodingText).toBe("인코딩: 원본 UTF-8 · 대상 EUC-KR");
     });
 
     it("텍스트가 같고 BOM·인코딩이 모두 다르면 둘 다 안내한다", () => {
@@ -71,14 +76,14 @@ describe("resolveDiffView — 같은 내용 판정 (FR-11)", () => {
         expect(view.headline).toBe(BOM_ENCODING_TEXT);
         expect(view.headline).not.toBe(BOM_TEXT);
         expect(view.headline).not.toBe(ENCODING_TEXT);
-        expect(view.encodingNote).toBe("인코딩: EUC-KR로 읽음");
+        expect(view.encodingText).toBe("인코딩: 원본 UTF-8(BOM) · 대상 EUC-KR");
     });
 
     it("텍스트가 같고 BOM·인코딩도 같으면 수정 시각만 다르다고 보여 준다", () => {
         const view = resolveDiffView(f_Data(f_Text(), f_Text()));
 
         expect(view.headline).toBe(SAME_TEXT);
-        expect(view.encodingNote).toBe("");
+        expect(view.encodingText).toBe("인코딩: 원본 UTF-8 · 대상 UTF-8");
     });
 
     it("줄바꿈 방식만 다르면 줄바꿈 안내를 보여 준다 (AC-10)", () => {
@@ -168,6 +173,33 @@ describe("resolveDiffView — 한쪽 이유 문구 (FR-10·FR-9)", () => {
 
         expect(sync.leftNotice).toBe("원본에 없음 — 동기화(sync)하면 대상에서 삭제됨");
         expect(copy.leftNotice).toBe("원본에 없음 — copy는 대상에서 지우지 않음");
+    });
+});
+
+describe("resolveDiffView — 쪽별 인코딩 문구 (INT-20261228-124122 FR-11, AC-12)", () => {
+    it("텍스트로 읽은 쪽만 적는다", () => {
+        expect(resolveDiffView(f_Data(f_Text(), { kind: "absent" })).encodingText).toBe(
+            "인코딩: 원본 UTF-8",
+        );
+        expect(
+            resolveDiffView(f_Data({ kind: "binary", size: 9 }, f_Text({ encoding: "euc-kr" })))
+                .encodingText,
+        ).toBe("인코딩: 대상 EUC-KR");
+    });
+
+    it("텍스트로 읽은 쪽이 없으면 비어 있다", () => {
+        const view = resolveDiffView(f_Data({ kind: "binary", size: 9 }, { kind: "absent" }));
+
+        expect(view.encodingText).toBe("");
+    });
+
+    it("줄 단위 diff에서도 채운다", () => {
+        const view = resolveDiffView(
+            f_Data(f_Text({ text: "a" }), f_Text({ text: "b", bom: true })),
+        );
+
+        expect(view.mode).toBe("diff");
+        expect(view.encodingText).toBe("인코딩: 원본 UTF-8 · 대상 UTF-8(BOM)");
     });
 });
 
@@ -290,5 +322,163 @@ describe("toMarkerRatios (INT-010 FR-11, AC-6)", () => {
     it("묶음이 없거나 행 수가 0이면 빈 목록이다", () => {
         expect(toMarkerRatios([], 10)).toEqual([]);
         expect(toMarkerRatios([{ start: 0, end: 0 }], 0)).toEqual([]);
+    });
+});
+
+/** 머리글용 비교 항목. 쪽마다 경로·시각을 따로 준다 */
+function f_Entry(over: Partial<itfDiffEntry> = {}): itfDiffEntry {
+    return {
+        path: "docs/a.txt",
+        status: "modified",
+        reasons: ["size"],
+        source: { path: "docs/a.txt", size: 1, modTimeMs: new Date(2026, 0, 2, 3, 4, 5).getTime() },
+        dest: { path: "docs/a.txt", size: 2, modTimeMs: null },
+        caseOnly: false,
+        hashAlgo: null,
+        hashUnavailable: false,
+        ...over,
+    };
+}
+
+describe("buildDiffHeader (INT-20261228-124122 FR-8·FR-9, AC-9)", () => {
+    it("로컬·UNC 루트와 상대 경로를 합치고 수정 시각을 보인다", () => {
+        const header = buildDiffHeader(
+            { source: "C:\\src", destination: "\\\\server\\share\\dst" },
+            f_Entry(),
+        );
+
+        expect(header.left).toEqual({
+            path: "C:\\src\\docs\\a.txt",
+            modTimeText: "2026-01-02 03:04:05",
+        });
+        // 수정 시각을 모르면 "—"다
+        expect(header.right).toEqual({
+            path: "\\\\server\\share\\dst\\docs\\a.txt",
+            modTimeText: "—",
+        });
+    });
+
+    it("remote 루트는 / 로 잇는다", () => {
+        const header = buildDiffHeader({ source: "remote:dir", destination: "remote:" }, f_Entry());
+
+        expect(header.left?.path).toBe("remote:dir/docs/a.txt");
+        expect(header.right?.path).toBe("remote:docs/a.txt");
+    });
+
+    it("루트가 null이거나 해석할 수 없으면 그 쪽 상대 경로다", () => {
+        const none = buildDiffHeader(null, f_Entry());
+        const broken = buildDiffHeader({ source: "", destination: "C:\\dst" }, f_Entry());
+
+        expect(none.left?.path).toBe("docs/a.txt");
+        expect(none.right?.path).toBe("docs/a.txt");
+        expect(broken.left?.path).toBe("docs/a.txt");
+        expect(broken.right?.path).toBe("C:\\dst\\docs\\a.txt");
+    });
+
+    it("합칠 수 없는 상대 경로는 던지지 않고 그대로 보인다", () => {
+        const entry = f_Entry({ source: { path: "../a.txt", size: 1, modTimeMs: null } });
+        const header = buildDiffHeader({ source: "C:\\src", destination: "C:\\dst" }, entry);
+
+        expect(header.left?.path).toBe("../a.txt");
+        expect(header.right?.path).toBe("C:\\dst\\docs\\a.txt");
+    });
+
+    it("쪽별 실제 이름을 쓰고, 없는 쪽은 null이다", () => {
+        const roots = { source: "C:\\src", destination: "C:\\dst" };
+        const renamed = buildDiffHeader(
+            roots,
+            f_Entry({ dest: { path: "Docs/A.txt", size: 2, modTimeMs: null } }),
+        );
+
+        expect(renamed.left?.path).toBe("C:\\src\\docs\\a.txt");
+        expect(renamed.right?.path).toBe("C:\\dst\\Docs\\A.txt");
+        expect(buildDiffHeader(roots, f_Entry({ dest: null })).right).toBeNull();
+        expect(buildDiffHeader(roots, f_Entry({ source: null })).left).toBeNull();
+    });
+});
+
+describe("createCharDiffCache (INT-20261228-124122 FR-3, AC-3)", () => {
+    it("같은 행을 다시 물으면 같은 객체를 돌려준다", () => {
+        const charDiffOf = createCharDiffCache(f_Rows(["changed"]));
+        const first = charDiffOf(0);
+
+        expect(first).toEqual({
+            left: [{ text: "a", same: false }],
+            right: [{ text: "b", same: false }],
+        });
+        expect(charDiffOf(0)).toBe(first);
+    });
+
+    it("changed가 아닌 행·두 줄이 같은 행·없는 행은 null이다", () => {
+        const same: itfDiffRow = {
+            left: { lineNo: 1, text: "a", tone: "changed" },
+            right: { lineNo: 1, text: "a", tone: "changed" },
+        };
+        const charDiffOf = createCharDiffCache([...f_Rows(["equal", "delete", "insert"]), same]);
+
+        for (const row of [0, 1, 2, 3, 99]) expect(charDiffOf(row)).toBeNull();
+    });
+});
+
+/** 왼쪽에만 글자가 있는 행 */
+function f_TextRows(...texts: string[]): itfDiffRow[] {
+    return texts.map((text, i) => ({ left: { lineNo: i + 1, text, tone: "equal" }, right: null }));
+}
+
+describe("maxTextWidth · collectWideChars (INT-20261228-124122 FR-6, AC-7)", () => {
+    /** 좁은 글자 10px, 한글 18px, 이모지 25px, 그 밖 20px */
+    const metrics = {
+        narrow: 10,
+        widthOf: (char: string) => (char === "\u{1F600}" ? 25 : /[가-힣]/.test(char) ? 18 : 20),
+    };
+
+    it("좁은 글자와 글자별 폭을 더해 가장 긴 줄을 고른다", () => {
+        expect(maxTextWidth([], metrics)).toBe(0);
+        expect(maxTextWidth(f_TextRows("", "abc", "ab"), metrics)).toBe(30);
+        expect(maxTextWidth(f_TextRows("a한글"), metrics)).toBe(46);
+    });
+
+    it("오른쪽 줄도 센다", () => {
+        const rows: itfDiffRow[] = [
+            {
+                left: { lineNo: 1, text: "a", tone: "changed" },
+                right: { lineNo: 1, text: "abcd", tone: "changed" },
+            },
+        ];
+
+        expect(maxTextWidth(rows, metrics)).toBe(40);
+    });
+
+    it("탭은 다음 8칸 위치까지이고, 남은 폭이 반 칸보다 좁으면 그다음 위치로 간다", () => {
+        expect(maxTextWidth(f_TextRows("\t"), metrics)).toBe(80);
+        expect(maxTextWidth(f_TextRows("abc\tx"), metrics)).toBe(90);
+        expect(maxTextWidth(f_TextRows("abcdefgh\t"), metrics)).toBe(160);
+        // 18px × 4 + 5px = 77px라 80px까지 3px만 남는다
+        const odd = {
+            narrow: 10,
+            widthOf: (char: string) => (char === "점" ? 5 : 18),
+        };
+        expect(maxTextWidth(f_TextRows("한한한한점\t"), odd)).toBe(160);
+    });
+
+    it("서로게이트 쌍은 한 글자이고 U+FE0F는 이모지 폭으로 센다", () => {
+        expect(maxTextWidth(f_TextRows("\u{1F600}"), metrics)).toBe(25);
+        expect(maxTextWidth(f_TextRows("\u2764\uFE0F"), metrics)).toBe(45);
+    });
+
+    it("상한 30,000,000px로 자른다", () => {
+        expect(maxTextWidth(f_TextRows("ab"), { ...metrics, narrow: 20_000_000 })).toBe(30_000_000);
+    });
+
+    it("폭을 재야 할 글자만 중복 없이 모은다", () => {
+        expect(collectWideChars([])).toEqual([]);
+        expect(collectWideChars(f_TextRows("ab \t~"))).toEqual([]);
+        expect(collectWideChars(f_TextRows("a한b한", "글\u{1F680}\u0001"))).toEqual([
+            "한",
+            "글",
+            "\u{1F680}",
+            "\u0001",
+        ]);
+        expect(collectWideChars(f_TextRows("\u2764\uFE0F"))).toEqual(["\u2764", "\u{1F600}"]);
     });
 });

@@ -21,6 +21,7 @@ import {
     type itfCompareViewState,
     type typCompareSortKey,
 } from "@/lib/compare-view";
+import { buildDiffHeader, type itfDiffHeader } from "@/lib/file-diff-view";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { typJob } from "@/shared/schemas/job";
 import type { itfCompareActive } from "@/shared/types/compare";
@@ -77,10 +78,14 @@ export default function CompareView(props: itfCompareViewProps) {
         key: string;
         target: itfFileMenuTarget;
     } | null>(null);
-    /** 원본·대상 내용 비교 모달. resetKey가 바뀌면(필터·정렬·작업·결과) 닫힌다 */
+    /**
+     * 원본·대상 내용 비교 모달. resetKey가 바뀌면(필터·정렬·작업·결과) 닫힌다.
+     * 머리글은 여는 시점에 만들어 두고, 그 뒤 작업이 저장돼도 바꾸지 않는다
+     */
     const [diffState, setDiffState] = useState<{
         key: string;
         target: itfFileDiffTarget;
+        header: itfDiffHeader | null;
     } | null>(null);
 
     // ========== 내부 변수 (_V) ==========
@@ -110,7 +115,7 @@ export default function CompareView(props: itfCompareViewProps) {
     ]);
     const expanded = treeState?.key === resetKey ? treeState.expanded : EMPTY_EXPANDED;
     const menu = menuState?.key === resetKey ? menuState.target : null;
-    const diffTarget = diffState?.key === resetKey ? diffState.target : null;
+    const diff = diffState?.key === resetKey ? diffState : null;
 
     // ========== 이벤트 핸들러 및 내부 함수 ==========
     const h_Sort = (key: typCompareSortKey) =>
@@ -131,7 +136,14 @@ export default function CompareView(props: itfCompareViewProps) {
     const h_CollapseAll = () => setTreeState({ key: resetKey, expanded: EMPTY_EXPANDED });
     const h_OpenMenu = (target: itfFileMenuTarget) => setMenuState({ key: resetKey, target });
     const h_CloseMenu = () => setMenuState(null);
-    const h_OpenDiff = (target: itfFileDiffTarget) => setDiffState({ key: resetKey, target });
+    const h_OpenDiff = (target: itfFileDiffTarget) => {
+        const entry = shown?.entries.find((e) => e.path === target.path);
+        // 비교한 뒤 작업이 바뀌었으면 지금 루트가 비교 때와 다를 수 있어 상대 경로로 보인다
+        const roots =
+            shown?.jobRev === job.rev ? { source: job.source, destination: job.destination } : null;
+        const header = entry === undefined ? null : buildDiffHeader(roots, entry);
+        setDiffState({ key: resetKey, target, header });
+    };
     const h_CloseDiff = () => setDiffState(null);
 
     if (running && running.jobId === job.id) {
@@ -218,7 +230,12 @@ export default function CompareView(props: itfCompareViewProps) {
                 />
             )}
             <FileRowMenu target={menu} onOpenDiff={h_OpenDiff} onClose={h_CloseMenu} />
-            <FileDiffModal jobId={job.id} target={diffTarget} onClose={h_CloseDiff} />
+            <FileDiffModal
+                jobId={job.id}
+                target={diff?.target ?? null}
+                header={diff?.header ?? null}
+                onClose={h_CloseDiff}
+            />
         </section>
     );
 }

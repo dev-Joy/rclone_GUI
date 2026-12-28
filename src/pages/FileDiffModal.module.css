@@ -27,52 +27,73 @@
             color: var(--danger);
         }
 
-        .summary {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
         .headline {
             margin: 0;
             font-weight: 600;
         }
 
-        .meta {
-            margin: 0;
+        /* 패널과 같은 좌우 격자. 너비는 FileDiffModal.tsx가 줄 영역(스크롤바 제외)에 맞춘다 */
+        .headers,
+        .notices {
+            display: grid;
+            flex: none;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: 8px;
+        }
+
+        /* diff에서는 위치 막대(10px)와 간격(8px)만큼 비운다 */
+        &[data-mode="diff"] .headers {
+            margin-left: 18px;
+        }
+
+        .header {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            min-width: 0;
+            padding: 2px 8px;
             color: var(--muted);
             font-size: 12px;
         }
 
-        .headers {
-            display: flex;
-            border-bottom: 1px solid var(--border);
-
-            .columnTitle {
-                flex: 1 0 auto;
-                padding: 2px 8px;
-                color: var(--muted);
-                font-size: 12px;
-                font-weight: 600;
-            }
-        }
-
-        .notices {
-            display: flex;
-
-            .notice {
-                flex: 1 0 auto;
-                margin: 0;
-                padding: 4px 8px;
-                color: var(--muted);
-                font-size: 12px;
-            }
-        }
-
-        /* 줄 번호·머리글 앞 빈칸 폭. `.rows .lineNo`와 맞춘다 */
-        .gutter {
+        .columnTitle {
             flex: none;
-            width: 48px;
+            font-weight: 600;
+        }
+
+        .headerPath {
+            flex: 0 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            color: var(--text);
+            font-family: var(--font-mono);
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .headerTime {
+            flex: none;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 비-diff 분기의 패널: 안내 문구 아래에 줄 영역이 이어진다 */
+        .panels {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .notice {
+            margin: 0;
+            padding: 4px 8px;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .notices:not(:last-child) .notice {
+            border-bottom: 0;
         }
 
         .rows {
@@ -80,8 +101,6 @@
             min-height: 0;
             max-height: none;
             overflow: auto;
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
             background: var(--panel);
             font-family: var(--font-mono);
             font-size: 12px;
@@ -92,10 +111,45 @@
                 outline-offset: -2px;
             }
 
-            .row {
+            /* 가로 스크롤 범위만 만든다. --extra는 패널을 넘는 글자 폭, --scroll-x는 가로 위치다 */
+            .canvas {
                 display: flex;
-                width: max-content;
-                min-width: 100%;
+                width: calc(100% + var(--extra));
+                min-height: 100%;
+            }
+
+            /* 가로로 스크롤해도 제자리에 있는 판. 글자만 .cellText에서 옮긴다 */
+            .sheet {
+                position: sticky;
+                left: 0;
+                flex: none;
+                width: calc(100% - var(--extra));
+
+                /* 좌우 패널 테두리 */
+                &::before,
+                &::after {
+                    position: absolute;
+                    top: 0;
+                    bottom: 0;
+                    width: calc((100% - 8px) / 2);
+                    border: 1px solid var(--border);
+                    content: "";
+                    pointer-events: none;
+                }
+
+                &::before {
+                    left: 0;
+                }
+
+                &::after {
+                    right: 0;
+                }
+            }
+
+            .row {
+                display: grid;
+                grid-template: 22px / repeat(2, minmax(0, 1fr));
+                column-gap: 8px;
                 height: 22px;
             }
 
@@ -104,9 +158,13 @@
                 outline-offset: -1px;
             }
 
+            .side {
+                display: grid;
+                grid-template: 22px / 48px minmax(0, 1fr);
+                min-width: 0;
+            }
+
             .lineNo {
-                flex: none;
-                width: 48px;
                 padding-right: 8px;
                 border-right: 1px solid var(--border);
                 color: var(--muted);
@@ -115,11 +173,18 @@
                 user-select: none;
             }
 
+            /* clip이라 글자 선택·찾기로 칸이 따로 스크롤되지 않는다 */
             .cell {
-                flex: 1 0 auto;
                 min-width: 0;
                 padding: 0 8px;
+                overflow: clip;
                 white-space: pre;
+            }
+
+            .cellText {
+                display: block;
+                width: max-content;
+                transform: translateX(calc(-1 * var(--scroll-x)));
             }
 
             /* 다른 줄(changed·delete·insert)은 빨간 계열 하나로 표시한다(INT-010 FR-4) */
@@ -127,6 +192,18 @@
             .cell[data-tone="delete"],
             .cell[data-tone="insert"] {
                 background: var(--danger-weak);
+            }
+
+            /* 한쪽에만 있는 줄은 전체, 변경 줄은 다른 글자만 빨간 글자로 쓴다 */
+            .cell[data-tone="delete"] .cellText,
+            .cell[data-tone="insert"] .cellText,
+            .cellText [data-diff="true"] {
+                color: var(--danger);
+            }
+
+            /* 공백만 다른 구간은 글자색이 보이지 않아 밑줄을 더한다 */
+            .cellText [data-ws="true"] {
+                box-shadow: inset 0 -2px 0 var(--danger);
             }
         }
 
@@ -144,24 +221,6 @@
             flex: none;
             align-items: center;
             gap: 6px;
-        }
-
-        .toolbarStatus {
-            margin-left: 4px;
-            color: var(--muted);
-            font-size: 12px;
-        }
-
-        .headerPath {
-            flex: 1 1 0;
-            min-width: 0;
-            align-self: center;
-            overflow: hidden;
-            color: var(--muted);
-            font-family: var(--font-mono);
-            font-size: 12px;
-            text-overflow: ellipsis;
-            white-space: nowrap;
         }
 
         /* 위치 막대 + 좌우 줄 영역. 남는 높이를 모두 쓴다 */
@@ -249,6 +308,18 @@
 
         .footerText {
             white-space: pre;
+        }
+
+        /* 맨 아래 상태 표시줄 */
+        .status {
+            display: flex;
+            flex: none;
+            gap: 16px;
+            margin-top: auto;
+            overflow: hidden;
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
         }
 
         /* 공백만 다른 구간도 보이도록 배경을 함께 준다 */

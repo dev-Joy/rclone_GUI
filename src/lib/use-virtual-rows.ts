@@ -24,6 +24,10 @@ export interface itfVirtualRows<T extends HTMLElement> {
     scrollTop: number;
     /** 보이는 영역 높이(px) */
     viewportHeight: number;
+    /** 현재 가로 스크롤 위치(px) */
+    scrollLeft: number;
+    /** 보이는 영역 너비(px). 세로 스크롤바는 빼고 잰다 */
+    viewportWidth: number;
 }
 
 export function useVirtualRows<T extends HTMLElement>(
@@ -35,7 +39,7 @@ export function useVirtualRows<T extends HTMLElement>(
     const ref = useRef<T>(null);
     /** ref.current는 렌더에 쓰지 않는다. 붙은 요소를 상태로 잡아야 effect가 다시 돈다 */
     const [el, setEl] = useState<T | null>(null);
-    const [view, setView] = useState({ top: 0, height: 0 });
+    const [view, setView] = useState({ top: 0, height: 0, left: 0, width: 0 });
 
     const attachRef = useCallback((node: T | null) => {
         ref.current = node;
@@ -50,7 +54,12 @@ export function useVirtualRows<T extends HTMLElement>(
         let frame = 0;
         const f_Update = () => {
             frame = 0;
-            setView({ top: target.scrollTop, height: target.clientHeight });
+            setView({
+                top: target.scrollTop,
+                height: target.clientHeight,
+                left: target.scrollLeft,
+                width: target.clientWidth,
+            });
         };
         const f_Schedule = () => {
             if (frame === 0) frame = requestAnimationFrame(f_Update);
@@ -79,5 +88,13 @@ export function useVirtualRows<T extends HTMLElement>(
         () => computeRowWindow(view.top, view.height, rowHeight, count, overscan),
         [view.top, view.height, rowHeight, count, overscan],
     );
-    return { ref, attachRef, win, scrollTop: view.top, viewportHeight: view.height };
+    return {
+        ref,
+        attachRef,
+        win,
+        scrollTop: view.top,
+        viewportHeight: view.height,
+        scrollLeft: view.left,
+        viewportWidth: view.width,
+    };
 }

@@ -2,6 +2,7 @@
  * 파일 내용 비교 모달의 표시 판정 순수 로직 (INT-009 FR-8·FR-10·FR-11·FR-12).
  * 응답 데이터를 분기 문구·안내·좌우 행으로 바꾼다. 텍스트가 같아도 BOM·인코딩이 다르면
  * "수정 시각만 다름"이 아니라 BOM·인코딩·줄바꿈 원인별 안내를 보여 주고, 읽기 실패는 서비스 문구를 그대로 쓴다.
+ * 쪽별 머리글(전체 경로·수정 시각), 행별 글자 비교 캐시, 전체 행의 최대 표시 폭도 여기서 만든다(INT-20261228-124122).
  * DOM·window 의존 없음 (단위 테스트는 node 환경).
  *
  * @author dev-Joy 2026-11-18
@@ -9,9 +10,18 @@
 
 // ========== Internal imports ==========
 import { MODE_VERB } from "@/lib/run-view";
-import { formatBytes } from "@/shared/format";
+import { formatBytes, formatModTime } from "@/shared/format";
+import { joinRootRelative, parsePath } from "@/shared/path-utils";
 import type { typRunMode } from "@/shared/schemas/common";
-import { diffLines, splitLines, toSideBySide, type itfSideBySideRow } from "@/shared/text-diff";
+import {
+    diffChars,
+    diffLines,
+    splitLines,
+    toSideBySide,
+    type itfCharSpan,
+    type itfSideBySideRow,
+} from "@/shared/text-diff";
+import type { itfDiffEntry, itfDiffSide } from "@/shared/types/compare";
 import type { itfFileDiffData, typFileSideState } from "@/shared/types/file-diff";
 
 // ========== Props & Types ==========
@@ -36,8 +46,8 @@ export interface itfDiffView {
     headline: string;
     /** "n줄 추가, m줄 삭제, k줄 변경". diff를 계산했을 때만 채운다 */
     counts: string;
-    /** 인코딩 안내. EUC-KR로 읽은 쪽이 있을 때만 채운다 */
-    encodingNote: string;
+    /** "인코딩: 원본 UTF-8 · 대상 EUC-KR". 텍스트로 읽은 쪽만 적고, 없으면 빈 문자열 */
+    encodingText: string;
     leftNotice: string;
     rightNotice: string;
     rows: readonly itfDiffRow[];
@@ -58,6 +68,32 @@ export interface itfMarkerRatio {
     height: number;
 }
 
+/** 패널 머리글 한쪽: 전체 경로와 비교 시점의 수정 시각 */
+export interface itfDiffHeaderSide {
+    path: string;
+    modTimeText: string;
+}
+
+/** 패널 머리글. null이면 그 쪽에 파일이 없다 */
+export interface itfDiffHeader {
+    left: itfDiffHeaderSide | null;
+    right: itfDiffHeaderSide | null;
+}
+
+/** 한 행의 글자 비교 결과(본문 강조와 하단 비교가 함께 쓴다) */
+export interface itfCharDiff {
+    left: readonly itfCharSpan[];
+    right: readonly itfCharSpan[];
+}
+
+/** 화면 글꼴로 잰 글자 폭(px) */
+export interface itfCharMetrics {
+    /** 0x20~0x7E 한 글자 */
+    narrow: number;
+    /** 그 밖의 코드포인트(제어 문자 포함) */
+    widthOf: (char: string) => number;
+}
+
 // ========== 내부 상수 ==========
 const SAME_TEXT = "내용은 같습니다. 수정 시각만 다립니다.";
 const LINE_ENDING_PART = "줄바꿈 방식(CRLF/LF)";
@@ -65,6 +101,13 @@ const BOM_PART = "BOM";
 const ENCODING_PART = "인코딩";
 const TOO_MANY_TEXT = "차이가 너무 많아 줄 단위 비교를 생략함 — 양쪽 내용을 그대로 보여 줌";
 const BINARY_TEXT = "바이너리 파일이라 내용 비교를 보여 줄 수 없음";
+const TAB_CODE = 0x09;
+const TAB_COLUMNS = 8;
+/** 앞 글자를 이모지 모양으로 바꾸는 문자. 폭은 이모지 한 글자로 센다 */
+const EMOJI_SELECTOR = "\u{FE0F}";
+const EMOJI_SAMPLE = "\u{1F600}";
+/** 가로 폭 상한(px). Chromium 배치 한계보다 작게 자른다 */
+const MAX_TEXT_WIDTH = 30_000_000;
 
 // ========== 내부 함수 (_F) ==========
 /** 줄 목록을 좌우 셀로 바꾼다. 짝짓지 않고 각자 1부터 줄 번호를 붙인다 */
@@ -181,6 +224,21 @@ function f_SideRows(
     return rows;
 }
 
+/** 텍스트로 읽은 쪽의 인코딩 이름. BOM이 있으면 함께 적는다 */
+function f_EncodingLabel(label: string, side: typFileSideState): string | null {
+    if (side.kind !== "text") return null;
+    const name = side.encoding === "euc-kr" ? "EUC-KR" : "UTF-8";
+    return `${label} ${name}${side.bom ? "(BOM)" : ""}`;
+}
+
+/** 쪽별 인코딩 문구. 텍스트로 읽은 쪽이 없으면 빈 문자열 */
+function f_EncodingText(source: typFileSideState, dest: typFileSideState): string {
+    const parts = [f_EncodingLabel("원본", source), f_EncodingLabel("대상", dest)].filter(
+        (part) => part !== null,
+    );
+    return parts.length === 0 ? "" : `인코딩: ${parts.join(" · ")}`;
+}
+
 /** 응답 데이터를 화면 표시 모델로 바꾼다(분기 문구·안내·행) */
 export function resolveDiffView(data: itfFileDiffData): itfDiffView {
     const source = data.source;
@@ -189,12 +247,7 @@ export function resolveDiffView(data: itfFileDiffData): itfDiffView {
     const rightText = dest.kind === "text" ? dest.text : null;
     const leftNotice = f_SideNotice(source, f_AbsentLeftText(data.mode));
     const rightNotice = f_SideNotice(dest, f_AbsentRightText(data.mode));
-    const encodingNote =
-        (source.kind === "text" && source.encoding === "euc-kr") ||
-        (dest.kind === "text" && dest.encoding === "euc-kr")
-            ? "인코딩: EUC-KR로 읽음"
-            : "";
-    const base = { encodingNote, leftNotice, rightNotice };
+    const base = { encodingText: f_EncodingText(source, dest), leftNotice, rightNotice };
 
     if (source.kind === "text" && dest.kind === "text") {
         // ① BOM·인코딩 차이를 텍스트 동일 판정보다 먼저 본다(FR-11).
@@ -334,4 +387,113 @@ export function toMarkerRatios(hunks: readonly itfDiffHunk[], totalRows: number)
         ratios.push({ top, height });
     }
     return ratios;
+}
+
+// ========== 패널 머리글 (INT-20261228-124122 FR-8·FR-9) ==========
+
+/** 루트와 상대 경로를 합친 표시 경로. 루트를 모르거나 합칠 수 없으면 상대 경로 그대로다 */
+function f_FullPath(root: string | null, rel: string): string {
+    if (root === null) return rel;
+    const parsed = parsePath(root);
+    if (!parsed.ok) return rel;
+    try {
+        return joinRootRelative(parsed.path, rel);
+    } catch {
+        return rel;
+    }
+}
+
+function f_HeaderSide(root: string | null, side: itfDiffSide | null): itfDiffHeaderSide | null {
+    if (side === null) return null;
+    return { path: f_FullPath(root, side.path), modTimeText: formatModTime(side.modTimeMs) };
+}
+
+/** 비교 항목을 패널 머리글 값으로 바꾼다. roots가 null이면 상대 경로로 표시한다 */
+export function buildDiffHeader(
+    roots: { source: string; destination: string } | null,
+    entry: itfDiffEntry,
+): itfDiffHeader {
+    return {
+        left: f_HeaderSide(roots === null ? null : roots.source, entry.source),
+        right: f_HeaderSide(roots === null ? null : roots.destination, entry.dest),
+    };
+}
+
+// ========== 글자 비교 캐시 (INT-20261228-124122 FR-3) ==========
+
+/** 행 번호별 글자 비교. 물어본 행만 계산해 기억한다. changed가 아니거나 두 줄이 같으면 null */
+export function createCharDiffCache(
+    rows: readonly itfDiffRow[],
+): (row: number) => itfCharDiff | null {
+    const cache = new Map<number, itfCharDiff>();
+    return (index) => {
+        const cached = cache.get(index);
+        if (cached !== undefined) return cached;
+        const row = rows[index];
+        if (row === undefined || row.left === null || row.right === null) return null;
+        if (row.left.tone !== "changed" || row.left.text === row.right.text) return null;
+        const diff = diffChars(row.left.text, row.right.text);
+        cache.set(index, diff);
+        return diff;
+    };
+}
+
+// ========== 최대 표시 폭 (INT-20261228-124122 FR-6) ==========
+
+/** 폭이 모두 같은 ASCII 글자(0x20~0x7E)인가 */
+function f_IsNarrow(code: number): boolean {
+    return code >= 0x20 && code <= 0x7e;
+}
+
+/** 폭을 재야 할 서로 다른 글자(0x20~0x7E·탭 제외). U+FE0F가 있으면 대표 이모지로 바꿔 넣는다 */
+export function collectWideChars(rows: readonly itfDiffRow[]): string[] {
+    const chars = new Set<string>();
+    for (const row of rows) {
+        for (const cell of [row.left, row.right]) {
+            if (cell === null) continue;
+            for (let i = 0; i < cell.text.length; i++) {
+                const code = cell.text.codePointAt(i)!;
+                if (f_IsNarrow(code) || code === TAB_CODE) continue;
+                const char = String.fromCodePoint(code);
+                chars.add(char === EMOJI_SELECTOR ? EMOJI_SAMPLE : char);
+                // 서로게이트 쌍은 한 글자다
+                if (char.length === 2) i++;
+            }
+        }
+    }
+    return [...chars];
+}
+
+/** 한 줄의 표시 폭. 탭은 다음 탭 위치까지이고, 남은 폭이 반 칸보다 좁으면 그다음 위치로 간다 */
+function f_LineWidth(text: string, metrics: itfCharMetrics): number {
+    const { narrow, widthOf } = metrics;
+    const tab = narrow * TAB_COLUMNS;
+    let x = 0;
+    for (let i = 0; i < text.length; i++) {
+        const code = text.codePointAt(i)!;
+        if (f_IsNarrow(code)) {
+            x += narrow;
+            continue;
+        }
+        if (code === TAB_CODE) {
+            let advance = tab - (x % tab);
+            if (advance < narrow / 2) advance += tab;
+            x += advance;
+            continue;
+        }
+        const char = String.fromCodePoint(code);
+        x += widthOf(char === EMOJI_SELECTOR ? EMOJI_SAMPLE : char);
+        if (char.length === 2) i++;
+    }
+    return x;
+}
+
+/** 전체 행에서 가장 긴 줄의 표시 폭(px). 30,000,000px로 자른다 */
+export function maxTextWidth(rows: readonly itfDiffRow[], metrics: itfCharMetrics): number {
+    let max = 0;
+    for (const row of rows) {
+        if (row.left !== null) max = Math.max(max, f_LineWidth(row.left.text, metrics));
+        if (row.right !== null) max = Math.max(max, f_LineWidth(row.right.text, metrics));
+    }
+    return Math.min(max, MAX_TEXT_WIDTH);
 }
