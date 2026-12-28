@@ -9,6 +9,9 @@
  *       --only를 주면 그 이름의 실험만 실행·저장한다(다른 fixture는 그대로 둔다).
  *       묶음 이름(copy-cancel-large, excl, scope, features, backup, filter, stale-delete)을 주면 그 묶음의 뒤따르는 실험도 함께 실행한다.
  *       backup-s3는 rclone serve s3를 띄우므로 --only=backup-s3로 줄 때만 실행한다.
+ *       config-rename은 대화형 rclone config로 이름 변경을 시험하므로 --only=config-rename으로 줄 때만 실행한다. 출력 원문 없이
+ *       단계별 판정만 config-rename-<버전>.json에 저장한다. 암호화 conf는 --encrypt-rclone=<경로>(기본: PATH의 rclone,
+ *       config encryption 명령이 있는 버전)로 만든다.
  *       RCLONEGUI_PROBE_OTHER_DRIVE(예: D:\\)가 있으면 backup 묶음이 그 드라이브에 임시 폴더를 만들어 다른 드라이브 백업도 확인한다.
  *
  * @author dev-Joy 2026-10-28
@@ -18,9 +21,11 @@
 import { execFile, spawn, spawnSync } from "node:child_process";
 import { randomBytes, randomInt } from "node:crypto";
 import {
+    existsSync,
     mkdirSync,
     mkdtempSync,
     readdirSync,
+    readFileSync,
     rmSync,
     symlinkSync,
     utimesSync,
@@ -303,6 +308,191 @@ async function f_ProbeKillOnTransfer(name, args, killer = f_KillTaskkillTree) {
 }
 
 /** 폴더 안 파일 이름(하위 폴더 포함, / 구분) */
+// ---- INT-20261228-131814 T-01: remote 이름 변경(config-rename) 도우미. 출력 원문은 저장·출력하지 않는다 ----
+
+/** 사용자 RCLONE_* 환경 변수를 뺀 환경에 extra만 더한다 */
+function f_RenameEnv(extra = {}) {
+    const kept = Object.entries(process.env).filter(([k]) => !/^RCLONE_/i.test(k));
+    return { ...Object.fromEntries(kept), ...extra };
+}
+
+function f_EscapeRegExp(v) {
+    return v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** 실행마다 새로 만드는 가짜 비밀 값 */
+function f_FakeSecret() {
+    return `fake${randomBytes(12).toString("hex")}`;
+}
+
+const RENAME_MENU_RE = /^r\) Rename remote\r?\n(?:.*\r?\n)*?q\) Quit config\r?\n/m;
+const RENAME_REASK_RE = /already exists|Can't use|^Enter name for new remote\./m;
+const RENAME_STAGE_TIMEOUT_MS = 15_000;
+
+/**
+ * 이름 변경 대화 1회. 기대 문구를 확인한 만큼만 버퍼를 소비하고(cursor) 한 줄씩 보낸다. 기대와 다르거나
+ * 다시 물으면 아무것도 보내지 않고 끝낸다.
+ * - ignoreNameCheck: 숫자 이름 실험에서만 켠다. 3단계의 이름이 옛 이름과 달라도 새 이름을 보낸다
+ * - kill: { via: "terminate" | "taskkill" | "eof", delayMs } 새 이름을 보내고 delayMs 뒤에 끝낸다. eof는 강제 종료
+ *   대신 stdin만 닫고 스스로 끝나기를 기다린다
+ */
+async function f_RenameSession({ confPath, from, to, env, ignoreNameCheck = false, kill = null }) {
+    const child = spawn(rclone, ["config", "--ask-password=false", "--config", confPath], {
+        shell: false,
+        windowsHide: true,
+        env: f_RenameEnv(env),
+    });
+    let out = "";
+    let err = "";
+    let cursor = 0;
+    let closed = false;
+    let wake = null;
+    child.stdout.setEncoding("utf8").on("data", (d) => {
+        out += d;
+        wake?.();
+    });
+    child.stderr.setEncoding("utf8").on("data", (d) => (err += d));
+    child.stdin.on("error", () => {}); // 먼저 끝난 프로세스에 쓰면 EPIPE가 난다
+    const done = new Promise((res, rej) => {
+        child.once("error", rej);
+        child.once("close", (code) => {
+            closed = true;
+            wake?.();
+            res(code);
+        });
+    });
+
+    /** cursor 뒤에서 want를 찾으면 그 끝까지 소비한다. 결과: ok | reask | exited | timeout */
+    const f_Expect = async (want, stopRe = null) => {
+        const deadline = Date.now() + RENAME_STAGE_TIMEOUT_MS;
+        for (;;) {
+            const rest = out.slice(cursor);
+            if (stopRe?.test(rest)) return "reask";
+            const m = want.exec(rest);
+            if (m) {
+                cursor += m.index + m[0].length;
+                return "ok";
+            }
+            if (closed) return "exited";
+            const left = deadline - Date.now();
+            if (left <= 0) return "timeout";
+            await new Promise((res) => {
+                const timer = setTimeout(res, left);
+                wake = () => {
+                    clearTimeout(timer);
+                    res();
+                };
+            });
+        }
+    };
+    const sent = [];
+    const f_Send = (label, text) => {
+        sent.push(label);
+        child.stdin.write(`${text}\n`);
+    };
+    const steps = [
+        ["menu", RENAME_MENU_RE, null, "r", "r"],
+        [
+            "select",
+            new RegExp(
+                `^Select remote\\.\\r?\\n(?:.*\\r?\\n)*? *\\d+ > ${f_EscapeRegExp(from)}\\r?\\n`,
+                "m",
+            ),
+            null,
+            "from",
+            from,
+        ],
+        [
+            "newName",
+            new RegExp(
+                `^Enter new name for "${ignoreNameCheck ? '[^"\\r\\n]+' : f_EscapeRegExp(from)}" remote\\.\\r?\\nEnter name for new remote\\.\\r?\\n`,
+                "m",
+            ),
+            /^Enter new name for "[^"\r\n]+" remote\.\r?\nEnter name for new remote\.\r?\n|must match an existing value|No choices with this number/m,
+            "to",
+            to,
+        ],
+        ["menuBack", RENAME_MENU_RE, RENAME_REASK_RE, "q", "q"],
+    ];
+    const stages = {};
+    let sentToAt = 0;
+    let latencyMs = null;
+    let selectedOther = false;
+    for (const [stage, want, stopRe, label, text] of steps) {
+        if (stage === "menuBack" && kill) {
+            if (kill.via === "terminate") {
+                // 타이머 해상도(약 15ms)보다 촘촘히 나누려고 바쁜 대기를 쓴다
+                while (performance.now() - sentToAt < kill.delayMs);
+                child.kill("SIGKILL"); // Windows에서는 TerminateProcess
+            } else if (kill.via === "eof") {
+                child.stdin.end();
+            } else {
+                if (kill.delayMs > 0) await new Promise((res) => setTimeout(res, kill.delayMs));
+                await f_KillTaskkillTree(child.pid);
+            }
+            stages[stage] = kill.via === "eof" ? "eof" : "killed";
+            break;
+        }
+        // 3단계는 기대한 이름을 먼저 보고, 다른 이름이 선택됐으면 멈춘다
+        let result;
+        if (stage === "newName") {
+            result = await f_Expect(stopRe);
+            if (result === "ok" && !want.test(out.slice(0, cursor))) result = "mismatch";
+            const picked = /^Enter new name for "([^"\r\n]+)" remote\./m.exec(out.slice(0, cursor));
+            selectedOther = picked !== null && picked[1] !== from;
+        } else {
+            result = await f_Expect(want, stopRe);
+        }
+        stages[stage] = result;
+        if (stage === "menuBack" && result === "ok") latencyMs = performance.now() - sentToAt;
+        if (result !== "ok") break;
+        f_Send(label, text);
+        if (label === "to") sentToAt = performance.now();
+    }
+    if (sent.at(-1) === "q" || kill?.via === "eof") {
+        const timer = setTimeout(() => void f_KillTaskkillTree(child.pid), RENAME_STAGE_TIMEOUT_MS);
+        await done;
+        clearTimeout(timer);
+    } else if (!closed) {
+        if (!kill) await f_KillTaskkillTree(child.pid);
+    }
+    const exitCode = await done;
+    return { stages, sent, exitCode, latencyMs, selectedOther, out, err };
+}
+
+/** 임시 conf(ini)를 { 이름: 정렬한 "키 = 값" 목록 }으로 읽는다. 없거나 비었으면 그 상태를 문자열로 */
+function f_ReadConf(path) {
+    if (!existsSync(path)) return "missing";
+    const text = readFileSync(path, "utf8");
+    if (text.trim() === "") return "empty";
+    const sections = {};
+    let cur = null;
+    for (const line of text.split(/\r?\n/)) {
+        const head = /^\[(.+)\]$/.exec(line);
+        if (head) sections[head[1]] = cur = [];
+        else if (line.trim() !== "" && cur) cur.push(line);
+    }
+    for (const v of Object.values(sections)) v.sort();
+    return sections;
+}
+
+function f_ConfKey(sections) {
+    return JSON.stringify(Object.entries(sections).toSorted(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** before와 비교한 상태: missing | empty | unchanged | renamed | otherRenamed | partial */
+function f_ConfState(after, before, from, to) {
+    if (typeof after === "string") return after;
+    if (f_ConfKey(after) === f_ConfKey(before)) return "unchanged";
+    for (const name of [from, ...Object.keys(before).filter((n) => n !== from)]) {
+        if (!(name in before)) continue;
+        const { [name]: moved, ...rest } = before;
+        if (f_ConfKey(after) === f_ConfKey({ ...rest, [to]: moved }))
+            return name === from ? "renamed" : "otherRenamed";
+    }
+    return "partial";
+}
+
 function f_ListFiles(dir) {
     return readdirSync(dir, { recursive: true, withFileTypes: true })
         .filter((d) => d.isFile())
@@ -1402,6 +1592,180 @@ try {
                 f_RunS6(`stale-notempty-${kind}-debug`, f_PutLink, [...real, "-vv"]);
             }
         }
+    }
+
+    // INT-20261228-131814 T-01: remote 이름 변경 실측(--only=config-rename일 때만 실행). conf·비밀 값은 모두 가짜다
+    if (only?.has("config-rename")) {
+        const encryptArg = cliArgs.find((a) => a.startsWith("--encrypt-rclone="));
+        const encryptRclone = encryptArg?.slice("--encrypt-rclone=".length) ?? "rclone";
+        const f_Sync = (exe, args, env) =>
+            spawnSync(exe, args, {
+                shell: false,
+                windowsHide: true,
+                encoding: "utf8",
+                env: f_RenameEnv(env),
+                timeout: 30_000,
+            });
+        const version = /^rclone v(\S+)/.exec(f_Sync(rclone, ["version"]).stdout ?? "")?.[1];
+        if (!version) throw new Error("rclone 버전을 읽지 못함");
+        const secrets = [f_FakeSecret(), f_FakeSecret(), f_FakeSecret(), f_FakeSecret()];
+        const confPass = f_FakeSecret();
+        const wrongPass = f_FakeSecret();
+        secrets.push(confPass, wrongPass);
+        const f_Sftp = (name) =>
+            `[${name}]\ntype = sftp\nhost = example.invalid\nuser = demo\npass = ${secrets[0]}\n\n`;
+        const f_Drive = (name) =>
+            `[${name}]\ntype = drive\nclient_secret = ${secrets[1]}\ntoken = {"access_token":"${secrets[2]}","refresh_token":"${secrets[3]}"}\n\n`;
+        const wrap = "[wrap]\ntype = alias\nremote = old-a:dir\n\n";
+        const baseConf = f_Drive("old-a") + wrap + f_Sftp("other");
+        const passEnv = { RCLONE_CONFIG_PASS: confPass };
+        const cmdEnv = { RCLONE_PASSWORD_COMMAND: `cmd.exe /c echo ${confPass}` };
+
+        let caseNo = 0;
+        /** 시험마다 새 폴더에 conf를 만들고 이름 변경 뒤 상태를 판정한다 */
+        const f_Case = async ({ text, from, to, encrypted = false, env = {}, ...opts }) => {
+            const dir = join(work, `rename-${(caseNo += 1)}`);
+            const confPath = join(dir, "rclone.conf");
+            mkdirSync(dir, { recursive: true });
+            writeFileSync(confPath, text);
+            const before = f_ReadConf(confPath);
+            if (encrypted) {
+                const r = f_Sync(
+                    encryptRclone,
+                    ["config", "encryption", "set", "--config", confPath],
+                    cmdEnv,
+                );
+                if (r.status !== 0 || !readFileSync(confPath, "utf8").includes("RCLONE_ENCRYPT_V0"))
+                    throw new Error("암호화 conf를 만들지 못함(--encrypt-rclone 확인)");
+            }
+            const rawBefore = readFileSync(confPath);
+            const s = await f_RenameSession({ confPath, from, to, env, ...opts });
+            // 남은 파일: 이름의 난수를 지우고 내용이 온전한지(변경 전·후 전체와 같은지) 함께 적는다. 암호화 conf는 이름만
+            const extraFiles = readdirSync(dir)
+                .filter((name) => name !== "rclone.conf")
+                .map((name) => {
+                    const label = name.replace(/\d{3,}/g, "<n>");
+                    if (encrypted) return label;
+                    return `${label}=${f_ConfState(f_ReadConf(join(dir, name)), before, from, to)}`;
+                });
+            const rawAfter = existsSync(confPath) ? readFileSync(confPath) : null;
+            const list = f_Sync(
+                rclone,
+                ["listremotes", "--ask-password=false", "--config", confPath],
+                encrypted ? passEnv : {},
+            );
+            const listed = (list.stdout ?? "").split(/\r?\n/).filter(Boolean);
+            let staysEncrypted;
+            if (encrypted) {
+                staysEncrypted = rawAfter?.includes("RCLONE_ENCRYPT_V0") ?? false;
+                f_Sync(
+                    encryptRclone,
+                    ["config", "encryption", "remove", "--config", confPath],
+                    passEnv,
+                );
+            }
+            const state = f_ConfState(f_ReadConf(confPath), before, from, to);
+            const printed = s.out + s.err;
+            return {
+                stages: s.stages,
+                sent: s.sent.join(","),
+                exitCode: s.exitCode,
+                stdoutEmpty: s.out === "",
+                stderrEmpty: s.err === "",
+                secretInOutput: secrets.some((v) => printed.includes(v)),
+                selectedOther: s.selectedOther,
+                conf: state,
+                confBytesSame: rawAfter !== null && rawAfter.equals(rawBefore),
+                ...(encrypted ? { staysEncrypted } : {}),
+                listHasFrom: listed.includes(`${from}:`),
+                listHasTo: listed.includes(`${to}:`),
+                extraFiles,
+                latencyMs: s.latencyMs,
+            };
+        };
+        const cases = {};
+        const f_Record = async (id, opts) => {
+            const { latencyMs, extraFiles, ...verdict } = await f_Case(opts);
+            cases[id] = { ...verdict, extraFiles: extraFiles.length };
+            console.log(`[config-rename ${version}] ${id}: ${JSON.stringify(cases[id])}`);
+            return latencyMs;
+        };
+        const f_SaveRename = (kills) =>
+            writeFileSync(
+                join(outDir, `config-rename-${version}.json`),
+                `${JSON.stringify({ rclone: version, platform: process.platform, cases, kills }, null, 4)}\n`,
+            );
+
+        const plain = { text: baseConf, from: "old-a", to: "new-a" };
+        await f_Record("normal", plain);
+        const n = cases.normal;
+        if (n.conf !== "renamed" || n.exitCode !== 0 || n.secretInOutput) {
+            f_SaveRename({});
+            throw new Error(`정상 변경이 통과하지 못함(${version})`);
+        }
+        await f_Record("existing-name", { ...plain, to: "wrap" });
+        await f_Record("one-letter-new", { ...plain, to: "x" });
+        await f_Record("one-letter-old", { text: f_Sftp("x") + wrap, from: "x", to: "new-a" });
+        const digits = { text: f_Sftp("2") + f_Drive("aa") + wrap, from: "2", to: "zz" };
+        await f_Record("numeric-old-guarded", digits);
+        await f_Record("numeric-old-unguarded", { ...digits, ignoreNameCheck: true });
+        await f_Record("numeric-old-out-of-range", {
+            text: f_Sftp("5") + f_Drive("aa"),
+            from: "5",
+            to: "zz",
+        });
+        await f_Record("numeric-new", { ...plain, to: "123" });
+        const enc = { ...plain, encrypted: true };
+        await f_Record("encrypted-no-pass", enc);
+        await f_Record("encrypted-wrong-pass", { ...enc, env: { RCLONE_CONFIG_PASS: wrongPass } });
+        await f_Record("encrypted-config-pass", { ...enc, env: passEnv });
+        await f_Record("encrypted-password-command", { ...enc, env: cmdEnv });
+
+        // 새 이름 전송 직후 강제 종료. 정상 변경에 걸린 시간의 1.5배까지 지연을 나눠 conf 상태와 남은 파일을 센다
+        const largeConf =
+            baseConf + Array.from({ length: 400 }, (_, i) => f_Drive(`bulk-${i}`)).join("");
+        const kills = {};
+        for (const [size, text] of [
+            ["small", baseConf],
+            ["large", largeConf],
+        ]) {
+            const warm = [];
+            for (let i = 0; i < 3; i += 1)
+                warm.push((await f_Case({ ...plain, text })).latencyMs ?? 0);
+            const latency = Math.max(...warm);
+            for (const [via, runs] of [
+                ["terminate", 60],
+                ["taskkill", 20],
+                ["eof", 10],
+            ]) {
+                const maxDelayMs = Math.ceil(via === "terminate" ? latency * 1.5 : latency);
+                const confStates = {};
+                const extra = {};
+                let listFailed = 0;
+                for (let i = 0; i < runs; i += 1) {
+                    const delayMs = (maxDelayMs * i) / (runs - 1);
+                    const r = await f_Case({ ...plain, text, kill: { via, delayMs } });
+                    if (r.secretInOutput) throw new Error("출력에 가짜 비밀 값이 있음");
+                    confStates[r.conf] = (confStates[r.conf] ?? 0) + 1;
+                    if (!r.listHasFrom && !r.listHasTo) listFailed += 1;
+                    for (const f of r.extraFiles) {
+                        const kind = `conf ${r.conf}: ${f}`;
+                        extra[kind] = (extra[kind] ?? 0) + 1;
+                    }
+                }
+                kills[`${size}-${via}`] = {
+                    runs,
+                    maxDelayMs,
+                    conf: confStates,
+                    extraFiles: extra,
+                    listFailed,
+                };
+                console.log(
+                    `[config-rename ${version}] kill ${size}-${via}: ${JSON.stringify(kills[`${size}-${via}`])}`,
+                );
+            }
+        }
+        f_SaveRename(kills);
     }
 } finally {
     rmSync(work, { recursive: true, force: true });

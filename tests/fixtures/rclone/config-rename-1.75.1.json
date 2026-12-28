@@ -1,0 +1,299 @@
+{
+    "rclone": "1.75.1",
+    "platform": "win32",
+    "cases": {
+        "normal": {
+            "stages": {
+                "menu": "ok",
+                "select": "ok",
+                "newName": "ok",
+                "menuBack": "ok"
+            },
+            "sent": "r,from,to,q",
+            "exitCode": 0,
+            "stdoutEmpty": false,
+            "stderrEmpty": true,
+            "secretInOutput": false,
+            "selectedOther": false,
+            "conf": "renamed",
+            "confBytesSame": false,
+            "listHasFrom": false,
+            "listHasTo": true,
+            "extraFiles": 0
+        },
+        "existing-name": {
+            "stages": {
+                "menu": "ok",
+                "select": "ok",
+                "newName": "ok",
+                "menuBack": "reask"
+            },
+            "sent": "r,from,to",
+            "exitCode": 1,
+            "stdoutEmpty": false,
+            "stderrEmpty": true,
+            "secretInOutput": false,
+            "selectedOther": false,
+            "conf": "unchanged",
+            "confBytesSame": true,
+            "listHasFrom": true,
+            "listHasTo": true,
+            "extraFiles": 0
+        },
+        "one-letter-new": {
+            "stages": {
+                "menu": "ok",
+                "select": "ok",
+                "newName": "ok",
+                "menuBack": "reask"
+            },
+            "sent": "r,from,to",
+            "exitCode": 1,
+            "stdoutEmpty": false,
+            "stderrEmpty": true,
+            "secretInOutput": false,
+            "selectedOther": false,
+            "conf": "unchanged",
+            "confBytesSame": true,
+            "listHasFrom": true,
+            "listHasTo": false,
+            "extraFiles": 0
+        },
+        "one-letter-old": {
+            "stages": {
+                "menu": "ok",
+                "select": "ok",
+                "newName": "ok",
+                "menuBack": "ok"
+            },
+            "sent": "r,from,to,q",
+            "exitCode": 0,
+            "stdoutEmpty": false,
+            "stderrEmpty": true,
+            "secretInOutput": false,
+            "selectedOther": false,
+            "conf": "renamed",
+            "confBytesSame": false,
+            "listHasFrom": false,
+            "listHasTo": true,
+            "extraFiles": 0
+        },
+        "numeric-old-guarded": {
+            "stages": {
+                "menu": "ok",
+                "select": "ok",
+                "newName": "mismatch"
+            },
+            "sent": "r,from",
+            "exitCode": 1,
+            "stdoutEmpty": false,
+            "stderrEmpty": true,
+            "secretInOutput": false,
+            "selectedOther": true,
+            "conf": "unchanged",
+            "confBytesSame": true,
+            "listHasFrom": true,
+            "listHasTo": false,
+            "extraFiles": 0
+        },
+        "numeric-old-unguarded": {
+            "stages": {
+                "menu": "ok",
+                "select": "ok",
+                "newName": "ok",
+                "menuBack": "ok"
+            },
+            "sent": "r,from,to,q",
+            "exitCode": 0,
+            "stdoutEmpty": false,
+            "stderrEmpty": true,
+            "secretInOutput": false,
+            "selectedOther": true,
+            "conf": "otherRenamed",
+            "confBytesSame": false,
+            "listHasFrom": true,
+            "listHasTo": true,
+            "extraFiles": 0
+        },
+        "numeric-old-out-of-range": {
+            "stages": {
+                "menu": "ok",
+                "select": "ok",
+                "newName": "mismatch"
+            },
+            "sent": "r,from",
+            "exitCode": 1,
+            "stdoutEmpty": false,
+            "stderrEmpty": true,
+            "secretInOutput": false,
+            "selectedOther": false,
+            "conf": "unchanged",
+            "confBytesSame": true,
+            "listHasFrom": true,
+            "listHasTo": false,
+            "extraFiles": 0
+        },
+        "numeric-new": {
+            "stages": {
+                "menu": "ok",
+                "select": "ok",
+                "newName": "ok",
+                "menuBack": "ok"
+            },
+            "sent": "r,from,to,q",
+            "exitCode": 0,
+            "stdoutEmpty": false,
+            "stderrEmpty": true,
+            "secretInOutput": false,
+            "selectedOther": false,
+            "conf": "renamed",
+            "confBytesSame": false,
+            "listHasFrom": false,
+            "listHasTo": true,
+            "extraFiles": 0
+        },
+        "encrypted-no-pass": {
+            "stages": {
+                "menu": "exited"
+            },
+            "sent": "",
+            "exitCode": 1,
+            "stdoutEmpty": true,
+            "stderrEmpty": false,
+            "secretInOutput": false,
+            "selectedOther": false,
+            "conf": "unchanged",
+            "confBytesSame": true,
+            "staysEncrypted": true,
+            "listHasFrom": true,
+            "listHasTo": false,
+            "extraFiles": 0
+        },
+        "encrypted-wrong-pass": {
+            "stages": {
+                "menu": "exited"
+            },
+            "sent": "",
+            "exitCode": 1,
+            "stdoutEmpty": true,
+            "stderrEmpty": false,
+            "secretInOutput": false,
+            "selectedOther": false,
+            "conf": "unchanged",
+            "confBytesSame": true,
+            "staysEncrypted": true,
+            "listHasFrom": true,
+            "listHasTo": false,
+            "extraFiles": 0
+        },
+        "encrypted-config-pass": {
+            "stages": {
+                "menu": "ok",
+                "select": "ok",
+                "newName": "ok",
+                "menuBack": "ok"
+            },
+            "sent": "r,from,to,q",
+            "exitCode": 0,
+            "stdoutEmpty": false,
+            "stderrEmpty": true,
+            "secretInOutput": false,
+            "selectedOther": false,
+            "conf": "renamed",
+            "confBytesSame": false,
+            "staysEncrypted": true,
+            "listHasFrom": false,
+            "listHasTo": true,
+            "extraFiles": 0
+        },
+        "encrypted-password-command": {
+            "stages": {
+                "menu": "ok",
+                "select": "ok",
+                "newName": "ok",
+                "menuBack": "ok"
+            },
+            "sent": "r,from,to,q",
+            "exitCode": 0,
+            "stdoutEmpty": false,
+            "stderrEmpty": true,
+            "secretInOutput": false,
+            "selectedOther": false,
+            "conf": "renamed",
+            "confBytesSame": false,
+            "staysEncrypted": true,
+            "listHasFrom": false,
+            "listHasTo": true,
+            "extraFiles": 0
+        }
+    },
+    "kills": {
+        "small-terminate": {
+            "runs": 60,
+            "maxDelayMs": 27,
+            "conf": {
+                "unchanged": 27,
+                "renamed": 33
+            },
+            "extraFiles": {
+                "conf unchanged: rclone.conf<n>=empty": 1,
+                "conf unchanged: rclone.conf<n>=renamed": 24,
+                "conf unchanged: rclone.conf.old<n>=empty": 8,
+                "conf renamed: rclone.conf.old<n>=unchanged": 3
+            },
+            "listFailed": 0
+        },
+        "small-taskkill": {
+            "runs": 20,
+            "maxDelayMs": 18,
+            "conf": {
+                "renamed": 20
+            },
+            "extraFiles": {},
+            "listFailed": 0
+        },
+        "small-eof": {
+            "runs": 10,
+            "maxDelayMs": 18,
+            "conf": {
+                "renamed": 10
+            },
+            "extraFiles": {},
+            "listFailed": 0
+        },
+        "large-terminate": {
+            "runs": 60,
+            "maxDelayMs": 68,
+            "conf": {
+                "unchanged": 11,
+                "renamed": 48,
+                "missing": 1
+            },
+            "extraFiles": {
+                "conf unchanged: rclone.conf<n>=empty": 1,
+                "conf unchanged: rclone.conf<n>=renamed": 9,
+                "conf missing: rclone.conf.old<n>=unchanged": 1,
+                "conf missing: rclone.conf<n>=renamed": 1
+            },
+            "listFailed": 1
+        },
+        "large-taskkill": {
+            "runs": 20,
+            "maxDelayMs": 46,
+            "conf": {
+                "renamed": 20
+            },
+            "extraFiles": {},
+            "listFailed": 0
+        },
+        "large-eof": {
+            "runs": 10,
+            "maxDelayMs": 46,
+            "conf": {
+                "renamed": 10
+            },
+            "extraFiles": {},
+            "listFailed": 0
+        }
+    }
+}

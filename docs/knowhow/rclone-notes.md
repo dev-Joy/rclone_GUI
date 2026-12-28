@@ -403,3 +403,23 @@ probe `filter` 묶음(`node scripts/probes/rclone-probes.mjs rclone --only=filte
 - 실행하지 못한 것: 파일 symlink(`stale-notempty-link-*`)는 이 PC에서 만들 권한이 없어(EPERM) 건너뛰었다. junction으로 대신했으므로 symlink도 같은지는 확인하지 않았다. `--skip-links`를 뺀 junction 동작도 보지 않았다.
 - 소스 읽기로만 안 것(v1.75.1, 실행 확인 없음): rclone은 대상의 `CanHaveEmptyDirectories`가 true일 때만 대상 전용 폴더를 삭제 목록에 넣는다(`sync.go:1077-1086`). 따라서 S3·GCS처럼 false인 대상에서는 `lsjson`이 접두사를 폴더로 내도 sync dry-run의 폴더 삭제가 0이어서 앱 계획과 어긋날 수 있다.
 - 영향: `stats.deletedDirs < 계획 폴더 수`나 `-v` 로그 패턴으로는 남은 폴더를 찾을 수 없다. 실행이 끝난 뒤 `Removing directory`로 나온 경로가 대상에 아직 있는지 목록으로 확인해야 한다. #23의 "`deletedDirs`가 그 수와 같다"는 모두 지워진 경우의 관찰이다. 빈 폴더를 만들 수 없는 대상은 계획의 폴더 삭제 수를 0으로 두어야 한다.
+
+## 2026-12-28 · rclone v1.65.0 · v1.70.3 · v1.75.1 · Windows 11 x64 (INT-20261228-131814 T-01: remote 이름 변경)
+
+### 66. 대화형 `rclone config`의 `r`로 비밀 값을 다시 넣지 않고 이름을 바꿀 수 있다. 저장 중에 강제 종료하면 `rclone.conf`가 사라질 수 있다
+- 명령: `node scripts/probes/rclone-probes.mjs <rclone> --only=config-rename`(Windows Node, 로컬 디스크의 임시 conf, 가짜 비밀 값). 인자는 `config --ask-password=false --config <임시 conf>`이고, stdout에서 기대 문구를 확인한 뒤 `r` → 옛 이름 → 새 이름 → `q`를 한 줄씩 보낸다. 단계별 판정만 `config-rename-<버전>.json`에 저장한다. 1.65.0·1.70.3은 공식 배포본(SHA256SUMS 확인)이다.
+- 결과(강제 종료 횟수를 빼면 세 버전이 같음):
+  - 정상 변경: exit 0. OAuth 토큰·비밀 값을 포함한 모든 값이 유지되고 바뀐 섹션은 conf의 맨 뒤로 간다. 옛 이름을 가리키는 alias의 `remote = old-a:dir`은 그대로다. 출력에 비밀 값은 없다.
+  - 프롬프트는 stdout에 나온다. 1.75.1은 입력 프롬프트 글자 없이 개행으로 끝나고, 1.65.0·1.70.3은 개행 없는 `e/n/d/r/c/s/q> `·`remote> `·`name> `가 붙는다.
+  - 이미 있는 이름·한 글자 새 이름(`x`): 새 이름을 다시 묻는다. 아무것도 보내지 않고 끝내면 conf는 바이트까지 그대로다. 영문 한 글자 옛 이름(`x` → `new-a`)은 바뀐다.
+  - 숫자 옛 이름: remote가 `2`·`aa`·`wrap`일 때 `2`를 넣으면 번호 2번인 `aa`가 선택되고, 그대로 진행하면 `aa`의 이름이 바뀐다. `Enter new name for "<이름>" remote.`의 이름을 확인하면 그 전에 멈출 수 있다. 번호 범위를 넘는 `5`는 `No choices with this number.` 뒤 다시 묻는다. 숫자 새 이름(`123`)은 rclone이 받아들인다.
+  - 암호화 conf: 암호가 없거나 틀리면 메뉴 전에 exit 1, stdout 0바이트, conf 그대로. `RCLONE_CONFIG_PASS`와 `RCLONE_PASSWORD_COMMAND`는 둘 다 바뀌고 conf는 암호화된 채 남는다.
+  - 새 이름 전송 직후 `TerminateProcess`(지연 0~71ms, 버전마다 120회): `rclone.conf`가 없어진 경우가 1.65.0 1회, 1.70.3 3회, 1.75.1 1회다(지연에 따라 달라지며, 앞서 돌린 회차에서는 2·4·5회였다). 그때마다 `rclone.conf.old<난수>`(변경 전 전체)와 `rclone.conf<난수>`(변경 후 전체)가 같은 폴더에 남았다. `rclone.conf` 자체가 비거나 일부만 남은 경우는 0회다. conf가 온전해도 임시 파일(빈 파일 또는 비밀 값이 든 전체 사본)이 남을 수 있다.
+  - 같은 시점의 `taskkill /T /F`(버전마다 40회)와 stdin 닫기(버전마다 20회)는 모두 이름 변경이 끝난 뒤에 종료돼 conf가 온전하고 남은 파일이 없었다. `taskkill`은 실행에 걸리는 시간 덕분에 저장이 먼저 끝난 것으로 보이며(추론) 안전하다는 보장은 아니다.
+- 앞선 실측(2026-12-28, fixture 없음)과 환경 정정: intent에 "WSL, rclone v1.75.1"로 적힌 실측은 WSL 셸에서 띄운 Windows용 rclone.exe와 WSL 임시 폴더(UNC 경로)의 conf였다. 인자 순서는 `config --config t.conf --ask-password=false`였다. 이번에 다시 시험하지 않은 결과는 다음과 같다.
+  - 네 줄을 한꺼번에 보내면 1.75.1은 되고 1.65.0은 `Failed to read line: EOF`로 exit 1, conf 그대로다.
+  - (1.75.1) 이미 있는 이름 뒤 `q`는 `Can't use "q" as it can be confused with a drive letter.`로 거부되지만 `qq`는 그대로 새 이름이 된다.
+  - (1.75.1) 이름 변경 직후 EOF면 exit 1이지만 이름은 이미 바뀌어 있다.
+  - (1.75.1) 없는 옛 이름은 `This value must match an existing value.`를 반복한다. 대소문자만 바꾸기(`old-a` → `OLD-A`)는 되고, `a:b`는 잘못된 글자로 거부하고 다시 묻는다.
+- 시험하지 않은 것: 암호화 conf에서의 강제 종료, 다른 드라이브·네트워크 폴더의 conf, macOS·Linux, 1.65.0~1.75.1의 다른 버전.
+- 영향: 결과는 종료 코드가 아니라 remote 목록 재조회로 판정한다. 단계마다 문구를 확인하고, 다시 묻는 상태에서는 아무것도 보내지 않는다. 숫자 이름은 막는다. 새 이름을 보낸 뒤 곧바로 프로세스를 강제 종료하면 conf를 잃을 수 있으므로 강제 종료를 마지막 수단으로 미루고, conf가 없어진 경우(재조회에서 두 이름이 모두 없음)에 `rclone.conf.old<난수>`가 있는지 확인하도록 안내해야 한다.

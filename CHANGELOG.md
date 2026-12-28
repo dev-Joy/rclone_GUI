@@ -2,6 +2,12 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.101] - 2026-12-28
+
+### Changed
+
+- 안전 규칙 1에 remote 이름 변경 전용 예외(조건 6개)를 추가하고, rclone 1.65.0·1.70.3·1.75.1의 이름 변경 동작 실측 기록 추가
+
 ## [0.1.100] - 2026-12-28
 
 ### Fixed
