@@ -7,7 +7,7 @@
  */
 
 // ========== External imports ==========
-import { useEffect, useRef, type KeyboardEvent as typReactKeyboardEvent } from "react";
+import { Fragment, useEffect, useRef, type KeyboardEvent as typReactKeyboardEvent } from "react";
 
 // ========== Internal imports ==========
 import styles from "./ItemMenu.module.css";
@@ -22,6 +22,10 @@ export interface itfItemMenuEntry {
     id?: string;
     /** 비활성 사유 등 (title) */
     title?: string;
+    /** 지우는 동작처럼 조심할 항목(빨간 글자) */
+    danger?: boolean;
+    /** 이 항목 앞에 구분선을 둔다 */
+    separatorBefore?: boolean;
 }
 
 export interface itfItemMenuProps {
@@ -44,6 +48,10 @@ const propsDefault = {
     label: "메뉴",
     width: 240,
 } satisfies Partial<itfItemMenuProps>;
+
+/** 자리를 잡을 때 쓰는 어림 높이(px). 구분선은 선 1px + 위아래 여백 4px */
+const ITEM_HEIGHT = 32;
+const SEPARATOR_HEIGHT = 9;
 
 const ITEM_SELECTOR = '[role="menuitem"]:not(:disabled)';
 
@@ -97,10 +105,12 @@ export default function ItemMenu(iProps: itfItemMenuProps) {
     if (!open) return null;
 
     // ========== 내부 변수 (_V) ==========
+    const separatorCount = items.filter((entry) => entry.separatorBefore).length;
+    const menuHeight = items.length * ITEM_HEIGHT + separatorCount * SEPARATOR_HEIGHT + 16;
     const menuPos = {
         /** 화면 오른쪽·아래로 넘치지 않게 */
         left: Math.max(8, Math.min(x, window.innerWidth - width - 8)),
-        top: Math.max(8, Math.min(y, window.innerHeight - (items.length * 32 + 16) - 8)),
+        top: Math.max(8, Math.min(y, window.innerHeight - menuHeight - 8)),
     };
 
     // ========== 이벤트 핸들러 및 내부 함수 ==========
@@ -138,18 +148,21 @@ export default function ItemMenu(iProps: itfItemMenuProps) {
             onKeyDown={h_KeyDown}
         >
             {items.map((entry) => (
-                <button
-                    type="button"
-                    key={entry.label}
-                    role="menuitem"
-                    id={entry.id}
-                    className={styles.entry}
-                    disabled={entry.disabled ?? false}
-                    title={entry.title}
-                    onClick={() => h_Select(entry)}
-                >
-                    {entry.label}
-                </button>
+                <Fragment key={entry.label}>
+                    {entry.separatorBefore && <hr className={styles.separator} />}
+                    <button
+                        type="button"
+                        role="menuitem"
+                        id={entry.id}
+                        className={styles.entry}
+                        data-danger={entry.danger ? "" : undefined}
+                        disabled={entry.disabled ?? false}
+                        title={entry.title}
+                        onClick={() => h_Select(entry)}
+                    >
+                        {entry.label}
+                    </button>
+                </Fragment>
             ))}
         </div>
     );

@@ -34,10 +34,22 @@
                 outline: none;
             }
 
+            &[data-danger] {
+                color: var(--danger);
+            }
+
             &:disabled {
                 color: var(--muted);
                 cursor: default;
             }
+        }
+
+        /* 세로 flex에서 hr의 기본 좌우 auto 여백은 폭을 0으로 만들어 margin을 직접 준다 */
+        .separator {
+            align-self: stretch;
+            margin: 4px 0;
+            border: 0;
+            border-top: 1px solid var(--border);
         }
     }
 }

@@ -12,8 +12,10 @@
 @import "./ZBCCheckbox.css" layer(components);
 @import "./ZBCDot.css" layer(components);
 @import "./ZBCField.css" layer(components);
+@import "./ZBCIcon.css" layer(components);
 @import "./ZBCInput.css" layer(components);
 @import "./ZBCModal.css" layer(components);
+@import "./ZBCNotice.css" layer(components);
 @import "./ZBCSelect.css" layer(components);
 @import "./ZBCTabs.css" layer(components);
 @import "./ZBCTextarea.css" layer(components);

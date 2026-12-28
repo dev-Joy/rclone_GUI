@@ -1,0 +1,75 @@
+/**
+ * ZBCNotice 스타일. 안내·성공·경고는 배경 없이 아이콘 색만, 오류·삭제 경고(danger)만 연한 배경.
+ *
+ * @author dev-Joy 2026-12-28
+ */
+
+/* .zbc를 함께 써서 .zbcModalContent p의 여백보다 우선한다 */
+.zbc.zbcNotice {
+    display: flex;
+    align-items: flex-start;
+    align-self: stretch;
+    gap: 8px;
+    margin: 0;
+    color: var(--text);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+
+    &[data-tone="danger"] {
+        padding: 8px 10px;
+        border-radius: var(--radius);
+        background: var(--danger-weak);
+    }
+
+    p {
+        margin: 0;
+    }
+
+    p + p {
+        margin-top: 4px;
+    }
+}
+
+/* 첫 줄 글자 높이에 아이콘을 맞춘다 */
+.zbcNoticeIcon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 1lh;
+
+    .zbcNotice[data-tone="info"] & {
+        color: var(--accent);
+    }
+
+    .zbcNotice[data-tone="success"] & {
+        color: var(--success);
+    }
+
+    .zbcNotice[data-tone="warning"] & {
+        color: var(--warning);
+    }
+
+    .zbcNotice[data-tone="danger"] & {
+        color: var(--danger);
+    }
+}
+
+.zbcNoticeBody {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.zbcNoticeTitle {
+    display: block;
+    font-weight: 600;
+
+    .zbcNotice[data-tone="danger"] & {
+        color: var(--danger);
+    }
+}
+
+.zbcNoticeAction {
+    flex: none;
+    align-self: center;
+}
