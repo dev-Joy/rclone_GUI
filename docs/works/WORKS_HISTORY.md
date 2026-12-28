@@ -270,7 +270,7 @@
 - 검토 보완: 완료 stats에서 평활값 때문에 0초가 아닌 값이 남던 FR-7 결함을 찾아, 원시 남은 시간이 0이면 평활과 관계없이 0초를 내도록 고치고 단위 테스트를 추가했다(단위 1,218)
 - 검증: `pnpm run check`(단위 71파일 1,218), `format:check`, `test:int` 71 통과(+19 skip: GCS 9·Drive 10), `test:e2e` 14(콘솔 오류 0), `build:win` 통과
 - 특이: 완료 fixture 첫 시도는 실행 중이던 다른 앱 rclone과 같은 Drive remote를 동시에 써 20분간 진행이 멈췄다(로그 0바이트). 두 프로세스를 정리하고 테스트 폴더를 지운 뒤 다시 실행해 8분 만에 완료했다. 생성한 테스트 폴더는 purge로 정리
-- 남은 것: 사용자 완료 확인 후 INT-004 done 이동
+- 완료: 사용자 확인 후 INT-004 done 이동, `result.md` 작성(2026-12-28)
 
 [TASK_025] : (2026-11-03) INT-006 미해결 질문 Q1~Q8 결정과 결정용 rclone 실측 (관련 Intent: INT-006, Phase 0 S0-1·S0-2)
 - 실측(임시 conf·가짜 값, 끝난 뒤 폴더 삭제): `obscure -` stdin·`--no-obscure` 동작, obscure는 IsPassword 36개에만 적용(Sensitive 206개 평문), `RCLONE_CONFIG_<NAME>_<OPT>` conf 미기록, 암호화 conf는 `RCLONE_CONFIG_PASS`로 create 가능, `rcd --rc-addr 127.0.0.1:0` 포트 출력·인증 없으면 401·`config/create` 본문 저장·`config/get`은 obscure 값 반환, `config redacted`는 IsPassword+Sensitive 가림, 이름 규칙(`-ab`는 플래그로 해석), Drive 첫 질문 `config_shared_client_id` 기본값 false → rclone-notes #39~#45

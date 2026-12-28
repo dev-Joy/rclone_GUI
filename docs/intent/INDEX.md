@@ -5,7 +5,7 @@
 ## 요약
 | 상태 | planned | active | hold | done | cancel | **합계** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 건수 | 0 | 2 | 0 | 15 | 0 | **17** |
+| 건수 | 0 | 0 | 0 | 17 | 0 | **17** |
 
 ## Planned (미착수)
 | ID | 제목 | 우선순위 | 태스크 | 갱신 |
@@ -14,8 +14,6 @@
 ## Active (작업 중)
 | ID | 제목 | 우선순위 | 태스크 | 갱신 |
 | :--- | :--- | :--- | :--- | :--- |
-| INT-004 | 작은 파일이 많은 실행에서도 믿을 수 있는 남은 시간 표시 | P2 | 3/3 | 2026-11-03 |
-| INT-20261228-124122 | 파일 내용 비교 화면을 좌우 독립 패널과 본문 글자 강조로 개선 | P2 | 4/4 | 2026-12-28 |
 
 ## Hold (보류)
 | ID | 제목 | 보류 사유 | 재개 조건 | 갱신 |
@@ -27,6 +25,7 @@
 | INT-001 | rclone 기반 폴더 비교·동기화 데스크톱 앱 (rcloneGUI) | 2026-10-29 | Windows x64 NSIS 설치본 0.1.0 완성 — 단위 707·통합 36(+1 skip)·E2E 3, 설치 스모크 15/15, drive-app 89/89 통과 |
 | INT-002 | rcloneGUI 스케줄·SQLite·리모트/제외 패턴 UX 개선 | 2026-11-02 | 태스크 11/11(취소 2) — SQLite·제외 패턴·리모트 북마크·동기화 범위·매일/요일 예약·단계별 실행 화면, unit 977·통합 51(+7 skip)·E2E 10·설치 스모크 통과. 후속은 INT-003 |
 | INT-003 | OS 예약·헤드리스 실행·sync 오류 무시/백업 폴더·GCS 실측 후속 | 2026-11-02 | 태스크 4/4(취소 4) — Windows 작업 스케줄러 예약·헤드리스 실행, 백업 폴더 sync, 빈 폴더 불가 대상 안내, Google Drive 수용 테스트(T-04 대체). unit 1198·통합 71(+19 skip)·E2E 14·Drive 수용 14/14 통과 |
+| INT-004 | 작은 파일이 많은 실행에서도 믿을 수 있는 남은 시간 표시 | 2026-12-28 | T-01~T-03 완료(구현·검증 2026-11-03) — 파일 수·바이트 누적 평균 중 긴 쪽으로 남은 시간 계산(부분 전송분 반영·30초 평활), 안정 전 "계산 중" 표시, 명령 인자·게이트 무변경. unit 71파일 1,218·통합 71(+19 skip)·E2E 14(콘솔 오류 0)·build:win 통과, 당시 정합성 게이트 기록 없음 |
 | INT-005 | rclone이 외부에서 강제 종료됐을 때 이해할 수 있는 실패 안내 | 2026-11-03 | T-01~T-03 — 방식별 종료 코드 실측(Stop-Process/.NET=-1, taskkill=1, CIM Terminate=0, Ctrl+C=1+Signal), int32 표기·RCLONE_KILLED/CRASHED 분류·화면/이력/알림 문구. unit 1,312·통합 77(+19 skip)·E2E 15·build:win·drive-app 112 통과 |
 | INT-006 | 앱에서 rclone remote 추가·수정·삭제·재인증 | 2026-11-03 | T-01~T-06 완료 — providers 동적 폼·rcd 본문 비밀 값·OAuth 질문/취소/재인증·redacted 수정·참조 확인 삭제·REMOTE_NOT_FOUND, unit 76파일 1,274·통합 75(+19 skip)·E2E 15·build:win 통과(OAuth 실제 로그인 수동 확인 남음) |
 | INT-007 | 제외 패턴을 --filter-from 파일로 전달해 명령줄 전용 패턴 제한과 뒤 공백 버그 해소 | 2026-11-03 | T-01~T-05 완료 — 모든 패턴을 `- <패턴>` 필터 파일 하나로 전달(끝 공백 `[c]`·`snapshotHash` v2), 인자 전용 예산·`isFileSafePattern` 제거, 1.65.0/1.75.1 동작 확인. unit 1,289·통합 77(+19 skip)·E2E 15·build:win 통과 |
@@ -39,6 +38,7 @@
 | INT-20261225-220516 | 비교 결과 유효 시간 기준 명확화 및 설정 접근성 개선 | 2026-12-26 | T-01~T-04 완료 — `compareMaxAgeMinutes` 기본값 30분 상향·폴백 `?? 10` 3곳 제거(기존 저장값 하위 호환 유지), `isCompareAgeExpired` 분리·완료 시점 문구 일관화, 만료 배너 `[설정 열기]`→`#settings-safety-compareMaxAgeMinutes` 포커스 및 단위 7파일·E2E `compare-ttl.spec.ts` 추가. format:check 404파일·check 89파일 1,520·test:int 79(+19 skip)·test:e2e 29/29(콘솔 오류 0)·build:win 0.1.91 통과, 정합성 1-pass PASS(23/23·13/13) |
 | INT-20261225-220517 | 상단 막대 자동 실행 기록 모아보기 및 rclone 로그 열람 | 2026-12-26 | T-01~T-06 완료 — 자동 실행 `noop` 요약 이력(`logFile: null`)·`history:list` `triggers` 필터(상수 SQL, 스키마 버전 유지), 상단 `자동 기록` 단추·`AutoHistoryModal`(필터 4종, 중첩 상세·로그)·격리 스토어 `auto-history-store`, 상세 모달 가로 넘침·이중 스크롤과 목록 열 잘림 해소. check 90파일 1,535·format:check 409파일·test:int 80(+19 skip, 화면 수정 전)·test:e2e 30(콘솔 오류 0)·build:win 0.1.92 통과, 정합성 1차 FAIL(문서 2건) 수정 후 재판정 PASS_WITH_NOTES |
 | INT-20261225-220518 | sync 시 대상 폴더의 삭제 대상 파일·폴더 잔류 해소 | 2026-12-26 | T-01~T-07 완료 — `파일만` sync도 대상 전용 폴더를 계획·확인·사전 확인·자동 게이트에 포함, 새 작업 기본 범위 `all`(저장된 작업 유지), 지우지 못한 폴더를 실행 뒤 `lsjson` 대조로 찾아 `success` 유지 + `dir_not_empty` 경고, copy 작업 "복사" 라벨. check 91파일 1,575·format:check 411파일·test:int 84(+19 skip)·test:e2e 32·build:win 0.1.93 통과, Tier 3 2-pass FAIL(문서 불일치·로그 부재) 수정 후 최종 PASS_WITH_NOTES |
+| INT-20261228-124122 | 파일 내용 비교 화면을 좌우 독립 패널과 본문 글자 강조로 개선 | 2026-12-28 | T-01~T-04 완료 — 좌우 50:50 패널·공유 가로 스크롤, 본문 글자 강조(공백 차이는 밑줄), 쪽별 전체 경로·비교 시점 수정 시각 머리글, 하단 상태 표시줄. main·IPC·의존성 변경 0. check 91파일 1,591·format:check 411파일·test:e2e 34(콘솔 오류 0)·build:win 통과(test:int 생략), 커밋 버전 0.1.95, 정합성 1-pass PASS_WITH_NOTES |
 
 ## Cancelled (취소)
 | ID | 제목 | 취소 사유 | 취소일 |

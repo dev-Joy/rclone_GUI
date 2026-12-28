@@ -1,6 +1,6 @@
 # Spec: 작은 파일이 많은 실행에서도 믿을 수 있는 남은 시간 표시
 
-- Intent: [INT-004](intent.md) | Status: active | 작성일: 2026-11-03
+- Intent: [INT-004](intent.md) | Status: done | 작성일: 2026-11-03
 
 > 결정 근거는 intent의 D-01~D-03이다. 이 문서는 그 결정을 코드 위치·인터페이스·수용 기준으로 상세화한다.
 
