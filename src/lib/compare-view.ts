@@ -24,7 +24,7 @@ export type typCompareTone = "neutral" | "accent" | "success" | "warning" | "dan
 /** 상태 칩. 파일 목록 위 칩 5개의 키이자 itfDiffEntry.status 값과 같다 */
 export type typCompareChip = "onlySource" | "modified" | "onlyDest" | "typeConflict" | "equal";
 
-/** 칩 색. 끈 칩은 중립, 켠 칩만 이 색으로 보인다(rcloud 칩 문법) */
+/** 칩 종류(data-tone). 칩 아이콘 색은 statusTone을 쓴다 */
 export type typCompareChipTone = "add" | "change" | "delete" | "danger" | "same";
 
 export type typCompareSortKey = "path" | "status" | "srcSize" | "srcTime" | "dstSize" | "dstTime";
@@ -196,7 +196,7 @@ export interface itfCompareChipCount {
 
 /**
  * 칩 5개와 개수. 라벨은 rcloud와 같다: 추가·변경·삭제(sync)·대상만(copy)·오류·같음.
- * 색은 상태 계열(추가 성공·변경 경고·삭제/오류 위험·같음 중립)이고, 끈 칩은 화면에서 중립으로 그린다.
+ * tone은 칩 종류이고, 아이콘 색은 statusTone을 쓴다. 끈 칩의 아이콘은 화면에서 흐린 색으로 그린다.
  */
 export function compareChips(s: itfCompareSummary, mode: typRunMode): itfCompareChipCount[] {
     return [

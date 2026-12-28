@@ -3,7 +3,7 @@
 - 생성일시: 2026-12-28 21:28:15
 - 감지된 환경: React / TypeScript
 - 스캔 대상 디렉터리: `src/components`, `src/lib`, `src/main/lib`, `src/main/services`, `src/shared`, `src/shared/schemas`, `src/shared/types`
-- 총 인덱싱 자산: 540 건
+- 총 인덱싱 자산: 547 건
 
 > 이 카탈로그는 AI 에이전트와 개발자가 기존 공통 자산을 재사용하고 중복 구현을 방지하기 위한 인덱스입니다.
 > 신규 컴포넌트/함수/훅 작성 전 반드시 아래 목록을 대조하고 적극 재사용하십시오.
@@ -19,8 +19,10 @@
 | `ZBCCheckbox` | [`src/components/ZBCCheckbox.tsx`](../../src/components/ZBCCheckbox.tsx) | ZBCCheckbox(props: itfZBCCheckboxProps) - UI 컴포넌트 |
 | `ZBCDot` | [`src/components/ZBCDot.tsx`](../../src/components/ZBCDot.tsx) | ZBCDot(props: itfZBCDotProps) - UI 컴포넌트 |
 | `ZBCField` | [`src/components/ZBCField.tsx`](../../src/components/ZBCField.tsx) | ZBCField(props: itfZBCFieldProps) - UI 컴포넌트 |
+| `ZBCIcon` | [`src/components/ZBCIcon.tsx`](../../src/components/ZBCIcon.tsx) | ZBCIcon(props: itfZBCIconProps) - 내장 선 아이콘(16px SVG). 색은 글자색을 따르고 aria-hidden이다 |
 | `ZBCInput` | [`src/components/ZBCInput.tsx`](../../src/components/ZBCInput.tsx) | ZBCInput(props: itfZBCInputProps) - UI 컴포넌트 |
 | `ZBCModal` | [`src/components/ZBCModal.tsx`](../../src/components/ZBCModal.tsx) | ZBCModal(props: itfZBCModalProps) - UI 컴포넌트 |
+| `ZBCNotice` | [`src/components/ZBCNotice.tsx`](../../src/components/ZBCNotice.tsx) | ZBCNotice(props: itfZBCNoticeProps) - 화면 안 알림(안내·성공·경고·오류). 아이콘과 글자로 알리고 오류·삭제 경고만 연한 배경을 쓴다 |
 | `ZBCSelect` | [`src/components/ZBCSelect.tsx`](../../src/components/ZBCSelect.tsx) | ZBCSelect(props: itfZBCSelectProps) - UI 컴포넌트 |
 | `ZBCTabs` | [`src/components/ZBCTabs.tsx`](../../src/components/ZBCTabs.tsx) | ZBCTabs<T extends string>(props: itfZBCTabsProps<T>) - UI 컴포넌트 |
 | `ZBCTextarea` | [`src/components/ZBCTextarea.tsx`](../../src/components/ZBCTextarea.tsx) | ZBCTextarea(props: itfZBCTextareaProps) - UI 컴포넌트 |
@@ -47,13 +49,14 @@
 | `buildTreeRows` | [`src/lib/compare-tree.ts`](../../src/lib/compare-tree.ts) | buildTreeRows(...) - rows(필터·정렬된 entries 인덱스)를 폴더 트리로 접고, expanded 폴더의 하위만 펼쳐 1차원 행 목록으로 만든다. 폴더 자체 행은 항상 포함한다(접힘이면 하위만 감춘다). |
 | `collectFolderPaths` | [`src/lib/compare-tree.ts`](../../src/lib/compare-tree.ts) | collectFolderPaths(...) - rows가 가리키는 모든 폴더 경로(접힘과 무관, 상위 → 하위 순이 아니라 나온 순서). 모두 펼치기와 "폴더가 있는지" 판단에 쓴다. |
 | `canStartCompare` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | canStartCompare(...) - 비교 버튼 가능 여부와 이유. 저장 안 됨 → 미저장 변경 → 경로 오류(드라이브 상대 포함) → 진행 중 |
-| `compareChips` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | compareChips(s: itfCompareSummary, mode: typRunMode) - 칩 5개와 개수. 라벨은 rcloud와 같다: 추가·변경·삭제(sync)·대상만(copy)·오류·같음. 색은 상태 계열(추가 성공·변경 경고·삭제/오류 위험·같음 중립)이고, 끈 칩은 화면에서 중립으로 그린다. |
+| `compareChips` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | compareChips(s: itfCompareSummary, mode: typRunMode) - 칩 5개와 개수. 라벨은 rcloud와 같다: 추가·변경·삭제(sync)·대상만(copy)·오류·같음. tone은 칩 종류이고, 아이콘 색은 statusTone을 쓴다. 끈 칩의 아이콘은 화면에서 흐린 색으로 그린다. |
 | `compareStaleReason` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | compareStaleReason(...) - 화면 배너용. 작업 rev가 바뀌었으면 "작업 설정이 바뀌었습니다. 다시 비교하세요.", 비교 완료 후 유효 시간이 넘었으면 "비교 완료 후 N분이 지났습니다(유효 시간 M분). 실행 전 다시 비교하세요.", |
 | `dirSummaryText` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | dirSummaryText(...) - 전체 범위·sync의 폴더 변화 한 줄. 예: "빈 폴더 3개 생성, 폴더 2개 삭제", copy: "빈 폴더 3개 생성, 대상에만 있는 폴더 2개(유지)". 둘 다 0이면 null. |
 | `emptyDirsUnsupportedText` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | emptyDirsUnsupportedText(...) - 빈 폴더를 만들 수 없는 대상의 폴더 생성 안내(INT-003 FR-31). false이고 createDirs > 0일 때만, 아니면 null |
 | `isCompareAgeExpired` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | isCompareAgeExpired(...) - 비교 결과가 작업 설정 변경이 아닌 '유효 시간(compareMaxAgeMinutes) 초과'만으로 만료됐는지 판별한다. 작업 rev가 바뀌었거나 비교 결과·작업이 없으면 false. |
 | `reasonText` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | reasonText(reasons: readonly typModifiedReason[]) - 변경 사유 문구. 예: ["size", "mtime"] → "크기, 수정시간" |
 | `selectRowIndexes` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | selectRowIndexes(...) - 칩 필터·검색(부분 일치, 대소문자 무시·NFC)·정렬 결과를 entries 인덱스 배열로 돌려준다(객체 복사 없음). entries는 경로 키 오름차순이므로 보조 키(경로 오름차순)는 인덱스 순서로 대신한다. |
+| `statusIcon` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | statusIcon(status: typCompareStatus, mode: typRunMode) - 상태를 나타내는 아이콘 이름(ZBCIcon). copy의 onlyDest는 그대로 남으므로 삭제가 아니라 같음 모양이다 |
 | `statusLabel` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | statusLabel(status: typCompareStatus, mode: typRunMode) - 상태 라벨. onlyDest: copy "대상만(유지)", sync "대상만(삭제 예정)" |
 | `statusTone` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | statusTone(status: typCompareStatus, mode: typRunMode) - 공통 함수/유틸리티 |
 | `excludeChangeConfirmText` | [`src/lib/exclude-view.ts`](../../src/lib/exclude-view.ts) | excludeChangeConfirmText(kind: typExcludeChangeKind, userCount: number) - 확인 버튼 문구(일어날 일). 예: "패턴 지우고 작업 3개의 비교 결과 버리기" |
@@ -105,7 +108,7 @@
 | `runBarText` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | runBarText(i: itfRunBarInput) - 하단 실행 막대 문장. 비교 결과 있음 → headline = realRunConfirmText(" (총 …)" 없이), |
 | `runPanelShown` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | runPanelShown(...) - 오른쪽(탭 본문)에 실행 진행·결과를 보여야 하는지. 우선순위: 이 작업 실제 실행 진행 중 → true / 이 작업 비교 진행 중 → false / |
 | `syncButtonText` | [`src/lib/job-steps.ts`](../../src/lib/job-steps.ts) | syncButtonText(i: itfRunBarInput & { realReady: boolean }) - toolbar의 실행 단추(#job-sync) 문구와 비활성 여부. 비교 결과 없음 → "동기화 — 먼저 [비교]를 누르세요"(꺼짐). |
-| `openLogsFolder` | [`src/lib/open-logs-folder.ts`](../../src/lib/open-logs-folder.ts) | openLogsFolder() - 공통 함수/유틸리티 |
+| `openLogsFolder` | [`src/lib/open-logs-folder.ts`](../../src/lib/open-logs-folder.ts) | openLogsFolder() - "로그 폴더 열기" 공용 동작. 실패하면 오류 토스트를 띄운다 |
 | `pathKindBadge` | [`src/lib/path-display.ts`](../../src/lib/path-display.ts) | pathKindBadge(raw: string) - 입력 원문의 배지. 빈 값은 null, 형식 오류는 { text: "형식 오류", kind: null } |
 | `shortenPath` | [`src/lib/path-display.ts`](../../src/lib/path-display.ts) | shortenPath(path: string, max = 36) - 긴 경로를 가운데를 "…"로 줄여 앞뒤를 남긴다(작업 목록 표시용). max 이하면 그대로. 앞 ceil((max-1)/2)자, 뒤 floor((max-1)/2)자를 남긴다. |
 | `browserChild` | [`src/lib/remote-browser.ts`](../../src/lib/remote-browser.ts) | browserChild(...) - 현재 경로 아래 폴더 이름 하나를 덧붙인 경로. 이름이 안전하지 않거나 기준 밖이면 null |
@@ -113,7 +116,7 @@
 | `isBrowserRoot` | [`src/lib/remote-browser.ts`](../../src/lib/remote-browser.ts) | isBrowserRoot(path: string) - remote 루트("name:")인지. 루트는 작업 경로로 고를 수 없다 |
 | `visibleDirEntries` | [`src/lib/remote-browser.ts`](../../src/lib/remote-browser.ts) | visibleDirEntries(entries: readonly itfDirEntry[], shown: number) - 더 보기: 앞에서 shown개만 |
 | `danglingRefFor` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | danglingRefFor(...) - 새 이름을 대소문자까지 똑같이 가리키는 끊긴 참조. 없으면 null |
-| `isFinalRenameError` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | isFinalRenameError(code: typErrorCode) - 공통 함수/유틸리티 |
+| `isFinalRenameError` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | isFinalRenameError(code: typErrorCode) - 이름 변경 창에서 다시 시도하지 못하게 할 실패인지 |
 | `renameCountText` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | renameCountText(jobs: number, bookmarks: number) - 작업·북마크 수 문구. 예: "작업 2개·북마크 1개". 둘 다 0이면 null |
 | `renameNameIssue` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | renameNameIssue(...) - 입력란에 보일 이유. 아직 입력하지 않았으면 null(옛 이름이 숫자뿐이면 바로 이유를 보인다) |
 | `toRenameInput` | [`src/lib/remote-rename-view.ts`](../../src/lib/remote-rename-view.ts) | toRenameInput(...) - 화면이 보여 준 목록 그대로 main에 보낼 입력을 만든다 |
@@ -317,8 +320,12 @@
 | `itfZBCDotProps` | [`src/components/ZBCDot.tsx`](../../src/components/ZBCDot.tsx) | interface itfZBCDotProps - 인터페이스 정의 |
 | `typZBCDotTone` | [`src/components/ZBCDot.tsx`](../../src/components/ZBCDot.tsx) | type typZBCDotTone - ========== Props & Types ========== |
 | `itfZBCFieldProps` | [`src/components/ZBCField.tsx`](../../src/components/ZBCField.tsx) | interface itfZBCFieldProps - ========== Props & Types ========== |
+| `itfZBCIconProps` | [`src/components/ZBCIcon.tsx`](../../src/components/ZBCIcon.tsx) | interface itfZBCIconProps - 인터페이스 정의 |
+| `typZBCIconName` | [`src/components/ZBCIcon.tsx`](../../src/components/ZBCIcon.tsx) | type typZBCIconName - 아이콘 이름 17종 |
 | `itfZBCInputProps` | [`src/components/ZBCInput.tsx`](../../src/components/ZBCInput.tsx) | interface itfZBCInputProps - ========== Props & Types ========== |
 | `itfZBCModalProps` | [`src/components/ZBCModal.tsx`](../../src/components/ZBCModal.tsx) | interface itfZBCModalProps - ========== Props & Types ========== |
+| `itfZBCNoticeProps` | [`src/components/ZBCNotice.tsx`](../../src/components/ZBCNotice.tsx) | interface itfZBCNoticeProps - 인터페이스 정의 |
+| `typZBCNoticeTone` | [`src/components/ZBCNotice.tsx`](../../src/components/ZBCNotice.tsx) | type typZBCNoticeTone - 알림 단계(info·success·warning·danger) |
 | `itfZBCSelectOption` | [`src/components/ZBCSelect.tsx`](../../src/components/ZBCSelect.tsx) | interface itfZBCSelectOption - ========== Props & Types ========== |
 | `itfZBCSelectProps` | [`src/components/ZBCSelect.tsx`](../../src/components/ZBCSelect.tsx) | interface itfZBCSelectProps - 인터페이스 정의 |
 | `itfZBCTab` | [`src/components/ZBCTabs.tsx`](../../src/components/ZBCTabs.tsx) | interface itfZBCTab - ========== Props & Types ========== |
@@ -332,7 +339,7 @@
 | `itfCompareChipCount` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | interface itfCompareChipCount - 인터페이스 정의 |
 | `itfCompareViewState` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | interface itfCompareViewState - 인터페이스 정의 |
 | `typCompareChip` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | type typCompareChip - 상태 칩. 파일 목록 위 칩 5개의 키이자 itfDiffEntry.status 값과 같다 |
-| `typCompareChipTone` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | type typCompareChipTone - 칩 색. 끈 칩은 중립, 켠 칩만 이 색으로 보인다(rcloud 칩 문법) |
+| `typCompareChipTone` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | type typCompareChipTone - 칩 종류(data-tone). 칩 아이콘 색은 statusTone을 쓴다 |
 | `typCompareLayout` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | type typCompareLayout - 목록 모양. flat은 지금까지의 평면 표, tree는 폴더로 접고 펴는 표다 |
 | `typCompareSortKey` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | type typCompareSortKey - 타입 별칭 정의 |
 | `typCompareTone` | [`src/lib/compare-view.ts`](../../src/lib/compare-view.ts) | type typCompareTone - ZBCBadge의 tone과 같은 값 (컴포넌트 파일을 node 환경에 끌어오지 않으려고 따로 둔다) |

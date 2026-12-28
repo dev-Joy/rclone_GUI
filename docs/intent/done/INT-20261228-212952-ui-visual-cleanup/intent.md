@@ -1,10 +1,10 @@
 ---
 id: INT-20261228-212952
 title: AI 특유의 장식 제거와 UI/UX 사용성 개선
-status: active
+status: done
 priority: P2
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 updated_at: 2026-12-28T21:29:52+09:00
 ---
 
@@ -98,7 +98,12 @@ updated_at: 2026-12-28T21:29:52+09:00
 - 없음
 
 ## 작업 (Tasks)
-- [ ] T-01 [P2] 공용 부품 — plan Phase 1 (R2, R4, R6)
-- [ ] T-02 [P2] 색 띠 제거·알림 통일 — plan Phase 2 (R1, R2, R9) (depends: T-01)
-- [ ] T-03 [P2] 작업 화면 정리 — plan Phase 3 (R3~R8) (depends: T-02)
-- [ ] T-04 [P2] 문서·전체 검증 — plan Phase 4 (완료 기준) (depends: T-03)
+- [x] T-01 [P2] 공용 부품 — plan Phase 1 (R2, R4, R6) (2026-12-28)
+- [x] T-02 [P2] 색 띠 제거·알림 통일 — plan Phase 2 (R1, R2, R9) (depends: T-01) (2026-12-29)
+- [x] T-03 [P2] 작업 화면 정리 — plan Phase 3 (R3~R8) (depends: T-02) (2026-12-29)
+- [x] T-04 [P2] 문서·전체 검증 — plan Phase 4 (완료 기준) (depends: T-03) (2026-12-29)
+
+## 결과
+- 완료일: 2026-12-29. 왼쪽 색 띠를 모두 없애고 알림을 아이콘+글자 부품으로 통일했으며, 작업 화면의 버튼·상태 표시·글자 위계를 정리했다.
+- 단위 1,837·E2E 37·drive-app 115 통과, 정합성 2-pass 최종 PASS_WITH_NOTES(차단 0건). 비차단 후속 과제는 남겼다.
+- 상세: [result.md](result.md)

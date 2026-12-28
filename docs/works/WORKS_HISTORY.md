@@ -260,6 +260,8 @@
 - (2026-11-17) 확인 모달(dialog 안 dialog)을 닫으면 close 이벤트가 조부모까지 버블링해 부모 모달까지 닫힘 → `ZBCModal`이 `e.target === e.currentTarget`일 때만 onClose를 부르도록 수정 [TASK_033 해결]
 - (2026-11-17) `drive-app` 확인 도구의 어서션이 Phase 1~3 UI 변경(그룹 머리글·트리/평면 토글·파일 줄 메뉴)을 따라가지 못해 실패 → 어서션을 새 화면 구조에 맞춘 뒤 113건 통과 [TASK_033 해결]
 - (2026-12-28) `drive-app` 확인 도구가 5건 실패(exit 1). 변경 전 HEAD(9646203)에서도 같은 5건이 실패하는 기존 문제 — 복제가 편집 모달 저장 방식으로 바뀐 것(1b6420d)과 copy 단추 문구가 "복사: "로 바뀐 것(e1fe564)을 스크립트가 따라가지 못함 → 스크립트를 현재 동작에 맞춘 뒤 115건 통과 [TASK_044 해결, TASK_043에서 확인]
+- (2026-12-29) `check` 1회에서 `config-rename-session.test.ts`의 `1.65.0 형식, 조각 undefined (AC-5)`가 `timedOut`으로 실패. 코드 변경 없이 다시 돌린 2회는 통과했고 `src/main` 변경은 없다. 원인은 확인하지 못함 [미해결, TASK_048에서 확인]
+- (2026-12-29) 닫기 `×`를 아이콘으로 바꾼 뒤 `drive-app`이 글자로 닫기 단추를 찾지 못해 1건 실패 → `aria-label="닫기"`로 찾게 3곳을 고친 뒤 115건 통과 [TASK_048 해결]
 
 [TASK_024] : (2026-11-03) INT-004 작은 파일이 많은 실행에서도 믿을 수 있는 남은 시간 표시 (관련 Intent: INT-004, T-01~T-03)
 - fixture(T-01): 2026-11-03 중단 실행 로그 2,302초·667/1,815에서 stats만 남기고 `msg`·`transferring[].name`·`srcFs`/`dstFs`를 가려 `drive-small-files-progress-partial.stderr.txt`(486줄). 테스트 remote에 작은 파일 200개 + 30MB 1개를 copy해 492.9초·201/201·오류 0으로 끝낸 로그를 같은 방식으로 가리고 30초 뒤 5초 간격으로 줄여 `drive-small-files-progress.stderr.txt`(124줄). 두 파일 모두 remote 이름·사용자 경로·원래 파일 이름 0건 확인
@@ -445,3 +447,17 @@
 - 허용한 차이 2건: `jobsChanged`·`groupsChanged` 전송에 창 파괴 검사를 더했다. UI로는 만들 수 없는 `excludes: undefined` IPC 입력의 오류 코드가 VALIDATION에서 INTERNAL로 바뀐다(거부는 동일).
 - 검증(Windows): 단위 95파일 1,809·typecheck·lint·`format:check`·`test:int` 91 pass/19 skip·`test:e2e` 35(콘솔 오류 0)·electron-builder 통과. `smoke:installer`는 실행하지 않음.
 - 게이트: 필수(하드) / 근거: ① Tier 3, ④ 보안·자격증명 / 방식: 2-pass / 미검증: 해당 없음 — PASS_WITH_NOTES(차단 0건).
+
+[TASK_048] : (2026-12-29) [INT-20261228-212952 왼쪽 색 띠 제거와 화면 모양·버튼 위계 정리] (관련 Intent: INT-20261228-212952)
+- 공용 부품: `ZBCIcon`(내장 SVG 17종)과 `ZBCNotice`(info·success·warning·danger)를 만들고 `ItemMenu`에 구분선·위험 항목을 더했다. 의존성 추가는 없다.
+- 알림: `src` CSS의 왼쪽 색 띠를 모두 없애고 알림을 `ZBCNotice`로 바꿨다. 오류와 삭제 경고만 연한 배경을 쓴다. 색 띠가 다시 들어오면 `css-accent-strip.test.ts`가 실패한다.
+- 작업 헤더: `편집`과 더 보기만 남기고 복제·작업 삭제를 메뉴로 옮겼다. 삭제 확인 창은 그대로다.
+- 실행 결과: 시작 실패와 실패·차단 결과에 `다시 비교`(`#run-recompare`)를 하나 둔다. 상단 비교 단추와 같은 조건·동작이다. `recompareDrift`는 안내 창을 닫은 뒤 동작하지 않아 쓰지 않았다.
+- 비교 목록: 칩과 상태를 아이콘+글자로 바꾸고(`statusIcon`) `보기` 선택을 없앴다. 행 높이 30px는 그대로다.
+- 글자: 작업 제목 18px, 작업 목록의 경로·하위 문구 12px. 동기화/복사 표시는 시안과 달리 이름 줄 오른쪽에 뒀다(하위 문구 앞에 두면 최근 실행 시각이 잘림).
+- 함께 고침: 탭 줄 오른쪽에 생기던 불필요한 세로 스크롤 막대.
+- 테스트: E2E `job-menu.spec.ts` 추가(메뉴 구성·초점 복귀·다시 비교), `drive-app`을 메뉴 방식으로 수정. `src/main`·`src/preload`·`src/shared` 변경 0.
+- 검증(Windows, Phase 3 시점): `check` 98파일 1,837·`format:check` 431파일·`test:e2e` 37(콘솔 오류 0)·`drive-app` 115건 통과. 라이트·다크 화면은 임시 데이터로 캡처해 주요 화면을 눈으로 확인했다.
+- 전체 검증(Windows): 단위 98파일 1,837·`format:check` 431파일·`test:e2e` 37(건너뜀 0, 콘솔 오류 0)·`drive-app` 115건·`build:win` 0.1.110 통과. `test:int`는 main·파서·빌더 변경이 없어 생략했다.
+- 알려진 점: 설정 창에 세로 스크롤 막대가 두 개 겹쳐 보인다. 범위 밖이라 고치지 않았다.
+- 완료: 정합성 2-pass는 1·2차 모두 `MVP_SPEC.md` 미갱신 1건으로 FAIL → 수정 1회 뒤 PASS_WITH_NOTES(차단 0건). 사용자 승인에 따라 INT-20261228-212952를 done으로 옮기고 `result.md`를 작성했다(2026-12-29).

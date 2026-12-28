@@ -3,8 +3,8 @@
 - 프로젝트: `/mnt/d/dev-Joy/rcloneGUI` (Windows `D:\dev-Joy\rcloneGUI`)
 - 연결 Intent: `docs/intent/done/INT-001-rclone-sync-gui/intent.md`, `docs/intent/done/INT-002-scheduler-sqlite-ux/intent.md`, `docs/intent/done/INT-003-os-schedule-backup-gcs-followup/intent.md`, `docs/intent/done/INT-004-file-aware-eta/intent.md`, `docs/intent/done/INT-006-in-app-remote-config/intent.md`, `docs/intent/done/INT-008-rcloud-ui-parity/intent.md`, `docs/intent/done/INT-009-compare-file-diff/intent.md`
 - 작성일: 2026-10-27
-- 최종 수정일: 2026-11-17 (INT-009 비교 결과 파일 내용 diff 반영)
-- 상태: **설계 확정안 — Phase 0~8 구현 완료 (2026-10-29), INT-002 Phase 1~6 반영 (2026-11-02), INT-003 Phase 2~4 반영 (2026-11-02), INT-004 반영 (2026-11-03), INT-006 반영 (2026-11-03), INT-008 Phase 1~3 반영 (2026-11-17), INT-009 반영 (2026-11-17), 아래 "구현 반영" 참고**
+- 최종 수정일: 2026-12-29 (INT-20261228-212952 화면 모양·버튼 위계 정리 반영)
+- 상태: **설계 확정안 — Phase 0~8 구현 완료 (2026-10-29), INT-002 Phase 1~6 반영 (2026-11-02), INT-003 Phase 2~4 반영 (2026-11-02), INT-004 반영 (2026-11-03), INT-006 반영 (2026-11-03), INT-008 Phase 1~3 반영 (2026-11-17), INT-009 반영 (2026-11-17), INT-20261228-212952 반영 (2026-12-29), 아래 "구현 반영" 참고**
 - 대상 환경: Windows 11 x64, Node 24.20.0, npm 9.2.0, rclone 1.75.1
 - 관련 문서: `docs/specs/IMPLEMENTATION_PLAN.md`
 
@@ -37,7 +37,7 @@
 | system 채널 | 없음 | `system:openExternal` (https://rclone.org/ 만) |
 | Phase 4 파일 | `features/jobs/*`, `features/settings/*` | `pages/{AppLayout,TopBar,JobSidebar,JobWorkspace,JobEditor,PathField,RemotePicker,WslPathHelper,ExcludesEditor,JobOptionsFields,SettingsPage,DiscardChangesModal}.tsx`, 공용 `components/ZBC{Button,Field,Input,Textarea,Select,Checkbox,Badge,Modal,Tabs}`, `stores/{job-editor,ui}-store.ts`, `lib/{job-form,settings-form,form-utils,path-display,use-path-probe}.ts`, `shared/remote-name.ts`. `PathCheckPanel` 삭제(경로 필드·WSL 도우미로 이동) |
 | 작업 선택 (§13.2) | 재시작 시 첫 job | 메모리만. 재시작·선택 작업 삭제 시 **이름순(ko 정렬: 한글이 영문보다 먼저)** 첫/다음 작업. 화면 전환은 라우터 없이 `ui-store`(`tab`/`editor`/`settingsOpen`) |
-| 설정 모달 (§13.2) | 스케줄러 일시정지·트레이·로그인 시작·이력 비우기 포함 | 설정은 상단 `설정`·rclone 상태 알약으로 여는 모달(바깥 클릭으로 닫히지 않고, 저장 안 한 변경은 닫을 때 확인). 섹션은 rclone → remote 설정 → 리모트 북마크 → 제외 패턴 → 기본 옵션 → 안전 → 화면(테마) → 창·시작 → 로그·이력 → 앱 정보. 자동 실행 일시정지는 모달이 아니라 상단 막대·트레이에서 바꾸고, 로그인 시 시작은 설치본에서만 바꾼다 |
+| 설정 모달 (§13.2) | 스케줄러 일시정지·트레이·로그인 시작·이력 비우기 포함 | 설정은 상단 `설정`·rclone 상태 글자 버튼으로 여는 모달(바깥 클릭으로 닫히지 않고, 저장 안 한 변경은 닫을 때 확인). 섹션은 rclone → remote 설정 → 리모트 북마크 → 제외 패턴 → 기본 옵션 → 안전 → 화면(테마) → 창·시작 → 로그·이력 → 앱 정보. 자동 실행 일시정지는 모달이 아니라 상단 막대·트레이에서 바꾸고, 로그인 시 시작은 설치본에서만 바꾼다 |
 | 한 글자 remote | - | Windows rclone은 `x:경로`를 드라이브로 해석 → remote 목록에서 고를 수 없게 하고 편집기·rclone 설정에 경고. 입력란에 `x:폴더`를 직접 쓰면 **저장은 허용하고 경고만**(실제 X 드라이브일 수 있음). `parsePath`는 그대로 |
 | 화면 검증 문구 | zod 메시지 | 스키마 메시지는 그대로 두고 화면(`job-form`/`settings-form`)에서 한국어 문구로 바꿈. 비교·실행 버튼은 Phase 4에서 항상 비활성 |
 | 화면 스토어 테스트 | - | `tests/unit/renderer/*`는 web tsconfig로만 타입 검사(node에서 제외). DOM 무의존 lib 4개는 node tsconfig `include`에 명시 |
@@ -102,7 +102,7 @@ INT-002(`docs/intent/done/INT-002-scheduler-sqlite-ux/`)로 바뀐 항목이다.
 | 동기화 범위 (§8.1) | 파일만 | 작업 `scope`: `all`(새 작업 기본, 폴더 포함 목록, copy·sync·dry-run에 `--create-empty-src-dirs`) / `files`(copy는 `lsjson --files-only`, sync는 폴더도 읽어 대상에만 있는 폴더를 `deleteDirs`로 세고 `createDirs`는 0). `scope`가 없는 예전 저장 작업은 `files`로 읽는다(INT-20261225-220518). 비교 결과 `createDirs`·`deleteDirs`·`dirChanges`, 실행 입력 `confirmedDeleteDirs`, 계획 토큰 v3에 scope·폴더 수. `--max-delete`는 파일 삭제 수만(rclone이 폴더를 세지 않음), 폴더 삭제는 확인 수·사전 확인(`remove directory`·`deletedDirs`)으로 맞춤. 자동 실행의 삭제 조건은 파일+폴더 합산. 성공한 sync 뒤 지우려던 폴더가 대상에 남았는지 읽기 전용 `lsjson --dirs-only`로 확인하고, 남았으면 `success`를 유지한 채 `deleteDiagnostic`(`dir_not_empty`, `residualDirs`)으로 경고한다(INT-20261225-220518) |
 | 스케줄러 (§10) | 균등 interval | `autoSync.kind`: `interval`(분)·`daily`(HH:MM)·`weekly`(요일 마스크 + HH:MM), 로컬 시각·DST(`src/shared/schedule.ts`). 시작 즉시 `nextOccurrence`로 다음 예약 선기록, 끝나면 `nextAfterFinish`(daily·weekly 성공 시 1시간 안 정시 건너뜀). 놓친 예약은 시작·재개 60초 뒤 1회. 게이트·`startAuto`는 그대로 |
 | 종료·로그인 안내 | - | 트레이 `종료`에서만 다음 예약 경고(실행 중이면 기존 확인 창만), 자동 실행을 켤 때 로그인 시 시작이 꺼져 있으면 안내 |
-| 화면 (§13) | 비교·실행·이력 탭 | 상단 막대(브랜드·rclone 상태 알약·설정) + 왼쪽 250px 작업 목록 + 오른쪽 작업 화면. 작업 화면 = header(제목·mode·상태 배지, 편집·복제·삭제·⋯, 경로 줄) → toolbar(비교·동기화, copy 작업은 비교·복사) → 안내 줄 → 실행 배너(`#job-run-panel`, `JobActivityBar`의 `중지`) → 밑줄 탭(파일 목록·기록) → footer. 단계 막대·계획 패널·하단 실행 막대(`JobWorkView`·`JobStepBar`·`ComparePlanPanel`·`JobRunBar`)는 INT-008 Phase 1에서 제거. 편집·설정은 모달(`ui-store` `editor`·`settingsOpen`), 복제·삭제는 header 단추, ⋯ 메뉴는 미리보기 실행·비교/동기화(copy 작업은 복사) 명령 복사. 작업 목록에 원본→대상·예약·최근 실행·상태 문구(`ui.showJobStatusText`), 목록 `지금 실행`은 비교 → 확인 창(`use-run-flow`) |
+| 화면 (§13) | 비교·실행·이력 탭 | 상단 막대(브랜드·rclone 상태 글자 버튼·설정) + 왼쪽 250px 작업 목록 + 오른쪽 작업 화면. 작업 화면 = header(제목·mode 글자·상태 배지, 편집·⋯, 경로 줄) → toolbar(비교·동기화, copy 작업은 비교·복사) → 안내 줄 → 실행 배너(`#job-run-panel`, `JobActivityBar`의 `중지`) → 밑줄 탭(파일 목록·기록) → footer. 단계 막대·계획 패널·하단 실행 막대(`JobWorkView`·`JobStepBar`·`ComparePlanPanel`·`JobRunBar`)는 INT-008 Phase 1에서 제거. 편집·설정은 모달(`ui-store` `editor`·`settingsOpen`), ⋯ 메뉴는 복제·미리보기 실행·비교 명령 복사·동기화(copy 작업은 복사) 명령 복사·구분선·작업 삭제…(INT-20261228-212952). 작업 목록에 원본→대상·예약·최근 실행·상태 문구(`ui.showJobStatusText`), 목록 `지금 실행`은 비교 → 확인 창(`use-run-flow`) |
 | 이력 (§11.1) | `history.json` | SQLite `run_records` |
 | cron (§2.2) | Post-MVP | 매일·요일 예약은 구현, cron 표현은 계속 미지원 |
 | 패키징 (§17) | - | NSIS 설치본 하나, portable exe 없음(실행 파일 위치가 바뀌면 로그인 항목·예약 경로가 깨짐) |
@@ -1672,16 +1672,16 @@ export interface rcloneGUIApi {
 
 ```
 ┌────────────────────────────────────────────────────────────────────┐
-│ TopBar: rcloneGUI | rclone 상태 알약 | 다음 자동 실행 | 설정       │
+│ TopBar: rcloneGUI | rclone 상태 | 다음 자동 실행 | 설정            │
 ├───────────────┬────────────────────────────────────────────────────┤
-│ Job 목록 250px │ Job Header: 제목 | mode 배지 | 상태 배지          │
-│               │             편집 | 복제 | 삭제 | ⋯                 │
+│ Job 목록 250px │ Job Header: 제목 | mode 글자 | 상태 배지          │
+│               │             편집 | ⋯                               │
 │ ● Job A       │ 경로 줄: 원본 → 대상 (mono)                        │
 │   원본 → 대상 │ 툴바: 비교 | 동기화/복사(N개 복사·덮어씀·삭제)     │
 │   하위 문구   │ 안내 줄: 사전 확인·빈 폴더 불가·낡음               │
 │ ● Job B       │ 실행 배너(#job-run-panel): 진행률·남은 시간·중지   │
-│ ▾ 그룹 이름   │ 밑줄 탭: 파일 목록 | 기록                          │
-│   ● Job C     │  칩(추가·변경·삭제·오류·같음) | 보기 | 경로 검색   │
+│ v 그룹 이름   │ 밑줄 탭: 파일 목록 | 기록                          │
+│   ● Job C     │  칩(추가·변경·삭제·오류·같음) | 경로 검색          │
 │ + 새 작업     │  보기: 트리 | 평면 (트리면 모두 펼치기/접기)       │
 │ + 새 그룹     │  표: 항목|원본 크기|원본 수정 시각|할 일|          │
 │               │      대상 수정 시각|대상 크기                      │
@@ -1700,22 +1700,22 @@ export interface rcloneGUIApi {
 
 **Job 목록**
 - 왼쪽 250px 고정. 정렬은 이름 오름차순(ko). 선택 상태는 UI 메모리(재시작 시 첫 job).
-- 항목: 상태 점(`ZBCDot`)·이름·mode 배지·`원본 → 대상`·하위 문구(최근 실행·예약·상태 문구, `ui.showJobStatusText`로 숨김). remote 없음·OS 예약 미등록 배지는 하위 문구 줄에 둔다.
-- 선택 항목은 `inset 3px` accent 왼쪽 막대와 `--panel-2` 배경. 목록 하단에 `+ 새 작업`.
+- 항목: 상태 점(`ZBCDot`)·이름·mode 글자(`동기화`·`복사`, 이름 줄 오른쪽)·`원본 → 대상`·하위 문구(최근 실행·예약·상태 문구, `ui.showJobStatusText`로 숨김). remote 없음·OS 예약 미등록 배지는 하위 문구 줄에 둔다.
+- 선택 항목은 줄 전체 `--accent-weak` 배경. 목록 하단에 `+ 새 작업`.
 - 항목의 `지금 실행`은 비교 → 확인 창(삭제가 있는 동기화는 삭제 확인 창)을 거친다.
 - 그룹: 목록은 그룹 머리글(이름·속한 작업 수·접기/펼치기) 아래에 작업을 묶어 보여 주고, 그룹이 없는 작업은 `그룹 없음` 묶음에 둔다. 그룹이 하나도 없으면 머리글 없이 지금처럼 평평한 목록이다. 목록 하단 `+ 새 그룹`으로 만들고(이름 1~50자, 대소문자 무시 중복 금지), 머리글에서 이름을 바꾸거나 지운다. 그룹을 지워도 속한 작업은 `그룹 없음`으로 남고, 접힘 상태는 앱을 끄면 초기화된다. 그룹 지정은 작업 편집 모달의 `그룹` select로 하며 `jobs:setGroup`이 작업 rev를 올리지 않아 비교 결과가 그대로다.
 
 **작업 화면(header·toolbar·탭·footer)**
-- header: 제목·mode 배지·상태 배지(remote 없음·OS 예약 미등록)와 `편집`·`복제`·`삭제`·`⋯` 단추, 아래에 경로 줄(mono, accent 화살표). 저장 안 됨 상태는 header 배지가 아니라 작업 목록 항목(`새 작업(저장 안 됨)`)과 편집 모달에서 보인다.
+- header: 제목(18px)·mode 글자·상태 배지(remote 없음·OS 예약 미등록)와 `편집`·`⋯` 단추, 아래에 경로 줄(mono, accent 화살표). 저장 안 됨 상태는 header 배지가 아니라 작업 목록 항목(`새 작업(저장 안 됨)`)과 편집 모달에서 보인다.
 - toolbar: `비교`·`동기화`(copy 작업은 `복사`). `중지`는 실행 배너(AC-6)에 있다. 동기화 단추 문구는 `동기화: 대상에 N개 복사, N개 덮어씀, N개 삭제`이고, 비교 전에는 `동기화 — 먼저 [비교]를 누르세요`로 꺼진다. copy 작업은 같은 자리에 `복사: 대상에 N개 복사, N개 덮어씀`·`복사 — 먼저 [비교]를 누르세요`를 쓴다(DOM id는 `#job-sync` 그대로).
 - 안내 줄: `previewNotice`와 낡음·형식 충돌·빈 폴더 불가 안내를 toolbar 아래 한 줄씩 보인다.
 - 실행 배너(`#job-run-panel`): 비교·미리보기·실행이 진행 중일 때만 보이며 공통 중지(`JobActivityBar`)·진행률·남은 시간·`진행 글 보기`를 둔다.
-- ⋯ 메뉴: `미리보기 실행`·`비교 명령 복사`·`동기화 명령 복사`(copy 작업은 `복사 명령 복사`). 명령 복사는 표시·복사 전용이며 rclone을 실행하지 않는다.
+- ⋯ 메뉴(순서대로): `복제` · `미리보기 실행` · `비교 명령 복사` · `동기화 명령 복사`(copy 작업은 `복사 명령 복사`) · 구분선 · `작업 삭제…`. `작업 삭제…`는 위험 색 글자이고 확인 창을 거친다. 명령 복사는 표시·복사 전용이며 rclone을 실행하지 않는다.
 - footer: `비교 완료 MM-DD HH:mm:ss · 걸린 시간 · 비교 완료 후 N분 유효`와 계획 상태 문구(`이 비교 결과로 동기화할 수 있습니다`, copy 작업은 `복사할 수 있습니다`). 낡았으면 유효 시간 대신 다시 비교 안내를 보인다.
 - 단계 막대·계획 패널·하단 실행 막대(워크벤치)는 두지 않는다(INT-008 Phase 1에서 제거).
 
 **작업 편집(모달)**
-- `+ 새 작업`·`편집`·`복제`가 작업 편집 모달을 연다. 바깥 클릭으로 닫히지 않고, 저장 안 한 변경이 있으면 닫을 때 확인한다.
+- `+ 새 작업`·`편집`·⋯ 메뉴의 `복제`가 작업 편집 모달을 연다. 바깥 클릭으로 닫히지 않고, 저장 안 한 변경이 있으면 닫을 때 확인한다.
 - 필수: 이름/원본/대상/모드.
 - 그룹: `그룹 없음` 또는 저장된 그룹 중에서 고르는 select. 그룹만 바꿔 저장하면 작업 rev가 그대로라 비교 결과가 유지된다.
 - 경로 필드: 텍스트 입력 + 종류 배지 + 폴더 선택 + WSL 도우미 + remote 선택 + 테스트.
@@ -1727,14 +1727,14 @@ export interface rcloneGUIApi {
 - 저장 전 zod 검증, 필드별 오류. 저장 안 된 변경이 있으면 비교/실행 비활성 + 안내.
 
 **파일 목록 탭**
-- 상태 칩 5종(추가·변경·삭제/대상만·오류·같음)과 개수. 켠 칩의 행만 보이며 같음은 기본 꺼짐.
-- `보기: 상태별` select(대응 데이터가 있는 보기는 이것 하나), 경로 검색(부분일치·대소문자 무시·150ms 디바운스), 표시 개수.
+- 상태 칩 5종(추가·변경·삭제/대상만·오류·같음)은 아이콘+이름+개수로 보인다. 켠 칩의 행만 보이며 같음은 기본 꺼짐.
+- 경로 검색(부분일치·대소문자 무시·150ms 디바운스), 표시 개수.
 - `트리 | 평면` 토글(기본은 평면)과 트리일 때 `모두 펼치기`·`모두 접기`. 트리는 `/` 구분 경로로 폴더 행을 만들고 폴더마다 접기/펼치기와 하위 파일 수·변경 수를 보여 준다. 트리도 가상화(보이는 행만 그린다)이고, 필터·정렬·작업·결과가 바뀌면 다시 접힌다.
 - 파일 행을 우클릭하거나 Shift+F10을 누르면 `경로 복사` 메뉴가 열린다. 원본 기준 상대 경로를 클립보드에 넣고 Escape·바깥 클릭으로 닫힌다. 복사는 표시 전용이며 rclone을 실행하지 않는다.
-- 표 6열: 항목·원본 크기·원본 수정 시각·할 일(+사유)·대상 수정 시각·대상 크기. 고정 헤더, 30px 행, 가상화.
+- 표 6열: 항목·원본 크기·원본 수정 시각·할 일(아이콘+상태 색 글자, 사유)·대상 수정 시각·대상 크기. 고정 헤더, 30px 행, 가상화.
 - 정렬: 경로/상태/원본 크기/원본 수정 시각/대상 크기/대상 수정 시각.
 - copy 모드의 onlyDest는 `대상만`, sync 모드는 `삭제`로 표시. `.partial` 파일은 `취소로 남은 임시 파일`로 표시.
-- 실행 중에는 같은 탭에 진행·결과(`RunView real`)가 보인다.
+- 실행 중에는 같은 탭에 진행·결과(`RunView real`)가 보인다. 시작 실패와 실패·차단 결과에는 `다시 비교` 단추(`#run-recompare`)를 하나 두며, 상단 비교 단추와 조건·동작이 같다. 성공·부분·취소·미리보기에는 없다.
 
 **기록 탭**
 - 이 작업의 실행 이력, 최신순, 종류·결과 필터.
@@ -1742,7 +1742,7 @@ export interface rcloneGUIApi {
 - `로그 폴더 열기` 버튼.
 
 **설정(모달)**
-- 상단 `설정`·rclone 상태 알약으로 연다. 바깥 클릭으로 닫히지 않고, 저장 안 한 변경이 있으면 닫을 때 확인한다.
+- 상단 `설정`·rclone 상태 글자 버튼으로 연다. 상태에 문제가 있으면 버튼이 아이콘+위험 색 글자로 바뀐다. 바깥 클릭으로 닫히지 않고, 저장 안 한 변경이 있으면 닫을 때 확인한다.
 - 섹션 순서: rclone(감지 상태/버전/경로/config/remotes, 자동 감지, 수동 선택, 테스트) → remote 설정 → 리모트 북마크 → 제외 패턴 → 기본 옵션 → 안전 → 화면(테마) → 창·시작 → 로그·이력 → 앱 정보.
 - 자동 실행 일시정지는 모달이 아니라 상단 막대·트레이에서 바꾼다. 로그인 시 시작은 설치본에서만 바꾼다.
 
@@ -1773,7 +1773,8 @@ export interface rcloneGUIApi {
 - 본문 13px/1.5, mono `Consolas, "D2Coding", monospace`. 단추 `small`은 12px, 배지는 radius 4px·11px.
 - 알림(토스트)은 화면 위쪽 가운데 notice로 띄우고 오류는 위험 색을 쓴다. 설정·편집 모달은 바깥 클릭으로 닫히지 않는다.
 - 라이트/다크/시스템. 시스템은 `prefers-color-scheme`, 수동은 `data-theme`.
-- 상태는 색+텍스트+아이콘으로 표현(색만 의존 금지).
+- 상태는 색+텍스트+아이콘으로 표현(색만 의존 금지). 아이콘은 내장 SVG `ZBCIcon`을 쓴다.
+- 화면 안 알림은 `ZBCNotice`(info·success·warning·danger)로 통일한다. 아이콘+글자로 보이고 danger(오류·삭제 경고)만 연한 배경을 쓴다. 왼쪽 색 띠와 테두리는 쓰지 않는다.
 - 모달 focus trap, Esc 닫기(파괴 확인은 취소), aria-label, 키보드 탐색.
 - 최소 창 960x640, 기본 1280x860. 테이블은 좁을 때 수평 스크롤.
 

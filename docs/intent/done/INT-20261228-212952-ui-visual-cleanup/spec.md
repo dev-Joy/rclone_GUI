@@ -1,5 +1,5 @@
 # Spec: AI 특유의 장식 제거와 UI/UX 사용성 개선
-- Intent: [INT-20261228-212952](intent.md) | Status: active | 작성일: 2026-12-28
+- Intent: [INT-20261228-212952](intent.md) | Status: done | 작성일: 2026-12-28
 - Intent updated_at: 2026-12-28T21:29:52+09:00
 
 ## 1. 개요
