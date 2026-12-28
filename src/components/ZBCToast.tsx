@@ -10,6 +10,7 @@
 import { type FocusEvent, useEffect, useRef } from "react";
 
 // ========== Internal imports ==========
+import ZBCIcon from "./ZBCIcon";
 import {
     createToastTimerController,
     type itfToast,
@@ -129,7 +130,7 @@ export default function ZBCToast(props: itfZBCToastProps) {
                         aria-label="알림 닫기"
                         onClick={h_Dismiss(t.id)}
                     >
-                        ×
+                        <ZBCIcon name="close" />
                     </button>
                 </div>
             ))}

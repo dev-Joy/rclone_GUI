@@ -17,7 +17,8 @@ import {
 
 // ========== Internal imports ==========
 import ZBCBadge from "@/components/ZBCBadge";
-import { reasonText, statusLabel, statusTone } from "@/lib/compare-view";
+import ZBCIcon from "@/components/ZBCIcon";
+import { reasonText, statusIcon, statusLabel, statusTone } from "@/lib/compare-view";
 import { formatBytes, formatModTime } from "@/shared/format";
 import { isRclonePartial, PARTIAL_BADGE_TEXT, PARTIAL_BADGE_TITLE } from "@/shared/partial-files";
 import type { typRunMode } from "@/shared/schemas/common";
@@ -128,9 +129,10 @@ export const CompareRow = memo(function CompareRow(iProps: itfCompareRowProps) {
             <td className={styles.num}>{f_Size(entry.source)}</td>
             <td className={styles.time}>{f_Time(entry.source)}</td>
             <td>
-                <ZBCBadge tone={statusTone(entry.status, mode)}>
+                <span className={styles.status} data-tone={statusTone(entry.status, mode)}>
+                    <ZBCIcon name={statusIcon(entry.status, mode)} />
                     {statusLabel(entry.status, mode)}
-                </ZBCBadge>
+                </span>
                 {reasons && <span className={styles.reason}>{reasons}</span>}
             </td>
             <td className={styles.time}>{f_Time(entry.dest)}</td>

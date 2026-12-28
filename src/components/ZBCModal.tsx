@@ -17,6 +17,9 @@ import {
     type SyntheticEvent,
 } from "react";
 
+// ========== Internal imports ==========
+import ZBCIcon from "./ZBCIcon";
+
 // ========== Props & Types ==========
 export interface itfZBCModalProps {
     open: boolean;
@@ -120,7 +123,7 @@ export default function ZBCModal(props: itfZBCModalProps) {
                             aria-label="닫기"
                             onClick={onClose}
                         >
-                            ×
+                            <ZBCIcon name="close" />
                         </button>
                     </header>
                     <div className="zbcModalContent">{children}</div>

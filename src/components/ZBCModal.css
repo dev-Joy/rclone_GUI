@@ -68,7 +68,6 @@
     border: 0;
     background: transparent;
     color: var(--muted);
-    font-size: 18px;
     cursor: pointer;
 
     &:hover {

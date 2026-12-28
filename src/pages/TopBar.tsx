@@ -1,5 +1,5 @@
 /**
- * 상단 막대: 브랜드, rclone 상태 알약(누르면 설정), 설정 단추, 다음 자동 실행 글, 자동 실행 기록 단추, 일시정지 토글.
+ * 상단 막대: 브랜드, rclone 상태 글자 단추(누르면 설정), 설정 단추, 다음 자동 실행 글, 자동 실행 기록 단추, 일시정지 토글.
  * INT-008 FR-4: 화면 전환(navigation)을 없애고 상단 막대 자체에 필요한 동작만 둔다.
  * 설정을 닫을 때 저장하지 않은 변경이 있으면 먼저 확인한다(guard·leaveSettings).
  *
@@ -8,6 +8,7 @@
 
 // ========== Internal imports ==========
 import ZBCButton from "@/components/ZBCButton";
+import ZBCIcon from "@/components/ZBCIcon";
 import { nextAutoRunText } from "@/lib/history-view";
 import { formatLocalDateTime } from "@/shared/format";
 import { useJobEditorStore } from "@/stores/job-editor-store";
@@ -69,11 +70,12 @@ export default function TopBar(props: itfTopBarProps) {
             <h1 className={styles.brand}>{title}</h1>
             <button
                 type="button"
-                className={styles.pill}
+                className={styles.status}
                 data-tone={statusBad ? "danger" : undefined}
                 title={statusTitle}
                 onClick={h_Settings}
             >
+                {statusBad && <ZBCIcon name="error" />}
                 {statusText}
             </button>
             <ZBCButton

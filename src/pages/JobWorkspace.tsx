@@ -1,5 +1,5 @@
 /**
- * 선택한 작업 화면: header(제목·mode·상태 배지, 편집·복제·삭제·⋯, 경로 줄) → toolbar(비교·복사 또는 동기화)
+ * 선택한 작업 화면: header(제목·mode 글자·상태 배지, 편집·더 보기 메뉴, 경로 줄) → toolbar(비교·복사 또는 동기화)
  * → 안내 줄(previewNotice·빈 폴더 불가 안내) → 실행 배너(#job-run-panel) → 밑줄 탭(파일 목록·기록) → footer(비교 시각·계획 상태).
  * 파일 목록(CompareView)과 실행 진행·결과(RunView kind="real")를 탭 본문에 두고, 실행 중에는 toolbar 아래
  * 실행 배너에 공통 중지(JobActivityBar)·진행률·남은 시간과 ‘진행 글 보기’를 둔다.
@@ -21,6 +21,7 @@ import {
 // ========== Internal imports ==========
 import ZBCBadge from "@/components/ZBCBadge";
 import ZBCButton from "@/components/ZBCButton";
+import ZBCIcon from "@/components/ZBCIcon";
 import ZBCModal from "@/components/ZBCModal";
 import ZBCNotice from "@/components/ZBCNotice";
 import ZBCTabs from "@/components/ZBCTabs";
@@ -48,7 +49,7 @@ import { useToastStore } from "@/stores/toast-store";
 import { useUiStore } from "@/stores/ui-store";
 import CompareView from "./CompareView";
 import HistoryView from "./HistoryView";
-import ItemMenu from "./ItemMenu";
+import ItemMenu, { type itfItemMenuEntry } from "./ItemMenu";
 import JobActivityBar from "./JobActivityBar";
 import PlanDriftModal from "./PlanDriftModal";
 import RunConfirmModals from "./RunConfirmModals";
@@ -61,7 +62,7 @@ const MODE_LABEL = { copy: "복사", sync: "동기화(삭제 포함)" } as const
 const DEFAULT_SAFETY = createDefaultSettings().safety;
 /** 비교 결과 낡음 판정을 다시 하는 간격 */
 const STALE_TICK_MS = 30_000;
-/** ⋯ 메뉴 폭(px) */
+/** 더 보기 메뉴 폭(px) */
 const TOOLS_MENU_WIDTH = 200;
 
 export default function JobWorkspace() {
@@ -262,7 +263,14 @@ export default function JobWorkspace() {
     const h_CancelDelete = () => setConfirmDelete(false);
     const h_ConfirmDelete = () => void f_Delete();
 
-    const menuItems = [
+    const menuItems: itfItemMenuEntry[] = [
+        {
+            id: "job-duplicate",
+            label: "복제",
+            onSelect: h_Duplicate,
+            disabled: dirty || busy,
+            title: duplicateReason,
+        },
         {
             id: "job-preview",
             label: "미리보기 실행",
@@ -272,6 +280,14 @@ export default function JobWorkspace() {
         },
         { label: "비교 명령 복사", onSelect: h_CopyCompare },
         { label: `${MODE_VERB[job?.mode ?? "sync"]} 명령 복사`, onSelect: h_CopySync },
+        {
+            id: "job-delete",
+            label: "작업 삭제…",
+            onSelect: h_AskDelete,
+            disabled: busy,
+            danger: true,
+            separatorBefore: true,
+        },
     ];
 
     return (
@@ -281,11 +297,7 @@ export default function JobWorkspace() {
                     <h2 id="job-title" className={styles.title} title={title}>
                         {title}
                     </h2>
-                    {job && (
-                        <ZBCBadge tone={job.mode === "sync" ? "warning" : "neutral"}>
-                            {MODE_LABEL[job.mode]}
-                        </ZBCBadge>
-                    )}
+                    {job && <span className={styles.mode}>{MODE_LABEL[job.mode]}</span>}
                     {job?.autoSync.enabled && (
                         <ZBCBadge tone="accent">
                             {job.autoSync.backend === "os" ? "Windows 예약" : "자동"} ·{" "}
@@ -308,22 +320,12 @@ export default function JobWorkspace() {
                     </ZBCButton>
                     <ZBCButton
                         small
-                        onClick={h_Duplicate}
-                        disabled={dirty || busy}
-                        title={duplicateReason}
-                    >
-                        복제
-                    </ZBCButton>
-                    <ZBCButton small variant="danger" onClick={h_AskDelete} disabled={busy}>
-                        삭제
-                    </ZBCButton>
-                    <ZBCButton
-                        small
+                        variant="ghost"
                         onClick={h_OpenTools}
                         aria-label="작업 더 보기"
-                        title="미리보기·명령 복사"
+                        title="복제·미리보기·명령 복사·작업 삭제"
                     >
-                        ⋯
+                        <ZBCIcon name="more" />
                     </ZBCButton>
                 </div>
                 {job && (
@@ -487,7 +489,15 @@ export default function JobWorkspace() {
                                 className={styles.runPanel}
                                 aria-label="실행 진행·결과"
                             >
-                                <RunView job={job} kind="real" />
+                                <RunView
+                                    job={job}
+                                    kind="real"
+                                    recompare={{
+                                        disabled: !compareCheck.ok,
+                                        reason: compareReason,
+                                        onSelect: h_Compare,
+                                    }}
+                                />
                             </section>
                         ) : (
                             <CompareView job={job} />

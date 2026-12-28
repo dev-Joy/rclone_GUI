@@ -1,6 +1,6 @@
 /**
  * JobWorkspace 스타일
- * INT-008 FR-6·9·10·14: header(제목·배지·단추·경로 줄) · toolbar · 안내 줄 · 실행 배너 · 탭 · footer.
+ * INT-008 FR-6·9·10·14: header(제목·mode 글자·배지·단추·경로 줄) · toolbar · 안내 줄 · 실행 배너 · 탭 · footer.
  *
  * @author dev-Joy 2026-10-28
  */
@@ -29,9 +29,14 @@
         .title {
             overflow: hidden;
             margin: 0;
-            font-size: 16px;
+            font-size: 18px;
             text-overflow: ellipsis;
             white-space: nowrap;
+        }
+
+        .mode {
+            color: var(--muted);
+            font-size: 12px;
         }
 
         .actions {
@@ -39,6 +44,16 @@
             flex-wrap: wrap;
             align-items: center;
             gap: 6px;
+
+            /* 더 보기: 아이콘만 있는 중립 단추 */
+            :global(.zbcButton[data-variant="ghost"]) {
+                padding: 4px 6px;
+                color: var(--text);
+
+                &:hover {
+                    background: var(--panel-2);
+                }
+            }
         }
 
         .paths {

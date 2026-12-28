@@ -8,6 +8,8 @@
     display: flex;
     gap: 4px;
     overflow-x: auto;
+    /* 탭이 아래 선에 1px 겹쳐 생기는 세로 스크롤 막대를 막는다 */
+    overflow-y: hidden;
     border-bottom: 1px solid var(--border);
 }
 
@@ -50,7 +52,7 @@
 .zbcTabsBadge {
     padding: 0 6px;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: 4px;
     background: var(--same-weak);
     color: var(--same);
     font-size: 11px;

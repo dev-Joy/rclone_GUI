@@ -7,7 +7,7 @@
  *        작업 화면(새 작업·저장 차단·저장·변경 확인·복제·삭제·remote 선택·접근 확인: 편집은 header의 ‘편집’ 모달)과
  *        설정 모달(상단 막대 ‘설정’),
  *        비교 화면(임시 원본·대상 비교 → 상태 칩·행 표시, 칩 필터·경로 검색),
- *        실행(⋯ 메뉴 미리보기 안내·대상 불변 → 복사 단추 확인 창 → 대상 반영),
+ *        실행(더 보기 메뉴 미리보기 안내·대상 불변 → 복사 단추 확인 창 → 대상 반영),
  *        실행 중 rclone을 바깥에서 Stop-Process로 강제 종료 → 외부 종료 문구·이력 exitCode -1·로그 exit=-1(0xFFFFFFFF)(INT-005 AC-13),
  *        동기화(삭제 확인 모달·체크 전 비활성 → 비교 뒤 대상 변경 시 사전 확인 불일치 모달·대상 불변
  *        → 다른 작업을 고친 채 다시 비교(변경 버리기 확인 → 막힌 작업의 파일 목록) → 대상 반영),
@@ -696,11 +696,19 @@ try {
 
     // 저장하지 않은 변경
     await ui.fill("input[name=name]", "UI 작업 수정");
+    // 복제는 더 보기 메뉴 안에 있다. 메뉴를 연 채로 있는지와 비활성을 함께 본다
+    await ui.clickSel('button[aria-label="작업 더 보기"]');
+    const duplicateLocked = await ui.until(
+        `document.querySelector("#job-duplicate")?.disabled === true`,
+    );
+    // Esc는 편집 모달까지 닫으므로 바깥 누름으로 메뉴만 닫는다
+    await a.evaluate(`document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))`);
+    await ui.until(`!document.querySelector("[role=menu]")`);
     f_Check(
         "변경 중: 비교·동기화·복제 비활성 + 안내",
         (await a.evaluate(`document.querySelector("#job-compare")?.disabled === true`)) &&
             (await a.evaluate(`document.querySelector("#job-sync")?.disabled === true`)) &&
-            (await ui.disabled("복제")).every(Boolean) &&
+            duplicateLocked &&
             (await ui.text()).includes("저장하지 않은 변경이 있습니다"),
     );
     await ui.clickJob("스모크");
@@ -763,7 +771,9 @@ try {
 
     // 복제·삭제: 복제는 값을 채운 편집 모달을 열고, 저장해야 새 작업이 된다
     const COPY_NAME = "스모크 (복제)";
-    await ui.click("복제");
+    await ui.clickSel('button[aria-label="작업 더 보기"]');
+    await ui.until(`document.querySelector("#job-duplicate")`);
+    await ui.clickSel("#job-duplicate");
     const copyDraftShown = await ui.until(
         `document.querySelector("dialog[open] input[name=name]")?.value === ${js(COPY_NAME)}`,
     );
@@ -784,7 +794,9 @@ try {
         (await ui.until(`!document.querySelector("dialog[open]")`)) &&
         (await ui.until(`document.querySelector("#job-title")?.textContent === ${js(COPY_NAME)}`));
     f_Check("복제 저장 → 사본 선택", copySelected, await ui.dialogsText());
-    await ui.click("삭제");
+    await ui.clickSel('button[aria-label="작업 더 보기"]');
+    await ui.until(`document.querySelector("#job-delete")`);
+    await ui.clickSel("#job-delete");
     await f_Sleep(200);
     const deleteDialog = await ui.dialogText();
     // 원본이 지워지면 뒤 단계가 줄줄이 실패하므로, 확인 창이 사본을 가리킬 때만 지운다
@@ -840,8 +852,8 @@ try {
         (await ui.text()).includes("100~5000 사이의 정수를 입력하세요.") &&
             (await a.evaluate("window.rclonegui.settings.get()")).data.logs.historyLimit === 500,
     );
-    // 설정 모달의 ×로 닫으면 저장하지 않은 변경을 먼저 확인한다
-    await ui.click("×", { inDialog: true });
+    // 설정 모달의 닫기 아이콘으로 닫으면 저장하지 않은 변경을 먼저 확인한다
+    await ui.clickSel('dialog[open] button[aria-label="닫기"]');
     await f_Sleep(200);
     const leaveText = await ui.dialogsText();
     await ui.clickDialog("계속 편집");
@@ -853,7 +865,7 @@ try {
         leaveText,
     );
     await ui.click("되돌리기");
-    await ui.click("×", { inDialog: true });
+    await ui.clickSel('dialog[open] button[aria-label="닫기"]');
     await ui.until(`!document.querySelector("dialog[open]")`);
     await ui.click("+ 새 작업");
     f_Check(
@@ -941,8 +953,8 @@ try {
     );
 
     // ===== Phase 6: 실행 화면 (미리보기 → 복사 실행) =====
-    // 미리보기는 작업 header의 ⋯ 메뉴에서 연다
-    await ui.click("⋯");
+    // 미리보기는 작업 header의 더 보기 메뉴에서 연다
+    await ui.clickSel('button[aria-label="작업 더 보기"]');
     await ui.until(`document.querySelector("[role=menu]")`);
     await ui.click("미리보기 실행");
     const dryShown = await ui.until(
@@ -1382,7 +1394,7 @@ try {
         `before=${histBefore}`,
     );
     // 설정 모달을 닫고 상단 막대의 일시정지를 누른다
-    await ui.click("×", { inDialog: true });
+    await ui.clickSel('dialog[open] button[aria-label="닫기"]');
     await ui.until(`!document.querySelector("dialog[open]")`);
     await ui.click("자동 실행 일시정지");
     f_Check(

@@ -18,11 +18,13 @@ import { useMemo, useState } from "react";
 import ZBCBadge from "@/components/ZBCBadge";
 import ZBCButton from "@/components/ZBCButton";
 import ZBCDot from "@/components/ZBCDot";
+import ZBCIcon from "@/components/ZBCIcon";
 import ZBCModal from "@/components/ZBCModal";
 import { canStartCompare } from "@/lib/compare-view";
 import { sortJobs } from "@/lib/job-form";
 import { isOsTaskMissing, jobListItem, missingRemoteNames } from "@/lib/job-list-view";
 import { shortenPath } from "@/lib/path-display";
+import { MODE_VERB } from "@/lib/run-view";
 import { useRunFlow } from "@/lib/use-run-flow";
 import { createDefaultSettings } from "@/shared/defaults";
 import { formatLocalDateTime } from "@/shared/format";
@@ -157,6 +159,10 @@ export default function JobSidebar() {
         const item = jobListItem(job, { showStatus });
         const reason = f_RunNowReason(job);
         const nameId = `job-item-name-${job.id}`;
+        /** 좁아서 잘리면 title로 전체를 보인다 */
+        const subText = [item.scheduleText, item.lastRunText, item.statusText]
+            .filter((t) => t !== null)
+            .join(" · ");
         const missing =
             env === null || env.problem !== null ? [] : missingRemoteNames(job, env.remotes);
         return (
@@ -174,9 +180,7 @@ export default function JobSidebar() {
                             <span id={nameId} className={styles.name}>
                                 {job.name}
                             </span>
-                            <ZBCBadge tone={job.mode === "sync" ? "warning" : "neutral"}>
-                                {job.mode === "sync" ? "동기화" : "복사"}
-                            </ZBCBadge>
+                            <span className={styles.mode}>{MODE_VERB[job.mode]}</span>
                         </span>
                         <span className={styles.route} title={item.pathsTitle}>
                             <span className={styles.routePart}>{shortenPath(job.source)}</span>
@@ -211,10 +215,8 @@ export default function JobSidebar() {
                                     remote 없음
                                 </ZBCBadge>
                             )}
-                            <span className={styles.subText}>
-                                {[item.scheduleText, item.lastRunText, item.statusText]
-                                    .filter((t) => t !== null)
-                                    .join(" · ")}
+                            <span className={styles.subText} title={subText}>
+                                {subText}
                             </span>
                         </span>
                     </span>
@@ -248,9 +250,7 @@ export default function JobSidebar() {
                         onClick={h_ToggleGroup(key)}
                         title={open ? `${ariaName} 접기` : `${ariaName} 펼치기`}
                     >
-                        <span className={styles.groupCaret} aria-hidden="true">
-                            {open ? "▾" : "▸"}
-                        </span>
+                        <ZBCIcon name={open ? "chevronDown" : "chevronRight"} />
                         <span className={styles.groupName}>{ariaName}</span>
                         <span className={styles.groupCount}>{members.length}</span>
                     </button>

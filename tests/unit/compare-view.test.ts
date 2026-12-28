@@ -13,6 +13,7 @@ import {
     reasonText,
     selectRowIndexes,
     statusLabel,
+    statusIcon,
     statusTone,
     type itfCompareViewState,
     type typCompareChip,
@@ -115,6 +116,16 @@ describe("라벨·색·사유", () => {
         expect(statusTone("onlyDest", "sync")).toBe("danger");
         expect(statusTone("onlyDest", "copy")).toBe("neutral");
         expect(statusLabel("onlySource", "copy")).toBe("원본만(복사)");
+    });
+
+    it("원본만은 성공 색, 아이콘은 상태마다 다르고 copy의 대상만은 삭제 모양이 아니다", () => {
+        expect(statusTone("onlySource", "sync")).toBe("success");
+        expect(statusIcon("onlySource", "copy")).toBe("add");
+        expect(statusIcon("modified", "copy")).toBe("change");
+        expect(statusIcon("onlyDest", "sync")).toBe("delete");
+        expect(statusIcon("onlyDest", "copy")).toBe("same");
+        expect(statusIcon("equal", "sync")).toBe("same");
+        expect(statusIcon("typeConflict", "sync")).toBe("error");
     });
 
     it("reasonText", () => {

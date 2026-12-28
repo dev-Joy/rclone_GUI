@@ -182,7 +182,8 @@ test("복제는 값을 채운 편집 모달을 열고, 저장하면 새 작업�
         const editor = jobEditor(page);
 
         // 1) 복제를 취소하면 작업이 늘지 않고, 보던 작업 선택이 그대로다
-        await page.getByRole("button", { name: "복제", exact: true }).click();
+        await page.getByRole("button", { name: "작업 더 보기" }).click();
+        await page.getByRole("menuitem", { name: "복제", exact: true }).click();
         await expect(editor).toBeVisible();
         await editor.getByRole("button", { name: "취소", exact: true }).click();
         await expect(editor).toBeHidden();
@@ -191,7 +192,8 @@ test("복제는 값을 채운 편집 모달을 열고, 저장하면 새 작업�
         await expect(sidebar.locator('[aria-current="true"]')).toContainText(name);
 
         // 2) 복제 → 저장: 값을 그대로 이어받고, 저장하면 새 작업이 목록에 생겨 선택된다
-        await page.getByRole("button", { name: "복제", exact: true }).click();
+        await page.getByRole("button", { name: "작업 더 보기" }).click();
+        await page.getByRole("menuitem", { name: "복제", exact: true }).click();
         await expect(editor).toBeVisible();
         await expect(editor.locator("#job-name")).toHaveValue(`${name} (복제)`);
         await expect(editor.locator("#job-source")).toHaveValue(dupSource);

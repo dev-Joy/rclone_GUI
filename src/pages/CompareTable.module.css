@@ -6,8 +6,7 @@
 
 @layer pages {
     .CompareTable {
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
+        border-top: 1px solid var(--border);
         background: var(--panel);
 
         .scroll {
@@ -73,6 +72,9 @@
         }
 
         .sort {
+            display: inline-flex;
+            gap: 4px;
+            align-items: center;
             padding: 2px 0;
             border: 0;
             background: transparent;
@@ -87,10 +89,40 @@
             }
         }
 
+        /* 상태: 아이콘 + 상태 색 글자. 행 높이 30px 안에 든다 */
+        .status {
+            display: inline-flex;
+            gap: 6px;
+            align-items: center;
+            color: var(--muted);
+            vertical-align: middle;
+
+            &[data-tone="success"] {
+                color: var(--success);
+            }
+
+            &[data-tone="warning"] {
+                color: var(--warning);
+            }
+
+            &[data-tone="danger"] {
+                color: var(--danger);
+            }
+        }
+
+        .status,
+        .sort {
+            :global(.zbcIcon) {
+                width: 14px;
+                height: 14px;
+            }
+        }
+
         .reason {
             margin-left: 6px;
             color: var(--muted);
             font-size: 12px;
+            vertical-align: middle;
         }
 
         .path {

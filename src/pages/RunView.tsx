@@ -7,12 +7,14 @@
  * 실행 시작 버튼은 하단 실행 막대에, 중지 버튼은 공통 중지 막대(JobActivityBar)에 있다.
  * 실제 실행은 중지해도 이미 복사(·삭제)된 파일이 되돌려지지 않는다는 것을 알린다.
  * 사전 확인 불일치(blocked, PLAN_DRIFT)는 비교 결과와 다른 점을 목록으로 보여 준다.
+ * 시작 실패와 실패·차단 결과에는 받은 조건·동작 그대로 ‘다시 비교’ 단추를 하나 둔다(미리보기 제외).
  * 전송 중 실패·취소로 끝났으면 대상에 임시 파일(.partial)이 남을 수 있다고 알린다.
  *
  * @author dev-Joy 2026-10-28
  */
 
 // ========== Internal imports ==========
+import ZBCButton from "@/components/ZBCButton";
 import ZBCNotice, { type typZBCNoticeTone } from "@/components/ZBCNotice";
 import { shortenPath } from "@/lib/path-display";
 import { runStatusText } from "@/lib/run-view";
@@ -29,11 +31,25 @@ import RunStatsGrid from "./RunStatsGrid";
 import styles from "./RunView.module.css";
 
 // ========== Props & Types ==========
+/** ‘다시 비교’ 단추. 상단 비교 단추와 같은 조건·이유·동작을 받는다 */
+export interface itfRunViewRecompare {
+    disabled: boolean;
+    /** 비활성 이유(title) */
+    reason: string | null;
+    onSelect: () => void;
+}
+
 export interface itfRunViewProps {
     job: typJob;
     /** preview: 미리보기만, real: 실제 실행만 */
     kind: "preview" | "real";
+    /** 없으면 ‘다시 비교’를 그리지 않는다 */
+    recompare?: itfRunViewRecompare;
 }
+
+const propsDefault = {
+    recompare: undefined,
+} satisfies Partial<itfRunViewProps>;
 
 const RUNNING_NOTE: Record<typRunMode, string> = {
     copy: "대상 폴더에 파일을 복사하고 있습니다. 중지해도 이미 복사된 파일은 대상에 남습니다.",
@@ -69,7 +85,7 @@ function f_PhaseText(phase: typRunPhase, dryRun: boolean, mode: typRunMode): str
 }
 
 export default function RunView(props: itfRunViewProps) {
-    const { job, kind } = props;
+    const { job, kind, recompare = propsDefault.recompare } = props;
 
     // ========== hook & state 변수 선언 ==========
     const active = useRunStore((s) => s.active);
@@ -85,6 +101,24 @@ export default function RunView(props: itfRunViewProps) {
     const shownError =
         error && error.jobId === job.id && error.dryRun === preview ? error.payload : null;
     const deleteNotice = shownLast ? describeDeleteDiagnostic(shownLast.record) : null;
+
+    const recompareButton =
+        recompare !== undefined && !preview ? (
+            <ZBCButton
+                id="run-recompare"
+                small
+                disabled={recompare.disabled}
+                title={recompare.reason ?? undefined}
+                onClick={recompare.onSelect}
+            >
+                다시 비교
+            </ZBCButton>
+        ) : undefined;
+    /** 시작 실패가 있으면 그 알림에만 단추를 둔다(한 화면에 하나) */
+    const resultAction =
+        shownError === null && shownLast && RESULT_TONE[shownLast.record.status] === "danger"
+            ? recompareButton
+            : undefined;
 
     // 미리보기 영역은 보일 것이 없으면 그리지 않는다
     if (preview && !mine && !shownLast && !shownError) return null;
@@ -128,7 +162,7 @@ export default function RunView(props: itfRunViewProps) {
                 </ZBCNotice>
             )}
             {shownError && (
-                <ZBCNotice tone="danger" role="alert">
+                <ZBCNotice tone="danger" role="alert" action={recompareButton}>
                     <p>시작하지 못했습니다: {shownError.message}</p>
                 </ZBCNotice>
             )}
@@ -142,6 +176,7 @@ export default function RunView(props: itfRunViewProps) {
                                 shownLast.record.dryRun,
                                 shownLast.record.mode,
                             )}
+                            action={resultAction}
                         >
                             <p className={styles.note}>
                                 {formatLocalDateTime(shownLast.record.startedAt)} 시작

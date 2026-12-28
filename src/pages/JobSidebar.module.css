@@ -1,6 +1,6 @@
 /**
  * JobSidebar 스타일 (레이아웃)
- * INT-008 FR-5: 250px 고정 목록, 상태 점·이름·mode 배지·`원본 → 대상`(mono)·하위 문구,
+ * INT-008 FR-5: 250px 고정 목록, 상태 점·이름·mode 글자·`원본 → 대상`(mono)·하위 문구,
  * 선택 항목은 줄 전체 --accent-weak 배경.
  *
  * @author dev-Joy 2026-10-28
@@ -25,9 +25,8 @@
         .title {
             margin: 0;
             color: var(--muted);
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 600;
-            letter-spacing: 0.06em;
         }
 
         .error {
@@ -82,9 +81,8 @@
             background: none;
             color: var(--muted);
             font: inherit;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 600;
-            letter-spacing: 0.04em;
             text-align: left;
             cursor: pointer;
 
@@ -98,10 +96,9 @@
             }
         }
 
-        .groupCaret {
-            flex: none;
-            width: 10px;
-            color: var(--muted);
+        .groupToggle :global(.zbcIcon) {
+            width: 14px;
+            height: 14px;
         }
 
         .groupName {
@@ -168,6 +165,7 @@
                 background: var(--accent-weak);
 
                 /* 옅은 파란 배경 위에서도 읽히게 하위 문구를 본문 색으로 쓴다 */
+                .mode,
                 .sub {
                     color: var(--text);
                 }
@@ -202,6 +200,12 @@
             white-space: nowrap;
         }
 
+        .mode {
+            flex: none;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
         /* 원본 → 대상. 끝 폴더 위주로 줄이고, 원본이 길어도 대상이 보이게 둘을 따로 말줄임한다 */
         .route {
             display: grid;
@@ -210,7 +214,7 @@
             column-gap: 4px;
             min-width: 0;
             font-family: var(--font-mono);
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .routePart {
@@ -230,7 +234,7 @@
             align-items: center;
             min-width: 0;
             color: var(--muted);
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .subText {

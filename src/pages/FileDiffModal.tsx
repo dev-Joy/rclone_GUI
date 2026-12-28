@@ -30,6 +30,7 @@ import {
 
 // ========== Internal imports ==========
 import ZBCButton from "@/components/ZBCButton";
+import ZBCIcon from "@/components/ZBCIcon";
 import ZBCModal from "@/components/ZBCModal";
 import { clsApiError, errorText, getApi, unwrap } from "@/lib/api";
 import {
@@ -488,7 +489,7 @@ function FileDiffBody(iProps: {
                             disabled={prevHunk === null}
                             onClick={() => f_GoHunk(-1)}
                         >
-                            ↑
+                            <ZBCIcon name="arrowUp" />
                         </ZBCButton>
                         <ZBCButton
                             small
@@ -497,7 +498,7 @@ function FileDiffBody(iProps: {
                             disabled={nextHunk === null}
                             onClick={() => f_GoHunk(1)}
                         >
-                            ↓
+                            <ZBCIcon name="arrowDown" />
                         </ZBCButton>
                     </div>
                     {header !== null && <DiffHeaders header={header} width={headerWidth} />}

@@ -11,22 +11,24 @@
         margin: 0;
         font-size: 14px;
         font-weight: 700;
-        letter-spacing: 0.02em;
     }
 
-    /* rclone 상태 알약. 누르면 설정 화면을 연다 */
-    .pill {
+    /* rclone 상태 글자 단추. 누르면 설정 화면을 연다 */
+    .status {
+        display: inline-flex;
         flex: none;
-        padding: 2px 8px;
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        background: var(--same-weak);
-        color: var(--same);
+        gap: 4px;
+        align-items: center;
+        padding: 3px 6px;
+        border: 0;
+        border-radius: 4px;
+        background: none;
+        color: var(--muted);
         font-size: 12px;
         cursor: pointer;
 
         &:hover {
-            border-color: var(--accent);
+            background: var(--panel-2);
         }
 
         &:focus-visible {
@@ -35,9 +37,12 @@
         }
 
         &[data-tone="danger"] {
-            border-color: var(--danger);
-            background: var(--danger-weak);
             color: var(--danger);
+        }
+
+        :global(.zbcIcon) {
+            width: 14px;
+            height: 14px;
         }
     }
 

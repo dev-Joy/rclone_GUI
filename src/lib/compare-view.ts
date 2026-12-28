@@ -93,7 +93,7 @@ export function statusLabel(status: typCompareStatus, mode: typRunMode): string 
 export function statusTone(status: typCompareStatus, mode: typRunMode): typCompareTone {
     switch (status) {
         case "onlySource":
-            return "accent";
+            return "success";
         case "modified":
             return "warning";
         case "onlyDest":
@@ -102,6 +102,25 @@ export function statusTone(status: typCompareStatus, mode: typRunMode): typCompa
             return "neutral";
         case "typeConflict":
             return "danger";
+    }
+}
+
+/** 상태를 나타내는 아이콘 이름(ZBCIcon). copy의 onlyDest는 그대로 남으므로 삭제가 아니라 같음 모양이다 */
+export function statusIcon(
+    status: typCompareStatus,
+    mode: typRunMode,
+): "add" | "change" | "delete" | "same" | "error" {
+    switch (status) {
+        case "onlySource":
+            return "add";
+        case "modified":
+            return "change";
+        case "onlyDest":
+            return mode === "sync" ? "delete" : "same";
+        case "equal":
+            return "same";
+        case "typeConflict":
+            return "error";
     }
 }
 

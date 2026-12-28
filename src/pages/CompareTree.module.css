@@ -20,6 +20,7 @@
             font-family: var(--font);
             font-size: 12px;
             font-weight: 600;
+            vertical-align: middle;
             cursor: pointer;
 
             &:focus-visible {
@@ -28,14 +29,10 @@
             }
         }
 
-        .arrow {
-            width: 10px;
+        .toggle :global(.zbcIcon) {
+            width: 14px;
+            height: 14px;
             color: var(--muted);
-            font-size: 10px;
-        }
-
-        .folderIcon {
-            font-size: 12px;
         }
 
         .name {
@@ -49,6 +46,7 @@
             color: var(--muted);
             font-family: var(--font);
             font-size: 11px;
+            vertical-align: middle;
         }
     }
 }

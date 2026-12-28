@@ -6,6 +6,7 @@
  */
 
 // ========== Internal imports ==========
+import ZBCIcon from "@/components/ZBCIcon";
 import type { typCompareSortKey, typSortDir } from "@/lib/compare-view";
 import styles from "./CompareTable.module.css";
 
@@ -49,7 +50,7 @@ export default function CompareHead(props: itfCompareHeadProps) {
                         >
                             {c.label}
                             {c.key === sortKey && (
-                                <span aria-hidden="true">{sortDir === "asc" ? " ▲" : " ▼"}</span>
+                                <ZBCIcon name={sortDir === "asc" ? "sortAsc" : "sortDesc"} />
                             )}
                         </button>
                     </th>

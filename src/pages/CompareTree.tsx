@@ -1,7 +1,7 @@
 /**
  * 비교 결과 트리 표(INT-008 FR-12). 폴더 행과 파일 행을 1차원으로 펼쳐 30px 고정 높이 가상 목록으로 그린다.
  * 머리글은 평면 표와 같은 6열(CompareHead)이고, 파일 행 렌더도 CompareRow를 그대로 쓴다.
- * 폴더 행은 ▸/▾ 단추로 접고 펼치며(aria-expanded), 하위 파일 수·변경 수를 보여 준다. 나머지 셀은 "—"다.
+ * 폴더 행은 화살표 단추로 접고 펼치며(aria-expanded), 하위 파일 수·변경 수를 보여 준다. 나머지 셀은 "—"다.
  * 데이터가 1만 행이어도 그리는 행은 보이는 행 + 여유분뿐이다(NFR-3).
  *
  * @author dev-Joy 2026-11-17
@@ -11,6 +11,7 @@
 import { useMemo } from "react";
 
 // ========== Internal imports ==========
+import ZBCIcon from "@/components/ZBCIcon";
 import { buildTreeRows } from "@/lib/compare-tree";
 import type { typCompareSortKey, typSortDir } from "@/lib/compare-view";
 import { useVirtualRows } from "@/lib/use-virtual-rows";
@@ -46,9 +47,6 @@ const ROW_HEIGHT = 30;
 
 /** 표의 열 수(빈 행 colSpan) */
 const COLUMN_COUNT = 6;
-
-/** 폴더 이름 앞에 두는 문자 기호(새 아이콘 라이브러리를 들이지 않는다) */
-const FOLDER_ICON = "📁";
 
 /** 넘어온 값이 없는 항목만 쓰는 기본값 */
 const propsDefault = {
@@ -148,12 +146,8 @@ export default function CompareTree(props: itfCompareTreeProps) {
                                             aria-expanded={open}
                                             onClick={h_Toggle(row.path)}
                                         >
-                                            <span className={styles.arrow} aria-hidden="true">
-                                                {open ? "▾" : "▸"}
-                                            </span>
-                                            <span className={styles.folderIcon} aria-hidden="true">
-                                                {FOLDER_ICON}
-                                            </span>
+                                            <ZBCIcon name={open ? "chevronDown" : "chevronRight"} />
+                                            <ZBCIcon name="folder" />
                                             <span className={styles.name}>{row.name}</span>
                                         </button>
                                         <span className={styles.summary}>

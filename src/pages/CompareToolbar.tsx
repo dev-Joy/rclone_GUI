@@ -1,16 +1,21 @@
 /**
- * 비교 목록 도구 막대: 상태 칩 5개(추가·변경·삭제/대상만·오류·같음), 보기 select, 경로 검색,
+ * 비교 목록 도구 막대: 상태 칩 5개(아이콘·이름·개수: 추가·변경·삭제/대상만·오류·같음), 경로 검색,
  * 오른쪽 `트리 | 평면` 토글(트리일 때 `모두 펼치기`·`모두 접기`), 표시 개수.
- * 칩은 켠 상태의 행만 목록에 보인다(같음은 기본 꺼짐). 보기 select는 rcloud와 같은 자리에 `상태별` 하나만 둔다
- * (spec Q-2). 검색어는 바로 반영하고(입력란), 목록 거르기는 쓰는 쪽에서 디바운스한 값으로 한다.
+ * 칩은 켠 상태의 행만 목록에 보인다(같음은 기본 꺼짐). 검색어는 바로 반영하고(입력란), 목록 거르기는 쓰는 쪽에서 디바운스한 값으로 한다.
  *
  * @author dev-Joy 2026-10-28
  */
 
 // ========== Internal imports ==========
+import ZBCIcon from "@/components/ZBCIcon";
 import ZBCInput from "@/components/ZBCInput";
-import ZBCSelect, { type itfZBCSelectOption } from "@/components/ZBCSelect";
-import { compareChips, type itfCompareViewState, type typCompareChip } from "@/lib/compare-view";
+import {
+    compareChips,
+    statusIcon,
+    statusTone,
+    type itfCompareViewState,
+    type typCompareChip,
+} from "@/lib/compare-view";
 import type { typRunMode } from "@/shared/schemas/common";
 import type { itfCompareSummary } from "@/shared/types/compare";
 import styles from "./CompareToolbar.module.css";
@@ -41,14 +46,6 @@ const propsDefault = {
     canExpand: false,
 } satisfies Partial<itfCompareToolbarProps>;
 
-/** 대응 데이터가 있는 보기는 `상태별` 하나뿐이다(나머지 4종은 범위 밖) */
-const VIEW_OPTIONS: readonly itfZBCSelectOption[] = [{ value: "status", label: "상태별" }];
-
-/** 보기가 하나뿐이라 고를 것이 없다. 자리·모양만 rcloud와 같게 둔다 */
-function f_NoopView(): void {
-    return undefined;
-}
-
 export default function CompareToolbar(props: itfCompareToolbarProps) {
     const { view, onChange, summary, mode, shown, total } = props;
     const {
@@ -78,23 +75,15 @@ export default function CompareToolbar(props: itfCompareToolbarProps) {
                         aria-pressed={view.chips[c.key]}
                         onClick={h_ToggleChip(c.key)}
                     >
-                        <span className={styles.dot} aria-hidden="true" />
+                        <span className={styles.chipIcon} data-tone={statusTone(c.key, mode)}>
+                            <ZBCIcon name={statusIcon(c.key, mode)} />
+                        </span>
                         {c.label}
                         <span className={styles.chipCount}>{c.count.toLocaleString("ko-KR")}</span>
                     </button>
                 ))}
             </div>
             <div className={styles.controls}>
-                <label className={styles.label} htmlFor="compare-view">
-                    보기
-                </label>
-                <ZBCSelect
-                    id="compare-view"
-                    name="compare-view"
-                    value="status"
-                    options={VIEW_OPTIONS}
-                    onChange={f_NoopView}
-                />
                 <label className={styles.label} htmlFor="compare-query">
                     경로 검색
                 </label>
