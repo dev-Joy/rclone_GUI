@@ -2,6 +2,12 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.105] - 2026-12-28
+
+### Changed
+
+- README를 처음 보는 사람 기준으로 다시 쓰고 데모 GIF를 추가. 상세 내용은 `docs/USER_GUIDE.md`·`docs/DEVELOPMENT.md`로 분리
+
 ## [0.1.104] - 2026-12-28
 
 ### Added
