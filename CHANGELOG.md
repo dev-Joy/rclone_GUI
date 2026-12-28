@@ -2,6 +2,12 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.97] - 2026-12-28
+
+### Changed
+
+- 아이디어 3건 정리: remote 이름 변경(INT-20261228-131814)·공용 제외 패턴 `#`·`;` 시작 허용(INT-20261228-131815) intent 등록, rc 실행 전환은 취소
+
 ## [0.1.96] - 2026-12-28
 
 ### Changed
