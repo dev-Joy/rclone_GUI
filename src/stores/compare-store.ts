@@ -29,6 +29,8 @@ interface itfCompareState {
     runningJobId: string | null;
     /** 현재 작업의 마지막 비교 실패 */
     error: typAppErrorPayload | null;
+    /** 현재 작업의 마지막 비교 실패 시각(ISO). error와 함께 지우고, 취소는 실패로 보지 않아 null */
+    errorAt: string | null;
     view: itfCompareViewState;
     /** 작업 전환: 결과를 비우고 compare:get (검색어만 비우고 필터는 유지) */
     show: (jobId: string | null) => Promise<void>;
@@ -63,6 +65,7 @@ export const useCompareStore = create<itfCompareState>((set, get) => ({
     active: null,
     runningJobId: null,
     error: null,
+    errorAt: null,
     view: DEFAULT_COMPARE_VIEW,
     show: async (jobId) => {
         const isLatest = gate.next();
@@ -71,6 +74,7 @@ export const useCompareStore = create<itfCompareState>((set, get) => ({
             jobId,
             result: null,
             error: cur.jobId === jobId ? cur.error : null,
+            errorAt: cur.jobId === jobId ? cur.errorAt : null,
             loading: jobId !== null,
             view: cur.jobId === jobId ? cur.view : { ...cur.view, query: "" },
         });
@@ -81,7 +85,11 @@ export const useCompareStore = create<itfCompareState>((set, get) => ({
         if (!r.ok) useToastStore.getState().push("error", r.error.message);
     },
     run: async (jobId) => {
-        set((s) => ({ runningJobId: jobId, error: s.jobId === jobId ? null : s.error }));
+        set((s) => ({
+            runningJobId: jobId,
+            error: s.jobId === jobId ? null : s.error,
+            errorAt: s.jobId === jobId ? null : s.errorAt,
+        }));
         const r = await callApi(getApi().compare.run(jobId));
         set({ runningJobId: null });
         const isCurrent = get().jobId === jobId;
@@ -89,7 +97,7 @@ export const useCompareStore = create<itfCompareState>((set, get) => ({
             if (isCurrent) {
                 // 진행 중이던 compare:get(이전 결과)이 새 결과를 덮지 않게 한다
                 gate.invalidate();
-                set({ result: r.data, error: null, loading: false });
+                set({ result: r.data, error: null, errorAt: null, loading: false });
             }
             return;
         }
@@ -98,8 +106,12 @@ export const useCompareStore = create<itfCompareState>((set, get) => ({
             toast("warning", r.error.message);
             return;
         }
-        if (isCurrent) set({ result: null, error: r.error });
-        if (r.error.code === "CANCELED") toast("info", "비교를 중지했습니다.");
+        const canceled = r.error.code === "CANCELED";
+        if (isCurrent) {
+            const errorAt = canceled ? null : new Date().toISOString();
+            set({ result: null, error: r.error, errorAt });
+        }
+        if (canceled) toast("info", "비교를 중지했습니다.");
         else toast("error", r.error.message);
     },
     cancel: async () => {

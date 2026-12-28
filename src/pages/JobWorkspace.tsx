@@ -13,6 +13,7 @@
 // ========== External imports ==========
 import {
     useEffect,
+    useRef,
     useState,
     type ChangeEvent as typReactChangeEvent,
     type MouseEvent as typReactMouseEvent,
@@ -72,6 +73,7 @@ export default function JobWorkspace() {
     const [nowMs, setNowMs] = useState(() => Date.now());
     const [tools, setTools] = useState<{ x: number; y: number } | null>(null);
     const [detailOpen, setDetailOpen] = useState(false);
+    const tabPanelRef = useRef<HTMLDivElement>(null);
     const dirty = useJobEditorStore(selectDirty);
     const openJob = useJobEditorStore((s) => s.openJob);
     const jobs = useJobsStore((s) => s.jobs);
@@ -85,6 +87,8 @@ export default function JobWorkspace() {
     const compareActive = useCompareStore((s) => s.active);
     const compareRunningJobId = useCompareStore((s) => s.runningJobId);
     const compareResult = useCompareStore((s) => s.result);
+    const compareJobId = useCompareStore((s) => s.jobId);
+    const compareErrorAt = useCompareStore((s) => s.errorAt);
     const runCompare = useCompareStore((s) => s.run);
     const runActive = useRunStore((s) => s.active);
     const runStartingJobId = useRunStore((s) => s.startingJobId);
@@ -180,6 +184,8 @@ export default function JobWorkspace() {
               run: runActive,
               comparing,
               compareCreatedAt: shown?.createdAt ?? null,
+              // 작업을 바꾼 직후에는 이전 작업의 오류가 남아 있을 수 있다
+              compareErrorAt: compareJobId === job.id ? compareErrorAt : null,
               startError: runError,
               last,
           })
@@ -229,6 +235,11 @@ export default function JobWorkspace() {
     const h_Compare = () => {
         if (!job) return;
         void runCompare(job.id);
+    };
+    /** 실행 결과의 ‘다시 비교’. 누른 단추가 곧 사라지므로 계속 남아 있는 탭 본문으로 초점을 먼저 옮긴다 */
+    const h_Recompare = () => {
+        tabPanelRef.current?.focus({ preventScroll: true });
+        h_Compare();
     };
     const h_Run = () => {
         if (!job) return;
@@ -476,9 +487,11 @@ export default function JobWorkspace() {
                     />
 
                     <div
+                        ref={tabPanelRef}
                         className={styles.tabPanel}
                         id={`job-panel-${tab}`}
                         role="tabpanel"
+                        tabIndex={-1}
                         aria-labelledby={tab === "history" ? "job-open-history" : `job-tab-${tab}`}
                     >
                         {tab === "history" ? (
@@ -495,7 +508,7 @@ export default function JobWorkspace() {
                                     recompare={{
                                         disabled: !compareCheck.ok,
                                         reason: compareReason,
-                                        onSelect: h_Compare,
+                                        onSelect: h_Recompare,
                                     }}
                                 />
                             </section>

@@ -23,7 +23,7 @@ import type { itfDryRunSummary, itfRunSnapshot } from "@/shared/types/run";
 export interface itfStepLastRun {
     record: Pick<
         typRunRecord,
-        "jobId" | "dryRun" | "mode" | "status" | "startedAt" | "durationMs" | "plan"
+        "jobId" | "dryRun" | "mode" | "status" | "startedAt" | "finishedAt" | "durationMs" | "plan"
     >;
     dryRunSummary: itfDryRunSummary | null;
 }
@@ -225,6 +225,7 @@ export function planFooterText(i: itfPlanFooterInput): string | null {
 /**
  * 오른쪽(탭 본문)에 실행 진행·결과를 보여야 하는지. 우선순위:
  * 이 작업 실제 실행 진행 중 → true / 이 작업 비교 진행 중 → false /
+ * 이 작업 비교 실패가 이 작업 실제 실행의 시작 오류와 마지막 종료보다 모두 나중 → false /
  * 이 작업 실제 실행 시작 오류(지금 비교 결과 뒤에 난 것) → true / 비교 결과 있음 → false /
  * 이 작업 마지막 실행이 실제 실행 → true / 그 밖 → false
  */
@@ -234,21 +235,33 @@ export function runPanelShown(i: {
     comparing: boolean;
     /** 이 작업의 비교 결과 시각(없으면 null) */
     compareCreatedAt: string | null;
+    /** 이 작업의 마지막 비교 실패 시각(없거나 취소면 null) */
+    compareErrorAt: string | null;
     /** run-store의 마지막 시작 실패(at = ISO 시각) */
     startError: { jobId: string; dryRun: boolean; at: string } | null;
     last: Pick<itfStepLastRun, "record"> | null;
 }): boolean {
     if (i.run && i.run.jobId === i.jobId && !i.run.dryRun) return true;
     if (i.comparing) return false;
-    const err = i.startError;
+    const err =
+        i.startError && i.startError.jobId === i.jobId && !i.startError.dryRun
+            ? i.startError
+            : null;
+    const lastReal =
+        i.last && i.last.record.jobId === i.jobId && !i.last.record.dryRun ? i.last.record : null;
+    if (i.compareErrorAt !== null) {
+        const failedAt = Date.parse(i.compareErrorAt);
+        const afterStartError = !err || failedAt > Date.parse(err.at);
+        const afterLastRun =
+            !lastReal || failedAt > Date.parse(lastReal.finishedAt ?? lastReal.startedAt);
+        if (afterStartError && afterLastRun) return false;
+    }
     if (
         err &&
-        err.jobId === i.jobId &&
-        !err.dryRun &&
         (i.compareCreatedAt === null || Date.parse(err.at) >= Date.parse(i.compareCreatedAt))
     ) {
         return true;
     }
     if (i.compareCreatedAt !== null) return false;
-    return i.last !== null && i.last.record.jobId === i.jobId && !i.last.record.dryRun;
+    return lastReal !== null;
 }

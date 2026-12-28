@@ -122,6 +122,7 @@ function f_Last(over: Partial<itfStepLastRun["record"]> = {}, dry: itfDryRunSumm
         mode: "copy",
         status: "success",
         startedAt: f_Iso(5_000),
+        finishedAt: f_Iso(77_000),
         durationMs: 72_000,
         plan: f_Plan(),
         ...over,
@@ -275,6 +276,7 @@ function f_IdlePanel(last: itfStepLastRun) {
         run: null,
         comparing: false,
         compareCreatedAt: null,
+        compareErrorAt: null,
         startError: null,
         last,
     });
@@ -290,6 +292,7 @@ describe("runPanelShown", () => {
                 run: real,
                 comparing: false,
                 compareCreatedAt: ISO0,
+                compareErrorAt: null,
                 startError: null,
                 last: null,
             }),
@@ -303,6 +306,7 @@ describe("runPanelShown", () => {
                 run: { ...real, dryRun: true },
                 comparing: false,
                 compareCreatedAt: ISO0,
+                compareErrorAt: null,
                 startError: null,
                 last: null,
             }),
@@ -317,6 +321,7 @@ describe("runPanelShown", () => {
                 run: null,
                 comparing: true,
                 compareCreatedAt: null,
+                compareErrorAt: null,
                 startError: null,
                 last: lastReal,
             }),
@@ -327,6 +332,7 @@ describe("runPanelShown", () => {
                 run: null,
                 comparing: false,
                 compareCreatedAt: ISO0,
+                compareErrorAt: null,
                 startError: null,
                 last: lastReal,
             }),
@@ -345,6 +351,7 @@ describe("runPanelShown", () => {
             run: null,
             comparing: false,
             compareCreatedAt: ISO0,
+            compareErrorAt: null,
             last: null,
         };
         const err = { jobId: JOB, dryRun: false, at: f_Iso(1_000) };
@@ -354,6 +361,74 @@ describe("runPanelShown", () => {
         expect(runPanelShown({ ...base, startError: { ...err, jobId: OTHER } })).toBe(false);
         expect(runPanelShown({ ...base, startError: { ...err, at: f_Iso(-1_000) } })).toBe(false);
         expect(runPanelShown({ ...base, comparing: true, startError: err })).toBe(false);
+    });
+
+    it("비교 실패가 시작 실패·마지막 실제 실행보다 나중이면 false (결과 상태와 무관)", () => {
+        const base = {
+            jobId: JOB,
+            run: null,
+            comparing: false,
+            compareCreatedAt: null,
+            compareErrorAt: f_Iso(100_000),
+            startError: null,
+            last: null,
+        };
+        const err = { jobId: JOB, dryRun: false, at: f_Iso(99_000) };
+        for (const status of ["failed", "blocked", "success", "partial", "canceled"] as const) {
+            const last = f_Last({ dryRun: false, status });
+            const failedLater = runPanelShown({ ...base, last });
+            const noFailure = runPanelShown({ ...base, last, compareErrorAt: null });
+            expect({ status, failedLater, noFailure }).toEqual({
+                status,
+                failedLater: false,
+                noFailure: true,
+            });
+        }
+        expect(runPanelShown({ ...base, startError: err })).toBe(false);
+        const last = f_Last({ dryRun: false });
+        expect(runPanelShown({ ...base, startError: err, last })).toBe(false);
+        // 둘 중 하나라도 비교 실패보다 나중이면 실행 쪽을 보인다
+        const lateErr = { ...err, at: f_Iso(101_000) };
+        expect(runPanelShown({ ...base, startError: lateErr })).toBe(true);
+        expect(runPanelShown({ ...base, startError: lateErr, last })).toBe(true);
+        const lateLast = f_Last({ dryRun: false, finishedAt: f_Iso(101_000) });
+        expect(runPanelShown({ ...base, last: lateLast })).toBe(true);
+        expect(runPanelShown({ ...base, startError: err, last: lateLast })).toBe(true);
+    });
+
+    it("비교 실패: finishedAt이 없으면 startedAt으로 판정", () => {
+        const base = {
+            jobId: JOB,
+            run: null,
+            comparing: false,
+            compareCreatedAt: null,
+            startError: null,
+            last: f_Last({ dryRun: false, startedAt: f_Iso(5_000), finishedAt: null }),
+        };
+        expect(runPanelShown({ ...base, compareErrorAt: f_Iso(6_000) })).toBe(false);
+        expect(runPanelShown({ ...base, compareErrorAt: f_Iso(4_000) })).toBe(true);
+    });
+
+    it("비교 실패: 다른 작업·미리보기의 나중 기록은 판정에 넣지 않고, 실행 중·비교 중이 먼저다", () => {
+        const late = f_Iso(200_000);
+        const lateErr = { jobId: JOB, dryRun: false, at: late };
+        const last = f_Last({ dryRun: false });
+        const base = {
+            jobId: JOB,
+            run: null,
+            comparing: false,
+            compareCreatedAt: null,
+            compareErrorAt: f_Iso(100_000),
+            startError: null,
+            last,
+        };
+        for (const over of [{ jobId: OTHER }, { dryRun: true }]) {
+            expect(runPanelShown({ ...base, startError: { ...lateErr, ...over } })).toBe(false);
+            const otherLast = f_Last({ dryRun: false, finishedAt: late, ...over });
+            expect(runPanelShown({ ...base, last: otherLast })).toBe(false);
+        }
+        expect(runPanelShown({ ...base, run: real })).toBe(true);
+        expect(runPanelShown({ ...base, startError: lateErr, comparing: true })).toBe(false);
     });
 });
 

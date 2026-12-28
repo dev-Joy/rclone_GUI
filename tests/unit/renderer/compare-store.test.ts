@@ -42,6 +42,14 @@ function f_Flush(): Promise<void> {
     return new Promise((r) => setTimeout(r, 0));
 }
 
+/** 마지막 compare:run 요청에 응답한다 */
+function f_Resolve(
+    api: itfFakeApi,
+    response: Parameters<itfFakeApi["compareRunResolvers"][number]["resolve"]>[0],
+): void {
+    api.compareRunResolvers.at(-1)!.resolve(response);
+}
+
 beforeEach(() => {
     useCompareStore.setState(useCompareStore.getInitialState(), true);
     useToastStore.setState(useToastStore.getInitialState(), true);
@@ -91,6 +99,50 @@ describe("compare-store run", () => {
         });
     });
 
+    it("errorAt은 실패 때만 ISO 시각이고, 새 비교 시작·취소·성공·작업 전환에서 비운다", async () => {
+        const f_Run = async (response: Parameters<typeof f_Resolve>[1]) => {
+            const pending = f_S().run(J1);
+            expect(f_S().errorAt).toBeNull();
+            f_Resolve(fake, response);
+            await pending;
+        };
+        const failed = {
+            ok: false as const,
+            error: { code: "RCLONE_FAILED" as const, message: "원본 목록을 읽지 못했습니다" },
+        };
+        void f_S().show(J1);
+
+        const before = Date.now();
+        await f_Run(failed);
+        const at = f_S().errorAt;
+        expect(at).toBe(new Date(at ?? "").toISOString());
+        expect(Date.parse(at ?? "")).toBeGreaterThanOrEqual(before);
+        expect(Date.parse(at ?? "")).toBeLessThanOrEqual(Date.now());
+        // 같은 작업을 다시 불러오면(실행 종료 뒤) 오류와 시각이 함께 남는다
+        void f_S().show(J1);
+        expect(f_S()).toMatchObject({ errorAt: at, error: { code: "RCLONE_FAILED" } });
+
+        await f_Run({ ok: false, error: { code: "CANCELED", message: "취소" } });
+        expect(f_S().errorAt).toBeNull();
+
+        await f_Run(failed);
+        await f_Run({ ok: true, data: f_Result(J1) });
+        expect(f_S()).toMatchObject({ error: null, errorAt: null });
+
+        await f_Run(failed);
+        void f_S().show(J2);
+        expect(f_S()).toMatchObject({ error: null, errorAt: null });
+    });
+
+    it("다른 작업의 비교 실패는 errorAt을 남기지 않는다", async () => {
+        void f_S().show(J1);
+        const p = f_S().run(J1);
+        void f_S().show(J2);
+        f_Resolve(fake, { ok: false, error: { code: "RCLONE_FAILED", message: "실패" } });
+        await p;
+        expect(f_S()).toMatchObject({ jobId: J2, error: null, errorAt: null });
+    });
+
     it("BUSY는 결과를 지우지 않고 경고 토스트만", async () => {
         useCompareStore.setState({ jobId: J1, result: f_Result(J1) });
         const p = f_S().run(J1);
@@ -101,6 +153,7 @@ describe("compare-store run", () => {
         await p;
         expect(f_S().result?.jobId).toBe(J1);
         expect(f_S().error).toBeNull();
+        expect(f_S().errorAt).toBeNull();
         expect(useToastStore.getState().toasts.at(-1)).toMatchObject({ level: "warning" });
     });
 

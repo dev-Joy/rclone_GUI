@@ -2,6 +2,13 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.113] - 2026-12-29
+
+### Fixed
+
+- 비교가 실패했는데 이전 실행 결과가 계속 보이던 문제 수정
+- "다시 비교"를 누르면 키보드 초점이 사라지던 문제 수정
+
 ## [0.1.111] - 2026-12-29
 
 ### Changed

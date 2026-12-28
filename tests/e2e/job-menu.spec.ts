@@ -1,9 +1,10 @@
 /**
- * 작업 헤더 메뉴와 실행 결과의 ‘다시 비교’ E2E (INT-20261228-212952 AC-6·7·8·9).
+ * 작업 헤더 메뉴와 실행 결과의 ‘다시 비교’ E2E (INT-20261228-212952 AC-6·7·8·9, INT-20261229-065653 AC-1·2).
  * 임시 원본·대상 폴더와 임시 userData만 쓴다. 차단 결과 테스트는 실제 rclone이 없으면 건너뛴다.
  * - 헤더에는 편집과 더 보기만 있고, 복제·삭제는 메뉴에 정해진 순서로 있다(구분선은 키보드 이동에서 빠짐).
  * - 메뉴 → ‘작업 삭제…’ → 확인 창의 취소에 초점 → Esc → 더 보기 단추로 초점이 돌아온다.
  * - 비교 뒤 대상이 바뀌어 막힌 결과에서 ‘다시 비교’로 비교가 시작되고, 성공 결과에는 그 단추가 없다.
+ * - ‘다시 비교’를 키보드로 눌러도 초점이 탭 본문에 남고, 그 비교가 실패하면 옛 실행 결과 대신 비교 오류가 보인다.
  *
  * @author dev-Joy 2026-12-29
  */
@@ -43,6 +44,22 @@ async function f_RunSync(page: Page, deletes: number): Promise<void> {
     await confirm.locator("#delete-confirm-ack").check();
     await confirm.locator("#delete-confirm-large").check();
     await confirm.getByRole("button", { name: `${deletes}개 삭제 포함 실행`, exact: true }).click();
+}
+
+/** 비교 → 대상 변경 → 동기화로 막힌 실행 결과를 만들고 알림 창을 닫는다 */
+async function f_BlockRun(page: Page): Promise<void> {
+    await page.locator("#job-compare").click();
+    await waitCompareIdle(page);
+
+    // 비교 뒤 대상에 파일이 늘면 사전 확인이 실행을 막는다
+    f_File(join(destination, "late.txt"), "added after compare");
+    await f_RunSync(page, 1);
+    const drift = page.getByRole("dialog", { name: "비교 뒤 바뀐 파일이 있습니다" });
+    await expect(drift).toBeVisible({ timeout: 60_000 });
+    await drift.locator("footer").getByRole("button", { name: "닫기", exact: true }).click();
+    await expect(drift).toBeHidden();
+    await dismissToasts(page);
+    await expect(page.locator('#job-run-panel [data-status="blocked"]')).toBeVisible();
 }
 
 let root = "";
@@ -124,26 +141,20 @@ test("막힌 실행 결과의 ‘다시 비교’로 비교가 시작되고, 성
         await waitForApp(page);
         await createJob(page, { name: "E2E 다시 비교", source, destination, mode: "sync" });
         await dismissToasts(page);
-        await page.locator("#job-compare").click();
-        await waitCompareIdle(page);
-
-        // 비교 뒤 대상에 파일이 늘면 사전 확인이 실행을 막는다
-        f_File(join(destination, "late.txt"), "added after compare");
-        await f_RunSync(page, 1);
-        const drift = page.getByRole("dialog", { name: "비교 뒤 바뀐 파일이 있습니다" });
-        await expect(drift).toBeVisible({ timeout: 60_000 });
-        await drift.locator("footer").getByRole("button", { name: "닫기", exact: true }).click();
-        await expect(drift).toBeHidden();
-        await dismissToasts(page);
+        await f_BlockRun(page);
 
         const panel = page.locator("#job-run-panel");
         const recompare = page.locator("#run-recompare");
-        await expect(panel.locator('[data-status="blocked"]')).toBeVisible();
         await expect(recompare).toHaveCount(1);
         await expect(recompare).toBeEnabled();
-        await recompare.click();
+        // 누른 단추는 사라지지만 초점은 탭 본문에 남는다
+        const tabPanel = page.locator("#job-panel-files");
+        await recompare.focus();
+        await page.keyboard.press("Enter");
+        await expect(tabPanel).toBeFocused();
         await waitCompareIdle(page);
         await expect(panel).toHaveCount(0);
+        await expect(tabPanel).toBeFocused();
         await expect(page.getByRole("button", { name: /^삭제\s*2/ })).toBeVisible();
         expect(existsSync(join(destination, "extra.txt"))).toBe(true);
 
@@ -153,6 +164,35 @@ test("막힌 실행 결과의 ‘다시 비교’로 비교가 시작되고, 성
             timeout: 60_000,
         });
         await expect(recompare).toHaveCount(0);
+
+        expectNoConsoleErrors(harness.consoleErrors);
+    } finally {
+        await harness.close();
+    }
+});
+
+test("‘다시 비교’가 실패하면 옛 실행 결과 대신 비교 오류가 보인다", async () => {
+    test.skip(!HAS_RCLONE, "실제 rclone이 없어 비교 실패 E2E를 건너뜁니다.");
+
+    const harness = await launchApp({ root });
+    try {
+        const { page } = harness;
+        await waitForApp(page);
+        await createJob(page, { name: "E2E 비교 실패", source, destination, mode: "sync" });
+        await dismissToasts(page);
+        await f_BlockRun(page);
+
+        // source는 이 테스트만 쓰는 임시 폴더(root) 안에 있다
+        rmSync(source, { recursive: true, force: true });
+        const tabPanel = page.locator("#job-panel-files");
+        await page.locator("#run-recompare").focus();
+        await page.keyboard.press("Enter");
+        await expect(tabPanel.getByRole("alert")).toContainText("비교하지 못했습니다", {
+            timeout: 60_000,
+        });
+        await expect(page.locator("#job-run-panel")).toHaveCount(0);
+        await expect(tabPanel).toBeFocused();
+        expect(existsSync(join(destination, "extra.txt"))).toBe(true);
 
         expectNoConsoleErrors(harness.consoleErrors);
     } finally {
