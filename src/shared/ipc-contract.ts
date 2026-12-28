@@ -23,6 +23,7 @@ import type {
     typRemoteConfigCreateInput,
     typRemoteConfigDeleteInput,
     typRemoteConfigNameInput,
+    typRemoteConfigRenameInput,
     typRemoteConfigUpdateInput,
 } from "@/shared/schemas/remote-config";
 import type { typRunRecord, typStartRunInput } from "@/shared/schemas/run";
@@ -48,6 +49,8 @@ import type {
     itfRemoteConfigView,
     itfRemoteDeleteResult,
     itfRemoteProvider,
+    itfRemoteRenamePreview,
+    itfRemoteRenameResult,
     itfRemoteUsage,
 } from "@/shared/types/remote-config";
 import type { itfDirListing, itfRemoteBookmark, itfRemoteFeatures } from "@/shared/types/remotes";
@@ -90,6 +93,8 @@ export const IPC_CHANNELS = {
     remoteConfigCreate: "remoteConfig:create",
     remoteConfigUpdate: "remoteConfig:update",
     remoteConfigDelete: "remoteConfig:delete",
+    remoteConfigRenamePreview: "remoteConfig:renamePreview",
+    remoteConfigRename: "remoteConfig:rename",
     remoteConfigReconnect: "remoteConfig:reconnect",
     remoteConfigAnswer: "remoteConfig:answer",
     remoteConfigAuthCancel: "remoteConfig:authCancel",
@@ -153,6 +158,13 @@ export interface itfAppNotice {
 export type typBinarySource = "manual" | "path" | "common";
 export type typConfigSource = "manual" | "env" | "auto" | "none";
 
+/** 이 환경에서 앱이 remote 이름을 바꿀 수 있는지(Windows, 실측한 rclone 정식 버전만) */
+export interface itfRemoteRenameSupport {
+    supported: boolean;
+    /** supported가 false일 때 화면에 보일 이유 */
+    reason: string | null;
+}
+
 /**
  * rclone:detect 결과. 감지 실패도 오류 envelope가 아니라 problem으로 돌려준다(화면이 온보딩을 그림).
  */
@@ -175,6 +187,7 @@ export interface itfRcloneEnvironment {
     remoteTypes: Record<string, string>;
     /** RCLONE_NOT_FOUND | RCLONE_NOT_EXECUTABLE | RCLONE_VERSION_UNSUPPORTED | CONFIG_NOT_FOUND | null */
     problem: typAppErrorPayload | null;
+    remoteRename: itfRemoteRenameSupport;
     warnings: string[];
     /** ISO */
     detectedAt: string;
@@ -282,6 +295,15 @@ export interface itfRcloneGuiApi {
         ): Promise<typApiResult<{ name: string; reauthSuggested: boolean }>>;
         /** 예약 켜진 참조 작업이 있는데 disableSchedules가 없으면 CONFIRM_REQUIRED */
         remove(input: typRemoteConfigDeleteInput): Promise<typApiResult<itfRemoteDeleteResult>>;
+        /** 이름 변경 확인 창용. 바뀔 작업·북마크와 끊긴 참조(이름별)를 돌려준다. 파일은 바꾸지 않는다 */
+        renamePreview(
+            input: typRemoteConfigNameInput,
+        ): Promise<typApiResult<itfRemoteRenamePreview>>;
+        /**
+         * remote 이름과 작업·북마크 참조를 함께 바꾼다. 확인한 id 목록이 지금과 다르면 CONFIRM_REQUIRED,
+         * 비교·실행·탐색·인증 중이면 BUSY. 실패 문구(error.message)는 할 일까지 담으므로 그대로 보인다
+         */
+        rename(input: typRemoteConfigRenameInput): Promise<typApiResult<itfRemoteRenameResult>>;
         /** OAuth 재인증. 진행 이벤트로 결과를 알린다 */
         reconnect(input: typRemoteConfigNameInput): Promise<typApiResult<{ name: string }>>;
         /** 진행 중인 OAuth 질문에 답한다 */

@@ -653,6 +653,24 @@ describe("clsRunService 실제 실행 게이트", () => {
 });
 
 describe("clsRunService 락·취소·실패", () => {
+    it("remote 이름 변경 중이면 경로·remote 확인보다 먼저 BUSY, 자동 실행도 이력·예약 변경 없음", async () => {
+        const h = f_Harness({
+            job: f_Job({ source: "no-such-remote:x" }),
+        });
+        const release = h.activity.beginExclusive();
+        const manual = await f_Err(h.svc.start({ jobId: JOB_ID, dryRun: true }));
+        const auto = await f_Err(h.svc.startAuto(JOB_ID));
+        expect([manual.code, auto.code]).toEqual(["BUSY", "BUSY"]);
+        expect(h.begun).toEqual([]);
+        expect(h.bookkeeping).toEqual([]);
+        expect(h.events).toEqual([]);
+        release();
+        // 풀리면 원래 오류가 나고, 실패한 시작은 공유 보유를 남기지 않는다
+        const after = await f_Err(h.svc.start({ jobId: JOB_ID, dryRun: true }));
+        expect(after.code).toBe("REMOTE_NOT_FOUND");
+        h.activity.beginExclusive()();
+    });
+
     it("비교 중이면 BUSY(이력·프로세스 없음), 실행 중 두 번째 시작도 BUSY", async () => {
         const h = f_Harness({ script: null });
         const release = h.activity.acquire(

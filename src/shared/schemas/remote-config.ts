@@ -68,6 +68,22 @@ export const zRemoteConfigDeleteInput = z
     .strict();
 export type typRemoteConfigDeleteInput = z.infer<typeof zRemoteConfigDeleteInput>;
 
+const zConfirmedIds = z.array(z.uuid()).max(5000);
+
+/** 화면이 보여 준 목록을 함께 받아 main이 지금 목록과 대조한다(INT-20261228-131814 FR-9·FR-15) */
+export const zRemoteConfigRenameInput = z
+    .object({
+        name: zRemoteConfigName,
+        newName: zRemoteConfigName,
+        confirmedJobIds: zConfirmedIds,
+        confirmedBookmarkIds: zConfirmedIds,
+        /** 새 이름을 이미 가리키는 끊긴 작업·북마크 중 동의한 것. 없으면 빈 배열 */
+        confirmedDanglingJobIds: zConfirmedIds,
+        confirmedDanglingBookmarkIds: zConfirmedIds,
+    })
+    .strict();
+export type typRemoteConfigRenameInput = z.infer<typeof zRemoteConfigRenameInput>;
+
 export const zRemoteConfigAnswerInput = z
     .object({
         state: z.string().min(1).max(200),

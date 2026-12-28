@@ -60,6 +60,7 @@ import { clsOsScheduler, osSchedulerAvailability } from "@/main/services/os-sche
 import { clsPathService } from "@/main/services/path-service";
 import { clsRemoteOps } from "@/main/services/remote-ops";
 import { clsRemoteConfigService } from "@/main/services/remote-config-service";
+import { clsRemoteRenameService } from "@/main/services/remote-rename-service";
 import { clsRemoteService } from "@/main/services/remote-service";
 import { clsActiveRunStore, recoverActiveRun } from "@/main/services/run-recovery";
 import { clsRunService } from "@/main/services/run-service";
@@ -154,6 +155,7 @@ interface itfServices {
     rcloneEnv: clsRcloneEnv;
     remoteService: clsRemoteService;
     remoteConfig: clsRemoteConfigService;
+    remoteRename: clsRemoteRenameService;
     wsl: clsWslService;
     excludes: clsExcludeService;
 }
@@ -372,6 +374,10 @@ async function f_QuitFlow(source: typQuitSource): Promise<void> {
             if ((await f_AskQuit("stuck", run.jobName)) === "keep") return;
             logger.warn(`끝나지 않은 실행을 두고 종료(다음 시작 때 정리): run=${run.runId}`);
         }
+    }
+    // remote 이름 변경 중이면 DB 갱신(또는 되돌리기)까지 기다린다. 넘겨도 rclone은 강제 종료하지 않는다(D-06)
+    if (!(await svc.remoteRename.waitForQuit())) {
+        logger.warn("remote 이름 변경이 끝나지 않은 채 종료");
     }
     // OAuth 대기 중이면 rclone을 끝내고 이번에 만든 반쪽 remote를 정리한다(최대 5초, E-7)
     await svc.remoteConfig.disposeForQuit().catch((e: unknown) => {
@@ -669,6 +675,7 @@ async function f_InitCore(): Promise<itfServices> {
         rcloneEnv,
         pathService,
         remoteOps,
+        activity,
     });
     // remote 설정(추가·수정·삭제·재인증)은 rclone.conf를 rclone으로만 바꾼다(INT-006)
     const remoteConfig = new clsRemoteConfigService({
@@ -683,6 +690,16 @@ async function f_InitCore(): Promise<itfServices> {
                 mainWindow.webContents.send(IPC_EVENTS.remoteConfigAuthProgress, e);
             }
         },
+    });
+    // remote 이름 변경은 앱 전체 배타 잠금 안에서만 한다(INT-20261228-131814)
+    const remoteRename = new clsRemoteRenameService({
+        rcloneEnv,
+        activity,
+        db,
+        jobs,
+        bookmarks: remoteStore,
+        features: remoteService,
+        logger,
     });
     const compare = new clsCompareService({
         jobs,
@@ -707,6 +724,7 @@ async function f_InitCore(): Promise<itfServices> {
         rcloneEnv,
         excludes: excludeStore,
         compare,
+        activity,
     });
     const runs = new clsRunService({
         jobs,
@@ -749,7 +767,7 @@ async function f_InitCore(): Promise<itfServices> {
         jobs,
         settings,
         runs,
-        checkPaths: (job) => precheckJobPaths(job, { pathService, settings }),
+        checkPaths: (job) => precheckJobPaths(job, { pathService, settings, activity }),
         notify: f_Notify,
         logger,
         onIdle: (code) => {
@@ -778,6 +796,7 @@ async function f_InitCore(): Promise<itfServices> {
         rcloneEnv,
         remoteService,
         remoteConfig,
+        remoteRename,
         wsl,
         excludes,
     };
@@ -790,7 +809,7 @@ async function f_StartGui(hidden: boolean): Promise<void> {
     if (guiStarted || !svc) return;
     guiStarted = true;
     const { settings, jobs, history, compare, fileDiff, runs, scheduler, osScheduler } = svc;
-    const { rcloneEnv, remoteService, remoteConfig, wsl, excludes, groups } = svc;
+    const { rcloneEnv, remoteService, remoteConfig, remoteRename, wsl, excludes, groups } = svc;
     f_SyncLoginItem(settings.get().ui.launchAtLogin);
 
     powerMonitor.on("resume", () => {
@@ -818,6 +837,7 @@ async function f_StartGui(hidden: boolean): Promise<void> {
         groups,
         remotes: remoteService,
         remoteConfig,
+        remoteRename,
         getWindow: () => mainWindow,
     });
 

@@ -97,3 +97,57 @@ describe("clsActivityLock 탐색 락 (INT-002 T-02)", () => {
         release();
     });
 });
+
+describe("clsActivityLock 배타 잠금·공유 보유 (INT-20261228-131814 FR-8)", () => {
+    const BUSY = expect.objectContaining({ code: "BUSY" });
+
+    it("실행·탐색·공유 보유·다른 배타 중 하나라도 있으면 배타는 BUSY, 풀리면 잡힌다", () => {
+        const lock = new clsActivityLock();
+        const holders: Array<() => () => void> = [
+            () => lock.acquire(COMPARE, msg),
+            () => lock.acquire(RUN, msg),
+            () => lock.beginBrowse(["other"]),
+            () => lock.beginShared(),
+            () => lock.beginExclusive(),
+        ];
+        for (const hold of holders) {
+            const release = hold();
+            expect(() => lock.beginExclusive()).toThrow(BUSY);
+            release();
+            lock.beginExclusive()();
+        }
+    });
+
+    it("배타 중에는 실행·탐색(이름 없음 포함)·확인·공유 보유가 모두 BUSY", () => {
+        const lock = new clsActivityLock();
+        const release = lock.beginExclusive();
+        expect(() => lock.acquire(RUN, msg)).toThrow(BUSY);
+        expect(() => lock.beginBrowse(["a"])).toThrow(BUSY);
+        expect(() => lock.beginBrowse([])).toThrow(BUSY);
+        expect(() => lock.assertNoBrowse(["a"])).toThrow(BUSY);
+        expect(() => lock.assertNoBrowse([])).toThrow(BUSY);
+        expect(() => lock.beginShared()).toThrow(BUSY);
+        release();
+        expect(() => lock.assertNoBrowse([])).not.toThrow();
+        lock.beginShared()();
+    });
+
+    it("공유 보유는 서로와 비교·실행·탐색을 막지 않고, 모두 풀려야 배타가 잡힌다", () => {
+        const lock = new clsActivityLock();
+        const a = lock.beginShared();
+        const b = lock.beginShared();
+        lock.acquire(RUN, msg)();
+        lock.beginBrowse(["a"])();
+        a();
+        a();
+        expect(() => lock.beginExclusive()).toThrow(BUSY);
+        b();
+        const release = lock.beginExclusive();
+        release();
+        const next = lock.beginExclusive();
+        // 앞 배타의 해제를 다시 불러도 다음 배타를 풀지 않는다
+        release();
+        expect(() => lock.beginShared()).toThrow(BUSY);
+        next();
+    });
+});

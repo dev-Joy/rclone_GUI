@@ -106,6 +106,7 @@ beforeAll(() => {
         rcloneEnv: env,
         pathService: new clsPathService({ rcloneEnv: env }),
         remoteOps: ops,
+        activity,
         run: async (binary, args, opts) => {
             calls.push([...args]);
             return runRclone(binary, args, opts);

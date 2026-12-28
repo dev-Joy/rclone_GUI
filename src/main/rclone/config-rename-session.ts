@@ -5,6 +5,8 @@
  * - 직전 입력 뒤에 온, 개행으로 끝난 줄에서 기대 문구를 확인한 다음에만 한 줄을 보낸다.
  * - 새 이름을 보내기 전에 중단하면 입력을 닫고 잠깐 기다린 뒤 강제 종료한다.
  *   새 이름을 보낸 뒤에는 절대 강제 종료하지 않는다(저장 중 강제 종료는 rclone.conf를 잃을 수 있음, D-06).
+ *   앱이 먼저 끝나도 죽지 않게 detached로 띄운다(Windows의 Node는 그 밖의 자식을 앱과 함께 강제 종료한다).
+ *   앱이 끝나면 stdin이 닫혀 rclone은 EOF로 스스로 끝난다.
  * - 이름이 바뀌었는지는 판단하지 않는다. 호출자가 remote 목록을 다시 읽어 판정한다(FR-3).
  * - rclone 출력 원문은 결과·오류·로그에 담지 않는다.
  *
@@ -89,6 +91,8 @@ export interface itfRenameSessionOptions {
 const DEFAULT_ABORT_WAIT_MS = 2_000;
 const DEFAULT_KILL_WAIT_MS = 5_000;
 const DEFAULT_EXIT_WAIT_MS = 30_000;
+/** 한 세션이 새 이름을 보낸 뒤 돌아오기까지 걸릴 수 있는 최대 시간(대화 + 종료 대기) */
+export const RENAME_SESSION_MAX_MS = RCLONE_TIMEOUTS.remoteConfig + DEFAULT_EXIT_WAIT_MS;
 /** 누적할 stdout 상한(글자 수) */
 const MAX_OUTPUT_CHARS = 1024 * 1024;
 
@@ -213,6 +217,7 @@ export async function renameRemoteViaConfig(
         child = (opts.spawn ?? nodeSpawn)(opts.binaryPath, args, {
             shell: false,
             windowsHide: true,
+            detached: true,
             stdio: ["pipe", "pipe", "pipe"],
             env: buildRcloneEnv(process.env).env,
         });
@@ -232,6 +237,12 @@ export async function renameRemoteViaConfig(
         f_Closed();
     });
     child.once("close", f_Closed);
+    // 파이프·핸들이 모자라 시작하지 못하면 stdio 없이 error만 온다(타입에는 없음)
+    const pipes: Partial<Pick<typeof child, "stdin" | "stdout" | "stderr">> = child;
+    if (!pipes.stdin || !pipes.stdout || !pipes.stderr) {
+        f_Closed();
+        return f_Result("menu", "spawnFailed");
+    }
     child.stdin.on("error", () => {
         // 먼저 끝난 프로세스에 쓰면 EPIPE가 난다
         inputFailed = true;

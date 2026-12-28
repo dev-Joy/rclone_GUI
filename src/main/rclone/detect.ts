@@ -20,6 +20,7 @@ import {
     hintForRcloneError,
     MIN_RCLONE_VERSION,
     parseRcloneVersion,
+    remoteRenameSupport,
     VERIFIED_RCLONE_VERSION,
     type itfRcloneVersion,
 } from "@/main/parsers/rclone-env-parser";
@@ -45,6 +46,7 @@ export interface itfRcloneEnvDeps extends itfConfigDeps {
     /** 폴더 안 이름 목록(WinGet Packages 탐색용) */
     readDir: (p: string) => Promise<string[]>;
     now: () => Date;
+    platform: NodeJS.Platform;
     logger: Pick<clsLogger, "info" | "warn">;
 }
 
@@ -148,6 +150,7 @@ export class clsRcloneEnv {
             readDir: f_ReadDir,
             env: process.env,
             now: () => new Date(),
+            platform: process.platform,
             ...init,
         };
     }
@@ -170,6 +173,15 @@ export class clsRcloneEnv {
             })
             .catch(() => undefined);
         return promise;
+    }
+
+    /**
+     * 진행 중인 감지가 끝나기를 기다린 뒤 새로 감지한다. detect(true)는 진행 중인 감지를 그대로 돌려주므로,
+     * rclone.conf를 바꾼 뒤 최신 remote 목록이 필요하면 이 메서드를 쓴다(INT-20261228-131814 FR-6).
+     */
+    async redetect(): Promise<itfRcloneEnvironment> {
+        while (this.inflight) await this.inflight.promise.catch(() => undefined);
+        return this.detect(true);
     }
 
     /** 이후 단계(비교·실행·probe)용. 문제가 있으면 그 코드로 던진다 */
@@ -199,11 +211,14 @@ export class clsRcloneEnv {
         return listRemotes(rt.binaryPath, configPath, this.deps);
     }
 
-    /** 이미 정한 설정 파일 경로로 remote 이름 목록을 읽는다(실행 전 remote 존재 확인, FR-24) */
-    async listRemotesAt(configPath: string | null): Promise<string[]> {
+    /**
+     * 이미 정한 설정 파일 경로로 remote 이름 목록을 읽는다(실행 전 remote 존재 확인, FR-24).
+     * binaryPath를 주면 감지 결과 대신 그 rclone을 쓴다(이름 변경 중 설정이 바뀌어도 같은 rclone으로 판정).
+     */
+    async listRemotesAt(configPath: string | null, binaryPath?: string): Promise<string[]> {
         if (configPath === null) return [];
-        const rt = await this.require();
-        return listRemotes(rt.binaryPath, configPath, this.deps);
+        const binary = binaryPath ?? (await this.require()).binaryPath;
+        return listRemotes(binary, configPath, this.deps);
     }
 
     private async tryBinary(path: string): Promise<typTryResult> {
@@ -317,6 +332,7 @@ export class clsRcloneEnv {
             remotes: [],
             remoteTypes: {},
             problem: null,
+            remoteRename: remoteRenameSupport(this.deps.platform, null),
             warnings,
             detectedAt: this.deps.now().toISOString(),
         };
@@ -335,6 +351,7 @@ export class clsRcloneEnv {
             versionText: v.text,
             os: v.os,
             arch: v.arch,
+            remoteRename: remoteRenameSupport(this.deps.platform, v),
         };
         if (compareVersions(v, VERIFIED_RCLONE_VERSION) > 0) {
             warnings.push(

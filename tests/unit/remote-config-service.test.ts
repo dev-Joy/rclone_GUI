@@ -89,6 +89,7 @@ function f_Env(over: Partial<itfRcloneEnvironment> = {}): itfRcloneEnvironment {
         remotes: ["r1", "ab"],
         remoteTypes: { r1: "sftp" },
         problem: null,
+        remoteRename: { supported: true, reason: null },
         warnings: [],
         detectedAt: NOW,
         ...over,

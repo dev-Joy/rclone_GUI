@@ -24,6 +24,7 @@ import {
     type itfProcessResult,
     type typRunRclone,
 } from "@/main/rclone/process";
+import type { clsActivityLock } from "@/main/services/activity-lock";
 import { resolveJobContext } from "@/main/services/job-context";
 import type { clsCompareService } from "@/main/services/compare-service";
 import type { clsExcludeStore } from "@/main/store/exclude-store";
@@ -50,6 +51,8 @@ export interface itfFileDiffServiceDeps {
     excludes: Pick<clsExcludeStore, "patternsFor">;
     /** 유효한 비교 결과(캐시) 조회 */
     compare: Pick<clsCompareService, "get">;
+    /** remote 이름 변경과 겹치지 않게 공유 보유를 잡는다 */
+    activity: Pick<clsActivityLock, "beginShared">;
     /** 기본 runRclone. 단위 테스트가 주입한다 */
     run?: typRunRclone;
 }
@@ -169,6 +172,15 @@ export class clsFileDiffService {
     }
 
     async diff(jobId: string, path: string): Promise<itfFileDiffData> {
+        const release = this.d.activity.beginShared();
+        try {
+            return await this.read(jobId, path);
+        } finally {
+            release();
+        }
+    }
+
+    private async read(jobId: string, path: string): Promise<itfFileDiffData> {
         const result = this.d.compare.get(jobId);
         if (!result) {
             throw new clsAppError(

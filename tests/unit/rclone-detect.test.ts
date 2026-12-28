@@ -48,6 +48,7 @@ interface itfFake {
     env?: Record<string, string>;
     rclonePath?: string | null;
     configPath?: string | null;
+    platform?: NodeJS.Platform;
 }
 
 function f_Make(o: itfFake = {}) {
@@ -80,6 +81,7 @@ function f_Make(o: itfFake = {}) {
         readDir: async (p) => o.dirs?.[p] ?? [],
         env: o.env ?? { Path: "C:\\fake\\bin" },
         now: () => new Date("2026-10-28T00:00:00.000Z"),
+        platform: o.platform ?? "win32",
     });
     return { env, calls, settings, files };
 }
@@ -404,5 +406,66 @@ describe("require / resolveConfigFor / listRemotes", () => {
         expect(await env.listRemotes(other)).toEqual(["a", "b"]);
         expect(calls.at(-1)!.args.slice(-2)).toEqual(["--config", other]);
         expect(await env.listRemotes()).toEqual([]);
+    });
+});
+
+describe("remote 이름 변경 지원 여부 (INT-20261228-131814 AC-12)", () => {
+    it.each([
+        ["1.65.0", true],
+        ["1.70.3", true],
+        ["1.75.1", true],
+        ["1.75.2", false],
+        ["1.76.0", false],
+        ["2.0.0", false],
+        ["1.70.0-beta.7", false],
+        ["1.75.1-DEV", false],
+        ["1.64.2", false],
+    ])("Windows rclone %s → %s", async (version, supported) => {
+        const { env } = f_Make({ files: [PATH_BIN], bins: { [PATH_BIN]: f_Ver(version) } });
+        const r = (await env.detect()).remoteRename;
+        expect(r.supported).toBe(supported);
+        expect(r.reason === null).toBe(supported);
+    });
+
+    it("Windows가 아니거나 rclone이 없으면 이유와 함께 끈다", async () => {
+        const linux = f_Make({
+            files: [PATH_BIN],
+            bins: { [PATH_BIN]: f_Ver("1.75.1") },
+            platform: "linux",
+        });
+        expect((await linux.env.detect()).remoteRename).toEqual({
+            supported: false,
+            reason: "리모트 이름 변경은 Windows에서만 쓸 수 있습니다.",
+        });
+        const none = await f_Make().env.detect();
+        expect(none.remoteRename).toMatchObject({ supported: false });
+        expect(none.remoteRename.reason).toContain("rclone을 확인하지 못해");
+    });
+});
+
+describe("redetect·listRemotesAt (INT-20261228-131814 AC-24)", () => {
+    it("진행 중인 감지를 기다린 뒤 새로 감지해 최신 remote 목록을 돌려준다", async () => {
+        const remotes = { stdout: "old-a: local\n" };
+        const { env, calls } = f_Make({
+            files: [PATH_BIN, CONF],
+            configPath: CONF,
+            bins: { [PATH_BIN]: f_Ver("1.75.1") },
+            remotes,
+        });
+        const first = env.detect();
+        const again = env.redetect();
+        expect((await first).remotes).toEqual(["old-a"]);
+        remotes.stdout = "new-a: local\n";
+        expect((await again).remotes).toEqual(["new-a"]);
+        expect((await env.detect()).remotes).toEqual(["new-a"]);
+        expect(versionCalls(calls)).toHaveLength(2);
+    });
+
+    it("listRemotesAt에 binaryPath를 주면 감지 없이 그 rclone을 쓴다", async () => {
+        const { env, calls } = f_Make({ remotes: { stdout: "a:\n" } });
+        expect(await env.listRemotesAt(CONF, OLD_BIN)).toEqual(["a"]);
+        expect(calls).toHaveLength(1);
+        expect(calls[0]).toMatchObject({ bin: OLD_BIN });
+        expect(calls[0]!.args).toContain(CONF);
     });
 });

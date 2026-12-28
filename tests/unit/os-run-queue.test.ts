@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 // ========== Internal imports ==========
 import { clsAppError } from "@/main/lib/app-error";
+import { clsActivityLock } from "@/main/services/activity-lock";
 import {
     checkOsRunEntry,
     clsOsRunQueue,
@@ -316,6 +317,7 @@ describe("순수 함수", () => {
 
     it("precheckJobPaths: 형식 오류는 재시도 없음, 원본 없음은 재시도, 대상 없음(새 폴더)은 통과", async () => {
         const settings = { get: () => createDefaultSettings() };
+        const activity = new clsActivityLock();
         const job = f_Job(1);
         expect(
             await precheckJobPaths(
@@ -323,6 +325,7 @@ describe("순수 함수", () => {
                 {
                     pathService: f_PathSvc(f_Probe({}), f_Probe({})),
                     settings,
+                    activity,
                 },
             ),
         ).toMatchObject({ ok: false, retryable: false });
@@ -330,6 +333,7 @@ describe("순수 함수", () => {
             await precheckJobPaths(job, {
                 pathService: f_PathSvc(f_Probe({}), f_Probe({})),
                 settings,
+                activity,
             }),
         ).toEqual({ ok: true });
         expect(
@@ -339,12 +343,14 @@ describe("순수 함수", () => {
                     f_Probe({}),
                 ),
                 settings,
+                activity,
             }),
         ).toEqual({ ok: false, retryable: true, code: "PATH_NOT_FOUND" });
         expect(
             await precheckJobPaths(job, {
                 pathService: f_PathSvc(f_Probe({ isDirectory: false }), f_Probe({})),
                 settings,
+                activity,
             }),
         ).toEqual({ ok: false, retryable: false, code: "PATH_NOT_DIRECTORY" });
         expect(
@@ -359,8 +365,32 @@ describe("순수 함수", () => {
                     }),
                 ),
                 settings,
+                activity,
             }),
         ).toEqual({ ok: true });
+    });
+
+    it("precheckJobPaths: 확인하는 동안 공유 보유를 잡고 놓는다. remote 이름 변경 중이면 BUSY", async () => {
+        const settings = { get: () => createDefaultSettings() };
+        const activity = new clsActivityLock();
+        const probed: string[] = [];
+        const pathService = {
+            probe: async ({ path }: { path: string }) => {
+                probed.push(path);
+                expect(() => activity.beginExclusive()).toThrow(
+                    expect.objectContaining({ code: "BUSY" }),
+                );
+                return f_Probe({});
+            },
+        };
+        const deps = { pathService, settings, activity };
+        expect(await precheckJobPaths(f_Job(1), deps)).toEqual({ ok: true });
+        expect(probed).toHaveLength(2);
+
+        const release = activity.beginExclusive();
+        expect(await precheckJobPaths(f_Job(1), deps)).toMatchObject({ ok: false, code: "BUSY" });
+        expect(probed).toHaveLength(2);
+        release();
     });
 });
 
@@ -446,6 +476,20 @@ describe("clsOsRunQueue", () => {
         expect(off.startCalls).toHaveLength(1);
         expect(off.blocked).toHaveLength(1);
         expect(off.idles).toEqual([2]);
+    });
+
+    it("경로 확인이 BUSY(remote 이름 변경 중)면 이력 없이 기다렸다가 바뀐 작업으로 다시 확인한다", async () => {
+        const h = f_Harness([f_Job(1)], {
+            paths: [{ ok: false, retryable: false, code: "BUSY" }, { ok: true }],
+        });
+        h.queue.enqueue(f_Id(1));
+        await h.clock.advance(0);
+        expect(h.startCalls).toEqual([]);
+        await h.clock.advance(5_000);
+        expect(h.pathChecks.map((p) => p.at)).toEqual([0, 5_000]);
+        expect(h.startCalls.map((c) => c.at)).toEqual([5_000]);
+        expect(h.blocked).toEqual([]);
+        expect(h.idles).toEqual([]);
     });
 
     it("60분: BUSY가 계속되면 60분+ 뒤 blocked(BUSY 문구), 뒤 항목은 자기 대기 시각 기준", async () => {

@@ -2,6 +2,12 @@
 
 이 파일은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르며, `z_skill_git_commit`·`z_skill_git_to_merge`가 `main`/`master` 반영 시 실제 변경 내역을 기록합니다.
 
+## [0.1.103] - 2026-12-28
+
+### Added
+
+- remote 이름 변경 기능의 내부 처리: 진행 중 다른 작업 차단, 결과 재확인, 실패 시 이름 되돌리기(아직 화면에서 쓰지 않음)
+
 ## [0.1.102] - 2026-12-28
 
 ### Added

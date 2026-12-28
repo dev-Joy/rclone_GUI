@@ -15,6 +15,7 @@ import {
     type itfProcessResult,
     type typRunRclone,
 } from "@/main/rclone/process";
+import { clsActivityLock } from "@/main/services/activity-lock";
 import {
     BINARY_SNIFF_BYTES,
     clsFileDiffService,
@@ -171,6 +172,7 @@ function f_Deps(o: {
         },
         excludes: { patternsFor: () => [] },
         compare: { get: o.getOverride ?? (() => o.result) },
+        activity: new clsActivityLock(),
         run: o.run,
     };
 }
@@ -431,5 +433,28 @@ describe("clsFileDiffService", () => {
         const deps = f_Deps({ result: f_Result([f_Entry()]), run: h.run });
         const data = await new clsFileDiffService(deps).diff(JOB_ID, "a.txt");
         expect(data).toMatchObject({ path: "a.txt", status: "modified", mode: "sync" });
+    });
+
+    it("remote 이름 변경과 겹치지 않는다: 읽는 동안 배타는 BUSY, 배타 중에는 cat 없이 BUSY", async () => {
+        const activity = new clsActivityLock();
+        const h = f_Runner(() => {
+            expect(() => activity.beginExclusive()).toThrow(
+                expect.objectContaining({ code: "BUSY" }),
+            );
+            return f_Res(Buffer.from("x"));
+        });
+        const svc = new clsFileDiffService({
+            ...f_Deps({ result: f_Result([f_Entry()]), run: h.run }),
+            activity,
+        });
+        await svc.diff(JOB_ID, "a.txt");
+        expect(h.calls).toHaveLength(2);
+        const release = activity.beginExclusive();
+        await expect(svc.diff(JOB_ID, "a.txt")).rejects.toMatchObject({ code: "BUSY" });
+        expect(h.calls).toHaveLength(2);
+        release();
+        // 실패한 비교도 공유 보유를 남기지 않는다
+        await expect(svc.diff(JOB_ID, "none.txt")).rejects.toMatchObject({ code: "NOT_FOUND" });
+        activity.beginExclusive()();
     });
 });

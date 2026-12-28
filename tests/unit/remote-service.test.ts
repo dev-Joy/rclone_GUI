@@ -2,11 +2,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ========== Internal imports ==========
 import { clsAppError } from "@/main/lib/app-error";
 import type { itfProcessResult } from "@/main/rclone/process";
+import { clsActivityLock } from "@/main/services/activity-lock";
 import { clsRemoteService } from "@/main/services/remote-service";
 import { migrateSchema } from "@/main/store/db-schema";
 import { clsRemoteStore } from "@/main/store/remote-store";
@@ -75,12 +76,15 @@ interface itfOptions {
     probe?: itfPathProbe;
     /** rcloneEnv.require가 던진다(rclone 없음) */
     requireFails?: boolean;
+    /** rclone을 부르는 순간의 잠금을 볼 때 */
+    onRun?: (activity: clsActivityLock) => void;
 }
 
 function f_Make(o: itfOptions = {}) {
     const runs: Array<{ args: string[]; timeoutMs: number | null }> = [];
     const probes: typTestPathInput[] = [];
     const opsCalls: string[][] = [];
+    const activity = new clsActivityLock();
     const service = new clsRemoteService({
         store: f_Store(),
         rcloneEnv: {
@@ -106,13 +110,58 @@ function f_Make(o: itfOptions = {}) {
                 return task();
             },
         },
+        activity,
         run: async (_bin, args, opts) => {
             runs.push({ args: [...args], timeoutMs: opts.timeoutMs });
+            o.onRun?.(activity);
             return f_Res(o.result);
         },
     });
-    return { service, runs, probes, opsCalls };
+    return { service, runs, probes, opsCalls, activity };
 }
+
+describe("clsRemoteService remote 이름 변경 중 (INT-20261228-131814 AC-10·24)", () => {
+    it("북마크 추가·수정과 features는 BUSY, 풀리면 된다", async () => {
+        const { service, activity, runs } = f_Make();
+        const input = { alias: "a", remoteName: "test-remote", basePath: "" };
+        const b = await service.create(input);
+        const release = activity.beginExclusive();
+        const busy = { code: "BUSY" };
+        await expect(service.create({ ...input, alias: "b" })).rejects.toMatchObject(busy);
+        await expect(service.update({ ...input, id: b.id })).rejects.toMatchObject(busy);
+        await expect(service.features("test-remote:", CONF)).rejects.toMatchObject(busy);
+        expect(runs).toEqual([]);
+        release();
+        await expect(service.create({ ...input, alias: "b" })).resolves.toMatchObject({
+            alias: "b",
+        });
+        // 끝난 호출은 공유 보유를 남기지 않는다(실패한 것 포함)
+        activity.beginExclusive()();
+    });
+
+    it("features가 rclone을 부르는 동안에는 이름 변경(배타)을 잡을 수 없다", async () => {
+        const f_Exclusive = vi.fn<(activity: clsActivityLock) => void>((activity) => {
+            activity.beginExclusive()();
+        });
+        const { service } = f_Make({ onRun: f_Exclusive });
+        await expect(service.features("test-remote:", CONF)).rejects.toMatchObject({
+            code: "BUSY",
+        });
+        expect(f_Exclusive).toHaveBeenCalledTimes(1);
+    });
+
+    it("clearFeatures 뒤에는 기능을 다시 읽는다", async () => {
+        const { service, runs } = f_Make({
+            result: { stdout: readFixture("features-local", "stdout") },
+        });
+        await service.features("test-remote:", CONF);
+        await service.features("test-remote:", CONF);
+        expect(runs).toHaveLength(1);
+        service.clearFeatures();
+        await service.features("test-remote:", CONF);
+        expect(runs).toHaveLength(2);
+    });
+});
 
 describe("clsRemoteService 북마크", () => {
     it("설정 파일이 없으면 CONFIG_REQUIRED", async () => {

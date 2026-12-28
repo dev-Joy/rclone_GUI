@@ -10,6 +10,7 @@
 
 // ========== Internal imports ==========
 import { redactSecrets } from "@/main/lib/logger";
+import type { itfRemoteRenameSupport } from "@/shared/ipc-contract";
 
 export interface itfRcloneVersion {
     major: number;
@@ -30,6 +31,14 @@ export interface itfConfigFileInfo {
 export const MIN_RCLONE_VERSION = "1.65.0";
 /** 실측으로 확인한 버전. 이보다 높으면 경고만 한다 */
 export const VERIFIED_RCLONE_VERSION = "1.75.1";
+/**
+ * remote 이름 변경을 켜는 버전 범위(INT-20261228-131814 FR-11). 상한은 VERIFIED_RCLONE_VERSION과 따로 둔다:
+ * 이름 변경 probe(`rclone-probes.mjs --only=config-rename`)를 새 버전에서 통과한 뒤에만 올린다.
+ */
+export const RENAME_MIN_RCLONE_VERSION = "1.65.0";
+export const RENAME_MAX_RCLONE_VERSION = "1.75.1";
+/** 정식 버전만(베타·DEV 등 접미사가 붙은 버전 제외) */
+const RELEASE_VERSION = /^v\d+\.\d+\.\d+$/;
 
 const VERSION_LINE = /^rclone (v(\d+)\.(\d+)\.(\d+)\S*)/m;
 const LOG_PREFIX = /^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?\s+/;
@@ -72,6 +81,33 @@ export function compareVersions(a: itfRcloneVersion | string, b: string): number
         if (x[i]! !== y[i]!) return x[i]! - y[i]!;
     }
     return 0;
+}
+
+/** 이 환경에서 remote 이름 변경을 켤지와, 못 켜는 이유 */
+export function remoteRenameSupport(
+    platform: NodeJS.Platform,
+    version: itfRcloneVersion | null,
+): itfRemoteRenameSupport {
+    if (platform !== "win32") {
+        return { supported: false, reason: "리모트 이름 변경은 Windows에서만 쓸 수 있습니다." };
+    }
+    if (version === null) {
+        return {
+            supported: false,
+            reason: "rclone을 확인하지 못해 리모트 이름을 바꿀 수 없습니다.",
+        };
+    }
+    if (
+        !RELEASE_VERSION.test(version.text) ||
+        compareVersions(version, RENAME_MIN_RCLONE_VERSION) < 0 ||
+        compareVersions(version, RENAME_MAX_RCLONE_VERSION) > 0
+    ) {
+        return {
+            supported: false,
+            reason: `리모트 이름 변경은 rclone 정식 버전 ${RENAME_MIN_RCLONE_VERSION}~${RENAME_MAX_RCLONE_VERSION}에서만 쓸 수 있습니다(지금 ${version.text}).`,
+        };
+    }
+    return { supported: true, reason: null };
 }
 
 /** `rclone config file` stdout. 경로만 읽고 파일 내용은 보지 않는다 */

@@ -420,8 +420,18 @@ export class clsRunService {
     /**
      * 실행을 시작하고 runId를 돌려준다(끝날 때까지 기다리지 않음). 진행은 run:event로 알린다.
      * 시작 전 검사(경로·rclone·게이트·BUSY)에 걸리면 이력 없이 오류를 던진다.
+     * 전역 락을 잡기 전의 검사 동안에도 공유 보유를 잡아 remote 이름 변경과 겹치지 않는다(이름 변경 중이면 바로 BUSY).
      */
     async start(input: typStartRunInput): Promise<{ runId: string }> {
+        const releaseShared = this.deps.activity.beginShared();
+        try {
+            return await this.startManual(input);
+        } finally {
+            releaseShared();
+        }
+    }
+
+    private async startManual(input: typStartRunInput): Promise<{ runId: string }> {
         const job = this.deps.jobs.get(input.jobId);
         const ctx = await resolveJobContext(job, this.deps);
         // 미리보기는 옮기지 않으므로 확인하지 않는다(rclone-notes #28: dry-run 출력이 같음)

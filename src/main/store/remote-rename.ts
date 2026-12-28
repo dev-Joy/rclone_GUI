@@ -74,6 +74,18 @@ export function renameRemoteReferences(
     return plan;
 }
 
+/** 원본·대상·백업 폴더가 가리키는 remote 이름(중복 제거, 대소문자 그대로) */
+export function remoteNamesInJob(
+    job: Pick<typJob, "source" | "destination" | "backupDir">,
+): Set<string> {
+    const names = new Set<string>();
+    for (const raw of [job.source, job.destination, job.backupDir]) {
+        const name = raw === null ? null : remoteNameOf(raw);
+        if (name !== null) names.add(name);
+    }
+    return names;
+}
+
 /** remotes(지금 remote 목록)에 없는 이름을 가리키는 작업·북마크를 이름별로 묶는다(이름 순) */
 export function findDanglingRemoteRefs(
     stores: itfRemoteRenameStores,
@@ -91,12 +103,9 @@ export function findDanglingRemoteRefs(
     };
     for (const job of stores.jobs.list()) {
         if (job.configPathOverride !== null) continue;
-        const names = new Set<string>();
-        for (const raw of [job.source, job.destination, job.backupDir]) {
-            const name = raw === null ? null : remoteNameOf(raw);
-            if (name !== null && !known.has(name)) names.add(name);
+        for (const name of remoteNamesInJob(job)) {
+            if (!known.has(name)) f_Ref(name).jobs.push(job);
         }
-        for (const name of names) f_Ref(name).jobs.push(job);
     }
     for (const b of stores.bookmarks.list()) {
         if (!known.has(b.remoteName)) f_Ref(b.remoteName).bookmarks.push(b);

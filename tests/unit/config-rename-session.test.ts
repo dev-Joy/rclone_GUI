@@ -18,6 +18,12 @@ import {
 } from "@/main/rclone/config-rename-session";
 import { clsAppError } from "@/main/lib/app-error";
 
+const killTree = vi.hoisted(() => vi.fn<(pid: number) => Promise<void>>(async () => undefined));
+vi.mock(import("@/main/rclone/process"), async (original) => ({
+    ...(await original()),
+    killProcessTree: killTree,
+}));
+
 type typKill = NonNullable<itfRenameSessionOptions["kill"]>;
 
 const BIN = "C:\\fake\\rclone.exe";
@@ -77,10 +83,11 @@ interface itfFakeOptions {
     /** 이 순서의 쓰기에서 EPIPE를 낸다(0부터) */
     epipeAt?: number;
     exitCode?: number;
+    pid?: number;
 }
 
 class clsFakeChild extends EventEmitter {
-    readonly pid = undefined;
+    readonly pid: number | undefined;
     readonly stdout = new PassThrough();
     readonly stderr = new PassThrough();
     readonly stdin: Writable;
@@ -92,6 +99,7 @@ class clsFakeChild extends EventEmitter {
 
     constructor(private readonly o: itfFakeOptions) {
         super();
+        this.pid = o.pid;
         this.stdin = new Writable({
             write: (chunk: Buffer, _enc, cb) => {
                 const index = this.written.length;
@@ -179,6 +187,7 @@ function f_Sent(count: number, from = "old-a", to = "new-a"): string[] {
 
 afterEach(() => {
     vi.unstubAllEnvs();
+    killTree.mockClear();
 });
 
 describe("renameRemoteViaConfig 정상 진행", () => {
@@ -225,11 +234,13 @@ describe("renameRemoteViaConfig 정상 진행", () => {
         const [file, args, options] = spawn.mock.calls[0] as unknown as [
             string,
             string[],
-            { shell: boolean; stdio: string[]; env: Record<string, string> },
+            { shell: boolean; detached: boolean; stdio: string[]; env: Record<string, string> },
         ];
         expect(file).toBe(BIN);
         expect(args).toEqual(["config", "--ask-password=false", "--config", CONF]);
         expect(options.shell).toBe(false);
+        // Windows의 Node는 detached가 아닌 자식을 앱이 끝날 때 강제 종료한다(D-06)
+        expect(options.detached).toBe(true);
         expect(options.stdio).toEqual(["pipe", "pipe", "pipe"]);
         expect(options.env).not.toHaveProperty("RCLONE_DELETE_EXCLUDED");
         expect(options.env.RCLONE_CONFIG_PASS).toBe("fake-pass");
@@ -425,6 +436,41 @@ describe("새 이름을 보낸 뒤 (강제 종료 0회, AC-3·22)", () => {
         await result.exited;
     });
 
+    it("출력이 상한을 넘어도 입력만 닫고 강제 종료하지 않는다", async () => {
+        const script = f_Script("1.75.1", ["old-a"], "old-a", "new-a");
+        script[3] = "x".repeat(1024 * 1024 + 1);
+        const { child, kill, result } = await f_Run({ script });
+        expect(result).toMatchObject({
+            stage: "menuBack",
+            outcome: "outputLimit",
+            newNameSent: true,
+            closed: true,
+        });
+        expect(child.written).toEqual(f_Sent(3));
+        expect(child.inputEnded).toBe(true);
+        expect(kill).not.toHaveBeenCalled();
+        expect(child.kill).not.toHaveBeenCalled();
+    });
+
+    it("기본 종료 함수(killProcessTree)도 새 이름을 보낸 뒤에는 0회, 보내기 전에는 그 pid로 1회", async () => {
+        const script = f_Script("1.75.1", ["old-a"], "old-a", "new-a");
+        script[3] = null;
+        const after = await f_Run(
+            { script, exitOnEof: false, pid: 4242 },
+            { timeoutMs: 100, kill: undefined },
+        );
+        expect(after.result).toMatchObject({ newNameSent: true, closed: false });
+        expect(killTree).not.toHaveBeenCalled();
+        expect(after.child.kill).not.toHaveBeenCalled();
+        after.child.finish();
+
+        await f_Run(
+            { script: [null], exitOnEof: false, pid: 4343 },
+            { timeoutMs: 10, killWaitMs: 20, kill: undefined },
+        );
+        expect(killTree.mock.calls).toEqual([[4343]]);
+    });
+
     it("새 이름을 보낸 뒤 비정상 종료·EPIPE도 newNameSent로 알린다", async () => {
         const script = f_Script("1.75.1", ["old-a"], "old-a", "new-a");
         script[3] = null;
@@ -464,6 +510,23 @@ describe("시작 실패·입력 검사", () => {
         await result.exited;
         expect(child.written).toEqual([]);
         expect(kill).not.toHaveBeenCalled();
+    });
+
+    it("stdio 없이 시작하지 못한 자식도 예외 없이 spawnFailed로 알린다", async () => {
+        const child = Object.assign(new EventEmitter(), {
+            pid: undefined,
+            stdin: undefined,
+            stdout: undefined,
+            stderr: undefined,
+        });
+        const { result } = await f_Run(
+            { script: [null] },
+            { spawn: () => child as unknown as ChildProcessWithoutNullStreams },
+        );
+        expect(result).toMatchObject({ outcome: "spawnFailed", newNameSent: false, closed: true });
+        // 뒤늦게 오는 error도 처리되지 않은 예외가 되지 않는다
+        expect(() => child.emit("error", new Error("EMFILE"))).not.toThrow();
+        await result.exited;
     });
 
     it("spawn이 바로 던져도 결과로 알린다", async () => {

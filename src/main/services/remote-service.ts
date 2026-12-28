@@ -8,6 +8,7 @@
  * - 저장소 기능(features, INT-003 FR-36): `backend features <remote 루트>`를 (rclone 경로, conf 경로, 루트) 키로
  *   앱 실행 동안 캐시한다. 실패·시간 초과는 알 수 없음(null)으로 돌려주고 캐시하지 않는다. 실행 락 안에서도
  *   부르므로 탐색 락(remote-ops)을 쓰지 않는다.
+ * - 북마크 추가·수정과 features는 공유 보유를 잡아 remote 이름 변경과만 겹치지 않는다(INT-20261228-131814 FR-8).
  * - 빈 폴더 가능 여부(INT-003 FR-30·FR-32): 로컬·UNC는 true, remote는 features의 canHaveEmptyDirs.
  *   어떤 실패도 던지지 않고 null(알 수 없음)로 돌려준다(비교·편집기 경고용).
  *
@@ -27,6 +28,7 @@ import { buildBackendFeaturesArgs, buildListDirsArgs } from "@/main/rclone/comma
 import { RCLONE_TIMEOUTS } from "@/main/rclone/config";
 import type { clsRcloneEnv } from "@/main/rclone/detect";
 import { clsProcessSpawnError, runRclone, type typRunRclone } from "@/main/rclone/process";
+import type { clsActivityLock } from "@/main/services/activity-lock";
 import type { clsPathService } from "@/main/services/path-service";
 import type { clsRemoteOps } from "@/main/services/remote-ops";
 import type { clsRemoteStore } from "@/main/store/remote-store";
@@ -48,6 +50,7 @@ export interface itfRemoteServiceDeps {
     rcloneEnv: Pick<clsRcloneEnv, "require" | "resolveConfigFor" | "listRemotes">;
     pathService: Pick<clsPathService, "probe">;
     remoteOps: Pick<clsRemoteOps, "run">;
+    activity: Pick<clsActivityLock, "beginShared">;
     /** 테스트에서 갈아끼운다. 기본은 runRclone */
     run?: typRunRclone;
 }
@@ -68,13 +71,17 @@ export class clsRemoteService {
     }
 
     async create(input: typRemoteCreateInput): Promise<itfRemoteBookmark> {
-        await this.f_AssertRemoteKnown(input.remoteName);
-        return this.deps.store.create(input);
+        return this.f_Shared(async () => {
+            await this.f_AssertRemoteKnown(input.remoteName);
+            return this.deps.store.create(input);
+        });
     }
 
     async update(input: typRemoteUpdateInput): Promise<itfRemoteBookmark> {
-        await this.f_AssertRemoteKnown(input.remoteName);
-        return this.deps.store.update(input);
+        return this.f_Shared(async () => {
+            await this.f_AssertRemoteKnown(input.remoteName);
+            return this.deps.store.update(input);
+        });
     }
 
     remove(id: string): void {
@@ -178,9 +185,21 @@ export class clsRemoteService {
 
     /**
      * remote 루트("name:")의 저장소 기능. 실패(시작 실패·시간 초과·0이 아닌 exit·해석 실패)는 모두 null 값이다.
-     * rclone 실행 파일이 없으면 RCLONE_* 오류를 던진다.
+     * rclone 실행 파일이 없으면 RCLONE_* 오류를, remote 이름 변경 중이면 BUSY를 던진다.
      */
     async features(root: string, configPath: string | null): Promise<itfBackendFeatures> {
+        return this.f_Shared(() => this.f_ReadFeatures(root, configPath));
+    }
+
+    /** 기능 캐시를 비운다(remote 이름이 바뀌면 같은 루트가 다른 저장소를 뜻할 수 있다) */
+    clearFeatures(): void {
+        this.featuresCache.clear();
+    }
+
+    private async f_ReadFeatures(
+        root: string,
+        configPath: string | null,
+    ): Promise<itfBackendFeatures> {
         const rt = await this.deps.rcloneEnv.require();
         const key = JSON.stringify([rt.binaryPath, configPath, root]);
         const hit = this.featuresCache.get(key);
@@ -229,6 +248,16 @@ export class clsRemoteService {
         }
         if (configPath === null) return { canHaveEmptyDirs: null };
         return { canHaveEmptyDirs: await this.canHaveEmptyDirs(parsed.path, configPath) };
+    }
+
+    /** 공유 보유를 잡고 실행한다. remote 이름 변경 중이면 BUSY */
+    private async f_Shared<T>(task: () => Promise<T>): Promise<T> {
+        const release = this.deps.activity.beginShared();
+        try {
+            return await task();
+        } finally {
+            release();
+        }
     }
 
     /** rclone.conf에 없는 remote는 북마크로 저장하지 않는다 */

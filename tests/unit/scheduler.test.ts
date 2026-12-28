@@ -464,6 +464,26 @@ describe("clsScheduler 알림", () => {
         expect(h.notices.filter((n) => n.message.includes("연속 실패"))).toHaveLength(2);
     });
 
+    it("BUSY(비교·실행·remote 이름 변경 중)는 연속 실패로 세지 않는다", async () => {
+        const h = f_Harness([f_Job(1, iso(-MIN))]);
+        const failed = {
+            status: "failed" as const,
+            error: { code: "RCLONE_FAILED" as const, message: "x" },
+        };
+        for (let i = 0; i < FAILURE_WARN_COUNT - 1; i += 1) {
+            h.advance(11 * MIN);
+            await h.sched.tick();
+            h.started.at(-1)!.resolve(failed);
+            await h.flush();
+        }
+        const count = h.notices.length;
+        h.advance(11 * MIN);
+        h.setBusy(true);
+        for (let i = 0; i < FAILURE_WARN_COUNT; i += 1) await h.sched.tick();
+        expect(h.notices).toHaveLength(count);
+        expect(h.logs.filter((l) => l.includes("연속 실패"))).toEqual([]);
+    });
+
     it("AC-9: 자동 실행 실패 코드가 RCLONE_KILLED면 외부 종료 안내를 쓴다", () => {
         const notice = autoOutcomeNotice({
             runId: "r",

@@ -201,6 +201,7 @@ function f_Queue(env: Awaited<ReturnType<typeof makeEnv>>, limits: Partial<itfOs
             precheckJobPaths(job, {
                 pathService: env.pathService,
                 settings: { get: () => env.settings },
+                activity: env.activity,
             }),
         notify: () => undefined,
         logger: { info: () => undefined, warn: () => undefined },

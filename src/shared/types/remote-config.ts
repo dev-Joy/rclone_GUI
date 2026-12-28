@@ -77,6 +77,42 @@ export interface itfRemoteDeleteResult {
     disabledJobIds: string[];
 }
 
+/** 지금 remote 목록에 없는 이름 하나와, 그 이름을 이미 가리키는 작업·북마크(INT-20261228-131814 D-05) */
+export interface itfRemoteDanglingRef {
+    remoteName: string;
+    jobs: itfRemoteUsageJob[];
+    bookmarks: itfRemoteUsageBookmark[];
+}
+
+/** 다른 remote를 감싸거나 가리킬 수 있는 종류의 remote(alias·crypt 등) */
+export interface itfWrappingRemote {
+    name: string;
+    type: string;
+}
+
+/** remoteConfig:renamePreview 결과. jobs·bookmarks는 실제로 바꿀 것만(대소문자까지 같고 백업 폴더 포함) */
+export interface itfRemoteRenamePreview {
+    jobs: itfRemoteUsageJob[];
+    bookmarks: itfRemoteUsageBookmark[];
+    /** 대소문자만 다른 이름을 가리켜 바꾸지 않는 작업·북마크 수 */
+    caseMismatchCount: number;
+    /** 작업별 rclone.conf를 써서 바꾸지 않는 작업 수 */
+    otherConfigJobs: number;
+    /** 이 remote를 감쌀 수 있는 종류의 다른 remote. 실제로 가리키는지는 확인하지 않았다 */
+    wrappingRemotes: itfWrappingRemote[];
+    /** 종류를 읽지 못한 다른 remote가 있는지. true면 wrappingRemotes가 비어도 "없음"이 아니다 */
+    wrappingUnknown: boolean;
+    /** 지금 remote 목록에 없는 이름을 가리키는 참조 전부. 화면은 새 이름과 정확히 같은 항목만 보여 준다 */
+    danglingRefs: itfRemoteDanglingRef[];
+}
+
+export interface itfRemoteRenameResult {
+    /** 새 이름 */
+    name: string;
+    updatedJobs: number;
+    updatedBookmarks: number;
+}
+
 /** rclone이 비대화형 흐름에서 돌려준 질문 하나(FR-15a) */
 export interface itfRemoteQuestion {
     state: string;

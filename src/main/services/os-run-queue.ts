@@ -6,7 +6,7 @@
  * - 진입 검사(작업 있음 → 켜짐 → 예약 방식 os → 일시정지 아님)는 시작할 때마다 다시 한다(락을 기다리는 사이 바뀔 수 있음).
  *   작업이 없으면 이력 없이 끝내고, 그 밖의 차단은 blocked 이력(SCHEDULE_SKIPPED)을 남긴다. 일시정지 차단은 알리지 않는다.
  * - 다른 실행이 락을 쥐고 있으면(BUSY) 5초마다 다시 보고, 60분이 넘으면 blocked(BUSY)로 끝낸다(실행 시작 뒤에는 세지 않음).
- * - 전송 전에 락 밖에서 경로 접근을 확인하고, 재시도할 오류(경로 없음·네트워크)는 2분 간격 3번 다시 본다.
+ * - 전송 전에 락 밖에서(remote 이름 변경과만 겹치지 않게 공유 보유) 경로 접근을 확인하고, 재시도할 오류(경로 없음·네트워크)는 2분 간격 3번 다시 본다.
  *   그래도 안 되면 그대로 startAuto로 진행해 비교 단계가 정확한 failed 이력을 남긴다. 전송을 시작한 뒤에는 재시도하지 않는다.
  * - 실행 시작 뒤 12시간이 지나면 cancel(runId, "timeLimit")로 멈춘다.
  * - 실제 전송은 run-service의 startAuto(자동 게이트)만 거친다(AGENTS.md 안전 규칙 2).
@@ -18,6 +18,7 @@
 // ========== Internal imports ==========
 import { clsAppError } from "@/main/lib/app-error";
 import type { clsLogger } from "@/main/lib/logger";
+import type { clsActivityLock } from "@/main/services/activity-lock";
 import { checkDestProbe, checkSourceProbe } from "@/main/services/compare-service";
 import type { clsPathService } from "@/main/services/path-service";
 import type { clsRunService, itfAutoOutcome } from "@/main/services/run-service";
@@ -166,10 +167,14 @@ export function isRetryablePathError(code: typErrorCode): boolean {
     return code === "PATH_NOT_FOUND" || code === "RCLONE_FAILED";
 }
 
-/** 전송 전 경로 접근 확인: checkRunPaths(형식) → 원본·대상 probe → 비교와 같은 판정(checkSourceProbe/checkDestProbe) */
+/** 전송 전 경로 접근 확인(remote 이름 변경 중이면 BUSY): checkRunPaths(형식) → 원본·대상 probe → 비교와 같은 판정(checkSourceProbe/checkDestProbe) */
 export async function precheckJobPaths(
     job: typJob,
-    deps: { pathService: Pick<clsPathService, "probe">; settings: { get(): typSettings } },
+    deps: {
+        pathService: Pick<clsPathService, "probe">;
+        settings: { get(): typSettings };
+        activity: Pick<clsActivityLock, "beginShared">;
+    },
 ): Promise<typPathCheck> {
     const check = checkRunPaths(
         job.source,
@@ -181,7 +186,9 @@ export async function precheckJobPaths(
     const src = parsePath(job.source);
     const dst = parsePath(job.destination);
     if (!src.ok || !dst.ok) return { ok: false, retryable: false, code: "PATH_INVALID" };
+    let release: (() => void) | null = null;
     try {
+        release = deps.activity.beginShared();
         const [sp, dp] = await Promise.all([
             deps.pathService.probe({ path: job.source, configPath: job.configPathOverride }),
             deps.pathService.probe({ path: job.destination, configPath: job.configPathOverride }),
@@ -192,6 +199,8 @@ export async function precheckJobPaths(
     } catch (e) {
         const code: typErrorCode = e instanceof clsAppError ? e.code : "INTERNAL";
         return { ok: false, retryable: isRetryablePathError(code), code };
+    } finally {
+        release?.();
     }
 }
 
@@ -315,6 +324,10 @@ export class clsOsRunQueue {
         if (!item.pathChecked) {
             for (let attempt = 0; ; attempt += 1) {
                 const r = await this.safeCheckPaths(entry.job);
+                if (!r.ok && r.code === "BUSY") {
+                    // remote 이름 변경 중: 확인한 것으로 치지 않고, 끝난 뒤 바뀐 작업으로 처음부터 다시
+                    return (await this.sleep(this.limits.busyPollMs)) ? "again" : "stop";
+                }
                 if (r.ok || !r.retryable || attempt >= this.limits.pathRetries) break;
                 this.deps.logger.info(
                     `경로 확인 재시도 ${attempt + 1}/${this.limits.pathRetries}: job=${item.jobId} code=${r.code}`,

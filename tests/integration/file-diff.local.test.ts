@@ -46,6 +46,7 @@ async function f_Setup(files: {
         rcloneEnv: h.rcloneEnv,
         excludes: h.excludeStore,
         compare: h.compare,
+        activity: h.activity,
     });
     return { svc, result, src, dst };
 }

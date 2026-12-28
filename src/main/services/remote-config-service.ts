@@ -77,6 +77,15 @@ export interface itfRemoteConfigServiceDeps {
 
 type typDeps = Omit<itfRemoteConfigServiceDeps, "run"> & { run: typRunRclone };
 
+/** 참조 목록의 작업 한 줄 */
+export function usageJobOf(job: Pick<typJob, "id" | "name" | "autoSync">): itfRemoteUsageJob {
+    return {
+        id: job.id,
+        name: job.name,
+        autoSync: !job.autoSync.enabled ? "off" : job.autoSync.backend === "os" ? "os" : "app",
+    };
+}
+
 /** 삭제 확인 창의 버튼 문구에 쓰는 수 */
 export function autoSyncCount(usage: itfRemoteUsage): number {
     return usage.jobs.filter((j) => j.autoSync !== "off").length;
@@ -552,15 +561,7 @@ export class clsRemoteConfigService {
                 otherConfigJobs += 1;
                 continue;
             }
-            rows.push({
-                id: job.id,
-                name: job.name,
-                autoSync: !job.autoSync.enabled
-                    ? "off"
-                    : job.autoSync.backend === "os"
-                      ? "os"
-                      : "app",
-            });
+            rows.push(usageJobOf(job));
         }
         const bookmarks = this.deps.bookmarks
             .list()
